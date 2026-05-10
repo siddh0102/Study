@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>25 - Managing Analytical Data</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>25 - Managing Analytical Data</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Software Architecture: The Hard Parts</em>, Ch. 14 — "Managing Analytical Data"</p>
+        <aside class="notes">This lesson covers: 25 - Managing Analytical Data. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Software Architecture: The Hard Parts</em>, Ch. 14 — "Managing Analytical Data"</blockquote>
+
+        <aside class="notes">Source: Software Architecture: The Hard Parts, Ch. 14 — &quot;Managing Analytical Data&quot;</aside>
+      </section>
+
+      <section>
+        <h2>The Problem</h2>
+        <p>Operational databases serve transactions (OLTP). But organizations also need reporting, analytics, and ML — fundamentally different access patterns bolted onto the same store.</p>
+<p>The root issue: operational systems are optimized for small, fast, row-level operations ("update this one customer's address"). Analytical workloads need the opposite: scanning millions of rows to compute aggregates ("what was average order value by region last quarter?"). Running both against the same database creates destructive interference — the analytical query locks tables or consumes I/O that the transactional workload needs, and the transactional schema (normalized 3NF) is hostile to the kind of wide joins analytics requires.</p>
+<div class="mermaid">
+flowchart LR
+    App[Application<br/>OLTP writes] --> DB[(Operational DB)]
+    Report[Reporting<br/>full-table scans] --> DB
+    ML[ML Training<br/>bulk reads] --> DB
+    style DB fill:#f96,stroke:#333
+</div>
+<p><strong>Symptoms of the problem:</strong></p>
+<ul>
+  <li>Nightly batch reports lock tables, degrading OLTP performance (the "3 AM batch job" that everyone fears running during business hours)</li>
+  <li>Reporting queries require denormalized views that fight 3NF schema (constant friction between application developers and report writers over schema design)</li>
+  <li>Schema changes to support analytics break application code (adding a reporting index slows write throughput)</li>
+  <li>In mainframe systems: COBOL batch jobs reading VSAM/DB2 tables directly, coupling operational and reporting concerns at the dataset level</li>
+</ul>
+
+        <aside class="notes">Operational databases serve transactions (OLTP). But organizations also need reporting, analytics, and ML — fundamentally different access patterns bolted onto the same store. The root issue: operational systems are optimized for small, fast, row-level operations (&quot;update this one customer's address&quot;). Analytical workloads need the opposite: scanning millions of rows to compute aggregates (&quot;what was average order value by region last quarter?&quot;). Running both against the same database creates destructive interference — the analytical query locks tables or consumes I/O that the transactional workload needs, and the transactional schema (normalized 3NF) is hostile to the kind of wide joins analytics requires. Symptoms of the problem: Nightly batch reports lock tables, degrading OLTP performan...</aside>
+      </section>
+
+      <section>
+        <h2>Operational vs Analytical Data</h2>
+        <p>The following table makes the core distinction concrete. These are not two views of the same thing — they are two fundamentally different bounded contexts that happen to derive from the same source data. Treating them as one context is the architectural mistake this chapter addresses.</p>
+<table>
+<thead><tr><th>Dimension</th><th>Operational (OLTP)</th><th>Analytical (OLAP)</th></tr></thead>
+<tbody>
+<tr><td><strong>Access pattern</strong></td><td>Row-level reads/writes</td><td>Aggregate scans across columns</td></tr>
+<tr><td><strong>Schema</strong></td><td>Normalized (3NF)</td><td>Denormalized (star/snowflake)</td></tr>
+<tr><td><strong>Freshness</strong></td><td>Real-time</td><td>Minutes to hours acceptable</td></tr>
+<tr><td><strong>Users</strong></td><td>Applications, services</td><td>Analysts, data scientists, execs</td></tr>
+<tr><td><strong>Optimization</strong></td><td>Write throughput, low latency</td><td>Read throughput, compression</td></tr>
+<tr><td><strong>Volume</strong></td><td>Current state</td><td>Historical accumulation</td></tr>
+</tbody></table>
+<p><strong>Core insight:</strong> These are different bounded contexts. Treat them as such. Just as you would not put order management and shipping in the same service, you should not force transactional and analytical workloads into the same database.</p>
+
+        <aside class="notes">The following table makes the core distinction concrete. These are not two views of the same thing — they are two fundamentally different bounded contexts that happen to derive from the same source data. Treating them as one context is the architectural mistake this chapter addresses. Core insight: These are different bounded contexts. Treat them as such. Just as you would not put order management and shipping in the same service, you should not force transactional and analytical workloads into the same database.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern 1 — Data Warehouse (ETL)</h2>
+        <p>Extract-Transform-Load into a separate optimized store.</p>
+<p>This is the traditional enterprise approach: periodically extract data from operational systems, transform it into an analytics-friendly schema (star schema with fact and dimension tables), and load it into a dedicated warehouse. The warehouse is purpose-built for analytical queries — columnar storage, parallel query execution, and pre-computed aggregates.</p>
+<div class="mermaid">
+flowchart LR
+    DB1[(Service A DB)] --> ETL[ETL Pipeline]
+    DB2[(Service B DB)] --> ETL
+    DB3[(Service C DB)] --> ETL
+    ETL --> DW[(Data Warehouse<br/>Star Schema)]
+    DW --> BI[BI Tools / Reports]
+</div>
+<table>
+<thead><tr><th>Aspect</th><th>Detail</th></tr></thead>
+<tbody>
+<tr><td><strong>Strengths</strong></td><td>Mature tooling (Snowflake, BigQuery, Redshift). Clear separation. Optimized for analytics. Well-understood governance model.</td></tr>
+<tr><td><strong>Weaknesses</strong></td><td>ETL pipelines are brittle and expensive to maintain — a schema change in any source system can break the pipeline silently. Freshness lag (typically hours). Central team bottleneck (every new report requires the data team).</td></tr>
+<tr><td><strong>When</strong></td><td>Organization has a central data/BI team. Well-understood reporting needs. Data sources are stable and well-structured.</td></tr>
+</tbody></table>
+
+        <aside class="notes">Extract-Transform-Load into a separate optimized store. This is the traditional enterprise approach: periodically extract data from operational systems, transform it into an analytics-friendly schema (star schema with fact and dimension tables), and load it into a dedicated warehouse. The warehouse is purpose-built for analytical queries — columnar storage, parallel query execution, and pre-computed aggregates.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern 2 — Data Lake / Data Lakehouse</h2>
+        <p>Store raw data in its original form; apply schema on read.</p>
+<p>The data lake inverts the warehouse approach: instead of transforming data before storage (schema-on-write), you store everything raw and apply structure when you query it (schema-on-read). This is powerful for exploratory analysis where you do not yet know what questions you will ask — but it creates a "data swamp" risk when nobody catalogs or governs what is stored.</p>
+<div class="mermaid">
+flowchart LR
+    DB1[(Service A)] --> Ingest[Ingestion<br/>raw events]
+    DB2[(Service B)] --> Ingest
+    Ingest --> Lake[(Data Lake<br/>S3 / ADLS)]
+    Lake --> Query[Query Engine<br/>Spark / Presto]
+    Lake --> ML[ML Pipelines]
+</div>
+<table>
+<thead><tr><th>Aspect</th><th>Detail</th></tr></thead>
+<tbody>
+<tr><td><strong>Strengths</strong></td><td>Schema flexibility — store now, structure later. Handles unstructured data (logs, images, JSON). Cheap storage (object stores are pennies per GB).</td></tr>
+<tr><td><strong>Weaknesses</strong></td><td>"Data swamp" risk — without governance, you end up with terabytes of data nobody can find or trust. Query performance varies wildly depending on data organization.</td></tr>
+<tr><td><strong>Lakehouse</strong></td><td>Combines lake storage with warehouse-like ACID and schema enforcement (Delta Lake, Iceberg). Gives you the flexibility of a lake with the reliability guarantees of a warehouse — the modern default for new greenfield projects.</td></tr>
+<tr><td><strong>When</strong></td><td>Diverse data types. Exploratory analytics. ML workloads. Organizations that do not yet know their reporting needs.</td></tr>
+</tbody></table>
+
+        <aside class="notes">Store raw data in its original form; apply schema on read. The data lake inverts the warehouse approach: instead of transforming data before storage (schema-on-write), you store everything raw and apply structure when you query it (schema-on-read). This is powerful for exploratory analysis where you do not yet know what questions you will ask — but it creates a &quot;data swamp&quot; risk when nobody catalogs or governs what is stored.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern 3 — Data Mesh</h2>
+        <p>Decentralize analytical data ownership to domain teams. The warehouse/lake becomes a <strong>platform</strong>, not the product.</p>
+<p>Data Mesh is fundamentally an organizational pattern, not a technology choice. It addresses the bottleneck problem where a central data team cannot serve 15 domain teams efficiently. Instead, each domain team publishes its own analytical data as a "data product" — a curated, documented, discoverable dataset with SLOs — using shared infrastructure provided by a platform team.</p>
+<div class="mermaid">
+flowchart TD
+    subgraph Domain1[Orders Domain]
+        ODB[(Operational DB)] --> ODP[Orders Data Product<br/>owned by Orders team]
+    end
+    subgraph Domain2[Shipping Domain]
+        SDB[(Operational DB)] --> SDP[Shipping Data Product<br/>owned by Shipping team]
+    end
+    subgraph Platform[Self-Serve Data Platform]
+        Catalog[Data Catalog]
+        Infra[Infra-as-code<br/>for publishing]
+    end
+    ODP --> Catalog
+    SDP --> Catalog
+    Consumer[Analytics Consumer] --> Catalog
+</div>
+
+        <aside class="notes">Decentralize analytical data ownership to domain teams. The warehouse/lake becomes a platform, not the product. Data Mesh is fundamentally an organizational pattern, not a technology choice. It addresses the bottleneck problem where a central data team cannot serve 15 domain teams efficiently. Instead, each domain team publishes its own analytical data as a &quot;data product&quot; — a curated, documented, discoverable dataset with SLOs — using shared infrastructure provided by a platform team.</aside>
+      </section>
+
+      <section>
+        <h3>The Four Principles of Data Mesh</h3>
+        <p>These principles work together as a system — adopting only one or two creates dysfunction. For example, domain ownership without a self-serve platform just makes every team a bad data engineering team.</p>
+<table>
+<thead><tr><th>Principle</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><strong>Domain ownership</strong></td><td>The team that produces the data owns and publishes analytical data products — not a central data team. This eliminates the bottleneck of a central team prioritizing requests from all domains.</td></tr>
+<tr><td><strong>Data as a product</strong></td><td>Analytical data has SLOs, documentation, discoverability, and a product owner — just like an API. If your data product has no documentation and unknown freshness guarantees, nobody will trust it.</td></tr>
+<tr><td><strong>Self-serve data platform</strong></td><td>Infrastructure team provides tooling so domain teams can publish without being data engineers. Without this, you are asking application developers to also become experts in data pipelines — an unreasonable burden.</td></tr>
+<tr><td><strong>Federated computational governance</strong></td><td>Global policies (naming, quality, interoperability) enforced via automation, not central gatekeepers. Standards are encoded in tooling (automated quality checks, schema validators) rather than manual review gates.</td></tr>
+</tbody></table>
+
+        <aside class="notes">These principles work together as a system — adopting only one or two creates dysfunction. For example, domain ownership without a self-serve platform just makes every team a bad data engineering team.</aside>
+      </section>
+
+      <section>
+        <h2>Trade-Off Comparison</h2>
+        <p>Read this table by finding your organizational situation in the "Best for" row first, then verify the other dimensions are acceptable. The biggest differentiator is ownership model — who is responsible for data quality and freshness?</p>
+<table>
+<thead><tr><th>Dimension</th><th>Warehouse</th><th>Lake / Lakehouse</th><th>Data Mesh</th></tr></thead>
+<tbody>
+<tr><td><strong>Ownership</strong></td><td>Central data team</td><td>Central data team</td><td>Domain teams</td></tr>
+<tr><td><strong>Schema</strong></td><td>Schema-on-write</td><td>Schema-on-read (lake) / hybrid (lakehouse)</td><td>Domain-defined</td></tr>
+<tr><td><strong>Freshness</strong></td><td>Batch (hours)</td><td>Near-real-time possible</td><td>Domain SLO</td></tr>
+<tr><td><strong>Governance</strong></td><td>Centralized</td><td>Weak (lake) / medium (lakehouse)</td><td>Federated</td></tr>
+<tr><td><strong>Org complexity</strong></td><td>Low (one team)</td><td>Medium</td><td>High (requires org maturity)</td></tr>
+<tr><td><strong>Data quality</strong></td><td>High (curated)</td><td>Variable</td><td>High (product mindset)</td></tr>
+<tr><td><strong>Scaling bottleneck</strong></td><td>Central team bandwidth</td><td>Storage/compute scaling</td><td>Domain team capacity</td></tr>
+<tr><td><strong>Best for</strong></td><td>Stable reporting needs</td><td>Exploration, ML, diverse data</td><td>Large orgs, many domains</td></tr>
+</tbody></table>
+
+        <aside class="notes">Read this table by finding your organizational situation in the &quot;Best for&quot; row first, then verify the other dimensions are acceptable. The biggest differentiator is ownership model — who is responsible for data quality and freshness?</aside>
+      </section>
+
+      <section>
+        <h2>Relevance to Modernization</h2>
+        <p>Mainframe systems exhibit the "operational + analytical in one store" anti-pattern at extreme scale:</p>
+<ol>
+  <li><strong>Batch reporting jobs</strong> (COBOL, SAS, Easytrieve) read directly from operational VSAM/DB2 — a textbook coupling violation. These batch jobs are implicitly coupled to the operational schema; any change to the operational layout requires updating every batch program that reads it.</li>
+  <li><strong>Extraction strategy:</strong> As you modernize operational workloads, decouple reporting first. Stand up a warehouse/lake and redirect batch jobs there before migrating OLTP. This is often the lowest-risk first move because it reduces load on the mainframe without changing any transactional behavior.</li>
+  <li><strong>Data mesh opportunity:</strong> If the organization has 10+ domains hitting the same mainframe data, data mesh gives each domain ownership of its analytical products during migration. Instead of one massive "off-mainframe data warehouse" project, each domain migrates its own reporting.</li>
+  <li><strong>Strangler fig for analytics:</strong> Route new reports to the modern analytical store; sunset mainframe batch reports one by one. This gives you incremental value delivery rather than a multi-year big-bang.</li>
+</ol>
+<div class="mermaid">
+flowchart LR
+    MF[(Mainframe DB)] -->|"Existing batch<br/>reports"| Batch[COBOL Reports]
+    MF -->|"CDC / Extract"| Lake[(Modern Analytical Store)]
+    Lake --> NewBI[Modern BI]
+    Batch -.->|"Sunset over time"| X[Decommission]
+</div>
+
+        <aside class="notes">Mainframe systems exhibit the &quot;operational + analytical in one store&quot; anti-pattern at extreme scale: Batch reporting jobs (COBOL, SAS, Easytrieve) read directly from operational VSAM/DB2 — a textbook coupling violation. These batch jobs are implicitly coupled to the operational schema; any change to the operational layout requires updating every batch program that reads it. Extraction strategy: As you modernize operational workloads, decouple reporting first. Stand up a warehouse/lake and redirect batch jobs there before migrating OLTP. This is often the lowest-risk first move because it reduces load on the mainframe without changing any transactional behavior. Data mesh opportunity: If the organization has 10+ domains hitting the same mainframe data, data mesh gives each domain ownership ...</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Operational and analytical data are <strong>different bounded contexts</strong> — mixing them in one store creates coupling, performance, and ownership problems. The symptom is usually "we cannot change the schema because the batch reports will break."</li>
+  <li>Data warehouses are mature but create central-team bottlenecks and stale ETL. They work best when reporting needs are stable and well-understood — not when requirements change quarterly.</li>
+  <li>Data lakes offer flexibility but risk becoming swamps without governance. The lakehouse pattern (Delta Lake, Iceberg) mitigates this by adding ACID guarantees and schema enforcement on top of lake storage.</li>
+  <li>Data mesh decentralizes ownership — powerful for large orgs but requires organizational maturity. It fails in organizations without strong engineering culture across all teams, because each team must now be responsible for data quality.</li>
+  <li>In modernization: decouple reporting from operational stores <strong>early</strong> — it is often the lowest-risk, highest-value first move. You reduce mainframe load, enable modern BI tools, and create room for operational migration without breaking reporting.</li>
+  <li>The "data as a product" mindset applies whether you pick warehouse, lake, or mesh. Regardless of architecture, analytical data should be documented, discoverable, and have defined quality SLOs.</li>
+</ul>
+
+        <aside class="notes">Operational and analytical data are different bounded contexts — mixing them in one store creates coupling, performance, and ownership problems. The symptom is usually &quot;we cannot change the schema because the batch reports will break.&quot; Data warehouses are mature but create central-team bottlenecks and stale ETL. They work best when reporting needs are stable and well-understood — not when requirements change quarterly. Data lakes offer flexibility but risk becoming swamps without governance. The lakehouse pattern (Delta Lake, Iceberg) mitigates this by adding ACID guarantees and schema enforcement on top of lake storage. Data mesh decentralizes ownership — powerful for large orgs but requires organizational maturity. It fails in organizations without strong engineering culture across all t...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/25-analytical-data-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

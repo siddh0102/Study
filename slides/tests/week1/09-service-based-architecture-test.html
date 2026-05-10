@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Service-Based Architecture</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Service-Based Architecture</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>A team is decomposing a monolith and proposes going directly to microservices (50+ services with per-service databases). You recommend stopping at service-based architecture first. Justify this to a skeptical engineering director who thinks you're being "too conservative."</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Going directly from monolith to microservices is a "triple jump": decompose domain + distribute data + build infrastructure — all at once</li>
+  <li>Service-based is the intermediate step: decompose domain while keeping shared DB (ACID preserved)</li>
+  <li>Prove the boundaries work at coarse granularity before committing to fine granularity</li>
+  <li>Avoid paying saga/outbox complexity until you've validated the decomposition is correct</li>
+  <li>"The monolith-to-microservices migration is two steps, not one" — skipping the intermediate step is the #1 failure mode</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not being able to articulate what risks the intermediate step mitigates</li>
+  <li>Agreeing that "if we're going to microservices eventually, let's just do it now"</li>
+  <li>Not mentioning the ACID → eventual consistency shift as a major risk</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'm not being conservative — I'm being risk-aware. The monolith-to-microservices jump requires simultaneously: decomposing the domain (finding correct boundaries), distributing the data (per-service DBs, losing ACID), and building distributed infrastructure (service mesh, saga orchestration, distributed tracing). Each is hard alone; together they overwhelm teams. Service-based architecture lets us prove step one (domain boundaries) without paying for steps two and three. If our decomposition is wrong, refactoring coarse-grained services with a shared DB is dramatically cheaper than refactoring fine-grained microservices with independent data stores. Once stable, we can further decompose individual services to microservices IF the benefits justify it — which they often don't.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>Your service-based architecture has 6 services sharing a single database. The DBA complains that schema changes require coordinating with all 6 service teams. How do you improve this without going to full per-service databases?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Move to "domain DBs" variant: separate schemas within the same database server (or separate databases)</li>
+  <li>Each service owns its schema — schema changes are local to one team</li>
+  <li>Cross-domain queries now require API calls between services (not direct JOINs)</li>
+  <li>This is a middle ground: you get data isolation without the full operational cost of separate database clusters</li>
+  <li>Logical separation (schemas) gives most of the ownership benefit with lower infrastructure cost than physical separation</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Jumping straight to per-service databases without considering the intermediate option</li>
+  <li>Suggesting "just coordinate better" without architectural improvement</li>
+  <li>Not recognizing that schema ownership is the core of the problem</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Move to the "domain DBs" variant: give each service its own schema (or database) on the shared server. The Customer service owns the customer schema; the Order service owns the order schema. Schema changes are now local — the Customer team modifies their tables without coordinating with Order, Inventory, or anyone else. The trade-off: cross-domain queries that previously used JOINs must now go through service APIs (the Order service calls the Customer service to get customer data, rather than JOINing the tables). This is stricter than the shared-DB variant but cheaper than fully separate database clusters. You get 90% of the data ownership benefit at 20% of the operational cost of full database separation.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>Your service-based architecture has a thin API gateway. A developer proposes putting business logic in the gateway (orchestrating calls to multiple services, transforming responses, handling retries). What are the risks?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>The API layer should handle cross-cutting concerns only: auth, routing, rate limiting, response aggregation</li>
+  <li>Business logic in the gateway creates a "smart pipe" anti-pattern — the gateway becomes a god service</li>
+  <li>This couples the gateway to every domain service's internal logic — it must change whenever any service changes</li>
+  <li>The gateway becomes a single point of failure AND a deployment bottleneck (every domain change requires gateway changes)</li>
+  <li>Domain logic belongs in domain services; the gateway composes, it doesn't think</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting business logic in the gateway as normal</li>
+  <li>Not recognizing the coupling and deployment bottleneck this creates</li>
+  <li>Confusing response aggregation (acceptable) with business orchestration (problematic)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The risks are significant: (1) Coupling amplification — the gateway becomes coupled to every service's internal behavior, meaning any domain change requires a gateway change. (2) Deployment bottleneck — the gateway must be redeployed for every domain logic change across all 6 services. (3) Single point of failure — all business logic flows through one component that, if misconfigured, breaks everything. (4) Testing complexity — the gateway becomes the hardest thing to test because it contains cross-domain logic. The API layer should be "dumb": route requests, enforce auth, rate-limit, and aggregate responses (combining data from multiple services into one client response). Business orchestration belongs in a dedicated orchestration service or in the domain services themselves.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>Two of your 8 services need to update data atomically (debit one account, credit another). In service-based architecture with a shared database, how do you handle this? How would it differ if you had per-service databases?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Shared DB: use a database transaction — both updates in one ACID transaction. Simple, proven, correct.</li>
+  <li>Per-service DB: need saga pattern (debit, then credit; if credit fails, compensate by reversing the debit)</li>
+  <li>This is the primary advantage of shared DB in service-based: cross-service ACID is trivial</li>
+  <li>The saga alternative adds: eventual consistency window, compensation logic, idempotency requirements</li>
+  <li>This trade-off is why "shared DB" isn't a weakness — it's a deliberate choice that simplifies transactional domains</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not knowing how to achieve cross-service transactions in either model</li>
+  <li>Dismissing shared DB as always inferior to per-service DB</li>
+  <li>Not appreciating the complexity that sagas introduce</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>With a shared database: wrap both operations in a single database transaction. The Account service and Transfer service both write to the same DB — the DB engine guarantees atomicity. If the credit fails, the debit is automatically rolled back. Simple, proven, zero additional complexity. With per-service databases: you need a saga. The Debit service debits the account and emits a "DebitCompleted" event. The Credit service processes it and credits the receiving account. If the credit fails, it emits "CreditFailed," and the Debit service must execute a compensating transaction (reverse the debit). You also need idempotency keys (what if the credit event is delivered twice?) and a stale-data window (between debit and credit, the system is inconsistent). This is exactly why service-based architecture deliberately keeps the shared DB — for domains where ACID matters, it's dramatically simpler.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>A new team member says "Service-based is just poorly-done microservices — we should do it properly with fine-grained services." Correct this misconception by explaining the deliberate trade-offs service-based makes.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Service-based is deliberately coarse-grained — this is a design choice, not a failure to decompose further</li>
+  <li>Coarse granularity means fewer inter-service calls, less operational overhead, easier reasoning</li>
+  <li>The shared-DB option is a deliberate trade-off: lose data independence, gain ACID and simpler queries</li>
+  <li>4-12 services is manageable for a team without dedicated platform engineering</li>
+  <li>The star ratings show service-based beats microservices on cost, simplicity, and performance while scoring adequately elsewhere</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing that service-based is a lesser version of microservices</li>
+  <li>Not being able to articulate the specific trade-offs that make coarse granularity advantageous</li>
+  <li>Treating more decomposition as always better</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Service-based isn't "microservices done poorly" — it's "microservices done pragmatically." The coarse granularity is deliberate: each service handles an entire domain (all of Order management), not a single capability (just Order validation). This means: fewer inter-service calls (lower latency, less failure surface), a service count manageable without a platform team (4-12 vs. 50+), and the option to keep ACID transactions via shared database. You trade independent data ownership and per-capability scaling for transactional simplicity and operational sanity. For most business systems, "good enough at everything" (service-based: 3-4 stars across the board) beats "exceptional at scalability but terrible at cost and simplicity" (microservices). Fine granularity is an optimization — apply it where you've proven you need it.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>Your organization has a service-based architecture with 8 services. One service (Inventory) is consistently the performance bottleneck during peak season, needing 10x capacity while others are fine. The architecture rates 2-star on elasticity. What are your options?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Option 1: scale just the Inventory service horizontally (if it's stateless or uses DB connection pooling)</li>
+  <li>Option 2: further decompose Inventory into finer-grained microservices so the hot-path component scales independently</li>
+  <li>Option 3: add caching/CQRS within the Inventory service to reduce DB pressure</li>
+  <li>The 2-star elasticity means the style wasn't designed for this — but individual services CAN scale if designed for it</li>
+  <li>This might be the legitimate trigger to evolve one service to microservices while keeping the rest service-based</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Proposing to scale the entire architecture to handle one service's bottleneck</li>
+  <li>Jumping to "decompose everything into microservices" when only one service has the problem</li>
+  <li>Not considering that individual services in service-based CAN scale independently</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The 2-star elasticity is a style-level default, but individual services can still scale if designed for it. My approach: First, try scaling the Inventory service itself — add instances behind a load balancer with shared DB (simplest). If the DB becomes the bottleneck, add read replicas and CQRS within Inventory (read model for stock queries, write model for updates). If even that isn't enough, this is the legitimate case for further decomposition: extract the hot path within Inventory (stock-level checking during peak) as a fine-grained microservice with its own data store (Redis for real-time stock counts), while keeping the rest of Inventory coarse-grained. This is surgical microservices extraction — not a wholesale architecture change. Only the component that proved it needs extreme elasticity gets the complexity tax.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>You're designing a service-based architecture for a legacy modernization. The existing monolith has 40 tightly-coupled modules. How do you identify the right 4-12 services? What's your decomposition methodology?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Don't decompose by current modules (they're technically partitioned, not domain-aligned)</li>
+  <li>Use domain analysis: identify business capabilities (Customer Management, Policy Administration, Claims Processing, Billing)</li>
+  <li>Apply Event Storming or Actor/Actions to find natural domain boundaries</li>
+  <li>Look for seams: different change cadences, different team ownership, different scalability needs</li>
+  <li>Validate candidates against the component-to-service criteria: different release cadence, different scaling, different teams</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Decomposing along existing module boundaries (perpetuating technical partitioning)</li>
+  <li>Creating too many services (> 12 is likely too fine for service-based)</li>
+  <li>Not using any methodology — just "it feels like these should be separate"</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Step 1: Ignore the existing 40 modules — they're technically partitioned and will mislead you. Step 2: Identify the business capabilities this system supports. For insurance, typically: Customer Management, Policy Administration, Underwriting, Claims Processing, Billing, and Reporting. That's 6 services — right in the sweet spot. Step 3: Validate each candidate using the service extraction criteria. Do these capabilities have different change cadences? (Claims changes quarterly for regulations; Billing is stable.) Different team ownership? (Claims team vs. Billing team.) Different scalability profiles? (Quoting spikes seasonally; Reporting is batch.) Step 4: Check for hidden coupling — if two candidates always change together or share transactional data inextricably, merge them. Target 4-12 services that map to business domains, not technical layers.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>Your service-based system has been running for 2 years. The business now says the Claims service needs 99.99% availability (multi-region, zero downtime), but all other services are fine at 99.9%. How does the architecture accommodate this?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Service-based architecture supports this: independent services can have independent SLAs</li>
+  <li>Claims service gets: multi-region deployment, active-active, automated failover, dedicated monitoring</li>
+  <li>Other services stay: single-region, simpler deployment, standard monitoring</li>
+  <li>If Claims shares a DB with other services, the DB becomes a shared dependency that must also be 99.99% (or Claims needs its own DB)</li>
+  <li>This is the architecture quantum concept: Claims becomes its own quantum with its own characteristics</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying the entire system must now be 99.99% (the monolith mistake)</li>
+  <li>Not recognizing that shared database could undermine Claims' independent availability</li>
+  <li>Not connecting this to the architecture quantum concept</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Service-based architecture handles this naturally — each service is independently deployable, so each can have its own operational profile. Claims gets the expensive treatment: multi-region active-active, automated failover, dedicated database cluster with synchronous replication, enhanced monitoring with sub-minute alerting. Other services stay at 99.9% with simpler, cheaper infrastructure. The critical caveat: if Claims shares a database with other services, that shared DB becomes the weak link — Claims' availability is limited by the database's availability. The solution is either: elevate the shared DB to 99.99% (expensive, over-provisions for other services) or give Claims its own database (better, but introduces cross-service data access via APIs). The latter effectively makes Claims its own architecture quantum with independent failure domain.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>An architect proposes adding a 13th service to your 12-service architecture "because the new business domain doesn't fit in existing services." At what point does service count signal you need a different approach?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Service-based sweet spot is 4-12; 13 isn't automatically wrong but warrants examination</li>
+  <li>The question is whether services are staying coarse-grained (one per business domain) or fragmenting</li>
+  <li>If the new domain is truly independent (different team, different cadence), 13 is fine</li>
+  <li>If services are creeping toward microservice granularity (splitting existing domains thinner), you're drifting</li>
+  <li>Warning signs: services becoming chatty, many inter-service calls per request, operational overhead growing non-linearly</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Rigidly enforcing "max 12" without examining whether the new domain genuinely warrants a service</li>
+  <li>Allowing unchecked growth without evaluating whether the architecture is evolving toward microservices inadvertently</li>
+  <li>Not discussing the operational capacity to manage additional services</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>13 services isn't inherently problematic — the number isn't the issue, the granularity and operational capacity are. I'd ask: (1) Is this a genuinely new business domain (e.g., we're entering a new market) or a sub-capability being split from an existing service? If the latter, you're drifting toward microservices granularity — is that intentional? (2) Does the team have operational capacity? Each service needs CI/CD, monitoring, on-call rotation. Going from 12 to 13 is fine; going from 12 to 20 over 6 months is a red flag. (3) Are services becoming chattier? If the 13th service needs 5+ synchronous calls to existing services for every request, it may not be the right boundary. My answer: add it if it's a genuine domain at coarse granularity. But track the trend — if service count is growing quarterly, you need an explicit architectural strategy (embrace microservices with platform investment, or consolidate back to coarser boundaries).</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>Leadership asks: "We've been on service-based architecture for 18 months and it's working well. Should we evolve to microservices?" How do you frame this decision?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>"Working well" is a reason NOT to change — don't fix what isn't broken</li>
+  <li>Microservices is not an upgrade from service-based — it's a different set of trade-offs</li>
+  <li>Ask: what specific problem would microservices solve that service-based can't? (Independent data ownership? Per-capability scaling? Team autonomy?)</li>
+  <li>If no specific problem exists, the migration cost (sagas, eventual consistency, service mesh, platform team) has no ROI</li>
+  <li>Consider selective extraction: only the services that demonstrably need finer granularity should decompose further</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Treating microservices as the "natural next step" regardless of whether problems exist</li>
+  <li>Not quantifying the cost of the migration (operational complexity, lost ACID, new tooling)</li>
+  <li>Recommending wholesale migration when selective extraction would suffice</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd push back firmly: "What problem are we solving?" If the system is working well, microservices is a migration cost without business benefit. The cost is real: per-service databases (lose ACID → implement sagas), service mesh infrastructure, distributed tracing, a platform team to manage 50+ services, and 6-12 months of migration. That cost is justified only if you have specific, measurable problems: "the Inventory team can't deploy without coordinating with Claims" (autonomy), "we need 100x scaling on one sub-capability" (granular elasticity), or "we need different databases per capability" (polyglot persistence). If you don't have these problems, you're paying a massive tax for bragging rights. My recommendation: stay on service-based, and surgically extract to microservices only the specific services that prove they need it.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

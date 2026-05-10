@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>01 - Just Enough Microservices</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>01 - Just Enough Microservices</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Monolith to Microservices</em>, Sam Newman, Ch. 1</p>
+        <aside class="notes">This lesson covers: 01 - Just Enough Microservices. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <p>Index · Next: Planning a Migration →</p>
+<blockquote><strong>Source:</strong> <em>Monolith to Microservices</em>, Sam Newman, Ch. 1</blockquote>
+
+        <aside class="notes">Index · Next: Planning a Migration → Source: Monolith to Microservices, Sam Newman, Ch. 1</aside>
+      </section>
+
+      <section>
+        <h2>What Are Microservices?</h2>
+        <p>Newman's definition: <strong>independently deployable services modeled around a business domain</strong>. They communicate via networks, encapsulate their own data, and expose it only through well-defined interfaces.</p>
+<p>The key insight is that microservices are an architectural choice optimized for organizational autonomy and speed of change — not for technical elegance. You trade the simplicity of a single process for the ability to let different teams ship at different cadences without stepping on each other.</p>
+<p>Three non-negotiable properties:</p>
+<ol>
+  <li><strong>Independent deployability</strong> — deploy one service without touching any other. This is the litmus test: if you cannot deploy Service A without also deploying Service B, you do not have microservices — you have a distributed monolith. Independent deployability forces you to define clean contracts between services.</li>
+  <li><strong>Modeled around a business domain</strong> — vertical slices of business capability, not technical layers. Instead of a "database layer" or "UI layer" service, you build an "Order Management" or "Inventory" service that owns everything from API to persistence for that capability. This means a feature change touches one service, not three layers.</li>
+  <li><strong>Own their own data</strong> — no shared databases; data access only through service APIs. If two services share a database table, any schema change requires coordinating both teams — which destroys independent deployability.</li>
+</ol>
+<blockquote>"If there is only one thing you take out of this book: ensure you embrace the concept of independent deployability of your microservices."</blockquote>
+
+        <aside class="notes">Newman's definition: independently deployable services modeled around a business domain. They communicate via networks, encapsulate their own data, and expose it only through well-defined interfaces. The key insight is that microservices are an architectural choice optimized for organizational autonomy and speed of change — not for technical elegance. You trade the simplicity of a single process for the ability to let different teams ship at different cadences without stepping on each other. Three non-negotiable properties: Independent deployability — deploy one service without touching any other. This is the litmus test: if you cannot deploy Service A without also deploying Service B, you do not have microservices — you have a distributed monolith. Independent deployability forces you to ...</aside>
+      </section>
+
+      <section>
+        <h2>Information Hiding</h2>
+        <p>David Parnas (1971): separate the parts that change frequently from those that are stable. The module boundary should be stable; internals should be free to change.</p>
+<p>This principle explains why microservices expose narrow APIs rather than full data models. A service's internal database schema, algorithms, and data structures will evolve constantly — and that is fine as long as the contract exposed to consumers remains stable. The moment you leak internal details (like letting another service query your database directly), you can no longer change those details without breaking consumers.</p>
+<ul>
+  <li>Expose as little as possible from a service boundary</li>
+  <li>Once something is part of the public interface, it is hard to walk back. Every field you expose becomes a promise you must maintain, so be deliberate about what crosses the boundary.</li>
+  <li>Use <strong>outside-in thinking</strong>: ask consumers what they need, then implement. Rather than exposing your internal model and hoping it fits, start by asking "what does the consumer actually need from me?" and build a purpose-designed interface for that.</li>
+</ul>
+
+        <aside class="notes">David Parnas (1971): separate the parts that change frequently from those that are stable. The module boundary should be stable; internals should be free to change. This principle explains why microservices expose narrow APIs rather than full data models. A service's internal database schema, algorithms, and data structures will evolve constantly — and that is fine as long as the contract exposed to consumers remains stable. The moment you leak internal details (like letting another service query your database directly), you can no longer change those details without breaking consumers. Expose as little as possible from a service boundary Once something is part of the public interface, it is hard to walk back. Every field you expose becomes a promise you must maintain, so be deliberate abo...</aside>
+      </section>
+
+      <section>
+        <h2>Cohesion &amp; Coupling</h2>
+        <blockquote>"A structure is stable if cohesion is high, and coupling is low." — Larry Constantine (1968)</blockquote>
+<p>These two forces work together: high cohesion means related things are grouped together (so changes are localized), while low coupling means unrelated things don't depend on each other (so changes don't ripple). Getting both right is what makes a system maintainable at scale.</p>
+<p><strong>Cohesion</strong>: "The code that changes together, stays together." Group by business capability so a feature change touches as few services as possible. If adding a new discount rule requires changing three services, your cohesion is poor — the pricing logic is scattered.</p>
+<p><strong>Coupling</strong>: How much changing one thing forces changes in another. Types below. The goal is not zero coupling (that would mean services never communicate), but to minimize unnecessary coupling — especially the accidental kind that creeps in through shared databases or leaked implementation details.</p>
+
+        <aside class="notes">&quot;A structure is stable if cohesion is high, and coupling is low.&quot; — Larry Constantine (1968) These two forces work together: high cohesion means related things are grouped together (so changes are localized), while low coupling means unrelated things don't depend on each other (so changes don't ripple). Getting both right is what makes a system maintainable at scale. Cohesion: &quot;The code that changes together, stays together.&quot; Group by business capability so a feature change touches as few services as possible. If adding a new discount rule requires changing three services, your cohesion is poor — the pricing logic is scattered. Coupling: How much changing one thing forces changes in another. Types below. The goal is not zero coupling (that would mean services never communicate), but to min...</aside>
+      </section>
+
+      <section>
+        <h2>Types of Coupling</h2>
+        <p>The table below shows four coupling types ordered roughly from most harmful to least. Understanding which type you are dealing with tells you which mitigation strategy to apply.</p>
+<table>
+<thead><tr><th>Type</th><th>Description</th><th>Mitigation</th></tr></thead>
+<tbody>
+<tr><td><strong>Implementation</strong></td><td>A is coupled to how B is built internally (e.g., direct DB access)</td><td>Hide internals behind APIs; outside-in interface design</td></tr>
+<tr><td><strong>Temporal</strong></td><td>Sender & receiver must both be available at the same time (sync calls)</td><td>Caching, async messaging, message brokers</td></tr>
+<tr><td><strong>Deployment</strong></td><td>Everything ships together even if only one line changed</td><td>Decompose into independently deployable units</td></tr>
+<tr><td><strong>Domain</strong></td><td>Unavoidable: services need to share <em>some</em> domain concepts to collaborate</td><td>Minimize surface — share only what's needed (e.g., Pick Instruction vs. full Order)</td></tr>
+</tbody></table>
+<p>Implementation coupling is the most pernicious because it is invisible — there is no explicit contract, just one service reaching into another's database. Temporal coupling is common in synchronous REST architectures where a downstream failure cascades upstream. Domain coupling is the only one that is truly unavoidable; services must share some concepts to work together, but you can minimize what is shared.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Worst["High Coupling (avoid)"]
+        A1[Service A] -- direct DB read --> DB[(Order DB)]
+    end
+    subgraph Better["Low Coupling (prefer)"]
+        A2[Service A] -- API call --> B[Order Service]
+    end
+</div>
+
+        <aside class="notes">The table below shows four coupling types ordered roughly from most harmful to least. Understanding which type you are dealing with tells you which mitigation strategy to apply. Implementation coupling is the most pernicious because it is invisible — there is no explicit contract, just one service reaching into another's database. Temporal coupling is common in synchronous REST architectures where a downstream failure cascades upstream. Domain coupling is the only one that is truly unavoidable; services must share some concepts to work together, but you can minimize what is shared.</aside>
+      </section>
+
+      <section>
+        <p>In the "worst" case, Service A reads Order data directly from Order's database. If Order's schema changes (column rename, table split), Service A breaks silently. In the "better" case, Service A calls Order Service's API, which can evolve its internal schema freely as long as the API contract holds.</p>
+
+        <aside class="notes">In the &quot;worst&quot; case, Service A reads Order data directly from Order's database. If Order's schema changes (column rename, table split), Service A breaks silently. In the &quot;better&quot; case, Service A calls Order Service's API, which can evolve its internal schema freely as long as the API contract holds.</aside>
+      </section>
+
+      <section>
+        <h3>Aggregates</h3>
+        <ul>
+  <li>A representation of a real domain concept (Order, Invoice, Stock Item)</li>
+  <li>Self-contained state machine; can reject illegal state transitions</li>
+  <li>A single microservice handles one or more aggregate types</li>
+</ul>
+<p>An aggregate is essentially the "unit of consistency" in your domain. Think of an Order: it contains order lines, totals, and status — all of which must stay consistent with each other. The Order aggregate enforces rules like "you cannot ship an order that hasn't been paid" by controlling all mutations through a single root object.</p>
+
+        <aside class="notes">A representation of a real domain concept (Order, Invoice, Stock Item) Self-contained state machine; can reject illegal state transitions A single microservice handles one or more aggregate types An aggregate is essentially the &quot;unit of consistency&quot; in your domain. Think of an Order: it contains order lines, totals, and status — all of which must stay consistent with each other. The Order aggregate enforces rules like &quot;you cannot ship an order that hasn't been paid&quot; by controlling all mutations through a single root object.</aside>
+      </section>
+
+      <section>
+        <h3>Bounded Contexts</h3>
+        <ul>
+  <li>Larger organizational boundary; contains one or more aggregates</li>
+  <li>Hides internal concerns from the outside world</li>
+  <li><strong>Best starting point for service boundaries</strong> — split around bounded contexts first, then by aggregate as you mature</li>
+</ul>
+<p>A bounded context defines a space where a particular domain model applies consistently. The word "Customer" might mean different things in Billing (payment methods, credit terms) vs. Shipping (delivery address, carrier preferences). Each bounded context has its own definition, avoiding the "God Object" problem where one model tries to satisfy everyone.</p>
+<div class="mermaid">
+flowchart TB
+    subgraph BC["Bounded Context: Warehouse"]
+        A1[Stock Item Aggregate]
+        A2[Shipment Aggregate]
+    end
+    subgraph BC2["Bounded Context: Finance"]
+        A3[Invoice Aggregate]
+        A4[Payment Aggregate]
+    end
+    BC -- domain coupling --> BC2
+</div>
+
+        <aside class="notes">Larger organizational boundary; contains one or more aggregates Hides internal concerns from the outside world Best starting point for service boundaries — split around bounded contexts first, then by aggregate as you mature A bounded context defines a space where a particular domain model applies consistently. The word &quot;Customer&quot; might mean different things in Billing (payment methods, credit terms) vs. Shipping (delivery address, carrier preferences). Each bounded context has its own definition, avoiding the &quot;God Object&quot; problem where one model tries to satisfy everyone.</aside>
+      </section>
+
+      <section>
+        <h3>Bounded Contexts (cont.)</h3>
+        <p>The diagram shows two bounded contexts with domain coupling between them — Warehouse needs to know about Finance (e.g., to verify payment before shipping), but they maintain separate models internally. This is healthy: the coupling is explicit and minimal.</p>
+<blockquote>Start with services encompassing entire bounded contexts. Decompose into per-aggregate services later.</blockquote>
+
+        <aside class="notes">The diagram shows two bounded contexts with domain coupling between them — Warehouse needs to know about Finance (e.g., to verify payment before shipping), but they maintain separate models internally. This is healthy: the coupling is explicit and minimal. Start with services encompassing entire bounded contexts. Decompose into per-aggregate services later.</aside>
+      </section>
+
+      <section>
+        <h2>The Monolith Types</h2>
+        <p>Understanding which type of monolith you are dealing with determines which decomposition strategies are available to you.</p>
+<table>
+<thead><tr><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><strong>Single-process monolith</strong></td><td>All code packaged and deployed as one process. Most common. Includes the <em>modular monolith</em> variant (separate modules, single deployment).</td></tr>
+<tr><td><strong>Distributed monolith</strong></td><td>Multiple services that must all be deployed together. Worst of both worlds: distributed-system complexity + monolith coupling. This happens when teams create service boundaries without enforcing information hiding — the services look independent but share databases or have circular dependencies.</td></tr>
+<tr><td><strong>Third-party black-box</strong></td><td>Vendor/SaaS software you cannot change internally. Still decomposable using patterns like Strangler Fig. You cannot refactor it, but you can intercept calls and redirect them.</td></tr>
+</tbody></table>
+<div class="mermaid">
+flowchart LR
+    subgraph SP["Single-Process Monolith"]
+        M[All Code] --> DB[(Database)]
+    end
+    subgraph MM["Modular Monolith"]
+        Mod1[Module A]
+        Mod2[Module B]
+        Mod3[Module C]
+        Mod1 & Mod2 & Mod3 --> DB2[(Shared or Split DB)]
+    end
+</div>
+
+        <aside class="notes">Understanding which type of monolith you are dealing with determines which decomposition strategies are available to you.</aside>
+      </section>
+
+      <section>
+        <p>The modular monolith is worth calling out: it organizes code into well-defined modules with explicit interfaces between them, but deploys as a single unit. This gives you much of the organizational clarity of microservices without the operational complexity of distributed systems.</p>
+
+        <aside class="notes">The modular monolith is worth calling out: it organizes code into well-defined modules with explicit interfaces between them, but deploys as a single unit. This gives you much of the organizational clarity of microservices without the operational complexity of distributed systems.</aside>
+      </section>
+
+      <section>
+        <h2>Advantages of Monoliths</h2>
+        <ul>
+  <li>Simpler deployment topology</li>
+  <li>Simpler developer workflows</li>
+  <li>Easier monitoring, troubleshooting, end-to-end testing</li>
+  <li>Trivial in-process code reuse</li>
+  <li>Well-understood deployment mechanisms</li>
+</ul>
+<blockquote>"A monolithic architecture is a choice, and a valid one at that."</blockquote>
+<p>Shopify uses a modular monolith successfully at massive scale. Newman emphasizes monolith is <strong>not</strong> synonymous with "legacy." The point is that microservices have real costs (network latency, data consistency challenges, operational complexity) and those costs only pay off when you have specific problems that microservices solve — like team scaling or independent deployment needs.</p>
+
+        <aside class="notes">Simpler deployment topology Simpler developer workflows Easier monitoring, troubleshooting, end-to-end testing Trivial in-process code reuse Well-understood deployment mechanisms &quot;A monolithic architecture is a choice, and a valid one at that.&quot; Shopify uses a modular monolith successfully at massive scale. Newman emphasizes monolith is not synonymous with &quot;legacy.&quot; The point is that microservices have real costs (network latency, data consistency challenges, operational complexity) and those costs only pay off when you have specific problems that microservices solve — like team scaling or independent deployment needs.</aside>
+      </section>
+
+      <section>
+        <h2>Challenges of Monoliths That Drive Migration</h2>
+        <p>These are the legitimate pain points that justify the complexity trade-off of microservices:</p>
+<ul>
+  <li><strong>Delivery contention</strong> — many developers/teams changing the same codebase; confused ownership. When 15 teams merge into the same repository and a bad merge breaks everyone's build, velocity drops to zero.</li>
+  <li><strong>Deployment coupling</strong> — one-line change forces full redeploy; release trains delay feedback. If you fix a typo in the billing module but must wait for the quarterly release train, your feedback loop is measured in months, not minutes.</li>
+  <li><strong>Scaling inflexibility</strong> — cannot scale hot components independently. If your search feature gets 100x traffic during Black Friday, you must scale the entire monolith — including the rarely-used admin dashboard.</li>
+  <li><strong>Technology lock-in</strong> — stuck with a single stack for the whole system. The system was written in Java 8, and now a machine-learning feature would be 10x easier in Python, but the monolith forces Java everywhere.</li>
+  <li><strong>Distributed monolith risk</strong> — if coupling creeps across process boundaries without information hiding. This is the worst outcome: you pay the costs of distribution without reaping the benefits of independence.</li>
+</ul>
+
+        <aside class="notes">These are the legitimate pain points that justify the complexity trade-off of microservices: Delivery contention — many developers/teams changing the same codebase; confused ownership. When 15 teams merge into the same repository and a bad merge breaks everyone's build, velocity drops to zero. Deployment coupling — one-line change forces full redeploy; release trains delay feedback. If you fix a typo in the billing module but must wait for the quarterly release train, your feedback loop is measured in months, not minutes. Scaling inflexibility — cannot scale hot components independently. If your search feature gets 100x traffic during Black Friday, you must scale the entire monolith — including the rarely-used admin dashboard. Technology lock-in — stuck with a single stack for the whole sy...</aside>
+      </section>
+
+      <section>
+        <h2>Modernization Relevance</h2>
+        <p>When assessing a legacy mainframe or monolith for migration:</p>
+<ol>
+  <li>First classify it: single-process, distributed monolith, or black-box? This determines your available toolset. Black-box systems require external interception patterns (Strangler Fig); modifiable systems allow internal refactoring (Branch by Abstraction).</li>
+  <li>Determine whether the <strong>modular monolith</strong> solves enough problems before jumping to microservices. If your pain is "confused ownership" but not "independent scaling," modular monolith gives you clear boundaries without distributed-system headaches.</li>
+  <li>Use DDD to identify bounded contexts — these become candidate service boundaries. Domain experts can help you find the natural seams in the business, even when the code has no visible boundaries.</li>
+  <li>Evaluate coupling types present; implementation coupling (shared DBs) is the most pernicious and often the first to address. If six applications read from the same Oracle schema, you must untangle that before independent deployability is possible.</li>
+  <li>Remember that independent deployability is the <strong>north star</strong> — every architectural decision should move toward it.</li>
+</ol>
+
+        <aside class="notes">When assessing a legacy mainframe or monolith for migration: First classify it: single-process, distributed monolith, or black-box? This determines your available toolset. Black-box systems require external interception patterns (Strangler Fig); modifiable systems allow internal refactoring (Branch by Abstraction). Determine whether the modular monolith solves enough problems before jumping to microservices. If your pain is &quot;confused ownership&quot; but not &quot;independent scaling,&quot; modular monolith gives you clear boundaries without distributed-system headaches. Use DDD to identify bounded contexts — these become candidate service boundaries. Domain experts can help you find the natural seams in the business, even when the code has no visible boundaries. Evaluate coupling types present; implement...</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Microservices = independently deployable + business-domain-modeled + own their data</li>
+  <li>Information hiding (Parnas, 1971) is the foundational principle for stable service boundaries</li>
+  <li>Four coupling types: implementation, temporal, deployment, domain — each needs different mitigation</li>
+  <li>Bounded contexts are the natural unit for first-pass service boundaries</li>
+  <li>Monoliths are valid; modular monoliths solve many problems without distributed-system overhead</li>
+  <li>The distributed monolith is the anti-pattern: distributed-system pain with zero independent-deployment benefit</li>
+  <li>"Outside-in" interface design prevents internal implementation details from leaking</li>
+</ul>
+<p>Index · Next: Planning a Migration →</p>
+
+        <aside class="notes">Microservices = independently deployable + business-domain-modeled + own their data Information hiding (Parnas, 1971) is the foundational principle for stable service boundaries Four coupling types: implementation, temporal, deployment, domain — each needs different mitigation Bounded contexts are the natural unit for first-pass service boundaries Monoliths are valid; modular monoliths solve many problems without distributed-system overhead The distributed monolith is the anti-pattern: distributed-system pain with zero independent-deployment benefit &quot;Outside-in&quot; interface design prevents internal implementation details from leaking Index · Next: Planning a Migration →</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/01-just-enough-microservices-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

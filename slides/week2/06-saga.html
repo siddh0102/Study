@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>06 - Saga Pattern</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>06 - Saga Pattern</h1>
+        <p style="font-size:0.7em;color:#8b949e;">microservices.io/patterns/data/saga.html</p>
+        <aside class="notes">This lesson covers: 06 - Saga Pattern. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> microservices.io/patterns/data/saga.html</blockquote>
+
+        <aside class="notes">Source: microservices.io/patterns/data/saga.html</aside>
+      </section>
+
+      <section>
+        <h2>The Problem</h2>
+        <p>In microservices, each service owns its own database. A business operation that spans several services (place an order: reserve inventory + charge card + schedule shipment) cannot use ACID transactions across them. <strong>Two-phase commit (2PC) is not an option</strong> — it doesn't scale, locks resources, and most cloud DBs don't expose XA.</p>
+<div class="mermaid">
+flowchart LR
+    O[Order] --> Inv[(Inventory DB)]
+    O --> Pay[(Payment DB)]
+    O --> Ship[(Shipping DB)]
+    style Inv fill:#fdd
+    style Pay fill:#fdd
+    style Ship fill:#fdd
+</div>
+<p>Each colored database is independent — they don't share a transaction manager, they may be different database engines (PostgreSQL, DynamoDB, MongoDB), and they're on different network segments. There is no mechanism to atomically commit across all three simultaneously.</p>
+<p>How do we keep these consistent without 2PC?</p>
+
+        <aside class="notes">In microservices, each service owns its own database. A business operation that spans several services (place an order: reserve inventory + charge card + schedule shipment) cannot use ACID transactions across them. Two-phase commit (2PC) is not an option — it doesn't scale, locks resources, and most cloud DBs don't expose XA. Each colored database is independent — they don't share a transaction manager, they may be different database engines (PostgreSQL, DynamoDB, MongoDB), and they're on different network segments. There is no mechanism to atomically commit across all three simultaneously. How do we keep these consistent without 2PC?</aside>
+      </section>
+
+      <section>
+        <h2>The Saga</h2>
+        <blockquote><em>A saga is a sequence of local transactions. Each local transaction updates its own database and emits an event (or message) that triggers the next local transaction in the saga.</em></blockquote>
+<p>If a step fails, <strong>compensating transactions</strong> undo the work of preceding successful steps. The key insight is that instead of one big distributed transaction, you break the operation into a chain of small, local transactions connected by messages. Each step is independently atomic within its own database.</p>
+<div class="mermaid">
+flowchart LR
+    T1[Reserve<br/>inventory] --> T2[Charge<br/>card] --> T3[Schedule<br/>ship]
+    T3 -.fail.-> C2[Refund<br/>card]
+    C2 -.runs.-> C1[Release<br/>inventory]
+</div>
+<p>ACID's automatic rollback is replaced by <strong>explicit compensation</strong>. The database no longer handles failure recovery for you — you must write the "undo" logic yourself for each step that might need reversal.</p>
+
+        <aside class="notes">A saga is a sequence of local transactions. Each local transaction updates its own database and emits an event (or message) that triggers the next local transaction in the saga. If a step fails, compensating transactions undo the work of preceding successful steps. The key insight is that instead of one big distributed transaction, you break the operation into a chain of small, local transactions connected by messages. Each step is independently atomic within its own database. ACID's automatic rollback is replaced by explicit compensation. The database no longer handles failure recovery for you — you must write the &quot;undo&quot; logic yourself for each step that might need reversal.</aside>
+      </section>
+
+      <section>
+        <h3>1. Choreography</h3>
+        <p>Services react to each other's events. No central coordinator. Each service knows what to do when it sees a particular event — like dancers following the music rather than a conductor.</p>
+<div class="mermaid">
+sequenceDiagram
+    Order->>Order: persist + emit OrderPlaced
+    Inventory->>Inventory: react to OrderPlaced<br/>persist + emit InventoryReserved
+    Payment->>Payment: react to InventoryReserved<br/>persist + emit PaymentCharged
+    Shipping->>Shipping: react to PaymentCharged
+</div>
+<p>✅ No central component to maintain. ✅ Maximum decoupling. Each service only needs to know about the events it listens to, not the overall workflow. ❌ Workflow logic is <strong>scattered</strong> — hard to see end-to-end. To understand the full saga, you must read the code of every participating service. ❌ Hard to add new steps. Adding a "fraud check" between inventory and payment means modifying the event chain. ❌ Cyclic dependencies easy to introduce. Service A listens to Service B's events and vice versa, creating a hidden coupling loop.</p>
+
+        <aside class="notes">Services react to each other's events. No central coordinator. Each service knows what to do when it sees a particular event — like dancers following the music rather than a conductor. ✅ No central component to maintain. ✅ Maximum decoupling. Each service only needs to know about the events it listens to, not the overall workflow. ❌ Workflow logic is scattered — hard to see end-to-end. To understand the full saga, you must read the code of every participating service. ❌ Hard to add new steps. Adding a &quot;fraud check&quot; between inventory and payment means modifying the event chain. ❌ Cyclic dependencies easy to introduce. Service A listens to Service B's events and vice versa, creating a hidden coupling loop.</aside>
+      </section>
+
+      <section>
+        <h3>1. Choreography (cont.)</h3>
+        <blockquote>Suitable when the saga has 3-4 simple steps and the team wants maximum service independence.</blockquote>
+
+        <aside class="notes">Suitable when the saga has 3-4 simple steps and the team wants maximum service independence.</aside>
+      </section>
+
+      <section>
+        <h3>2. Orchestration</h3>
+        <p>A central <strong>orchestrator</strong> issues commands and waits for replies. The orchestrator contains the workflow definition — it knows which steps to execute in what order and what to do on failure.</p>
+<div class="mermaid">
+sequenceDiagram
+    O as Orchestrator
+    O->>Inventory: ReserveItems
+    Inventory-->>O: Reserved
+    O->>Payment: Charge
+    Payment-->>O: Charged
+    O->>Shipping: Schedule
+    Shipping-->>O: Scheduled
+</div>
+<p>✅ Workflow visible in one place. You can read the orchestrator's code and understand the entire business process. ✅ Easier to add/modify steps. Want to add fraud checking? Add one more step in the orchestrator. ✅ Centralized error handling. The orchestrator contains all the compensation logic in one readable flow. ❌ Orchestrator is more code, more ops. It's another service to deploy, monitor, and scale. ❌ Risk of orchestrator becoming a god-component. If not carefully bounded, orchestrators grow to contain business logic that belongs in the services.</p>
+
+        <aside class="notes">A central orchestrator issues commands and waits for replies. The orchestrator contains the workflow definition — it knows which steps to execute in what order and what to do on failure. ✅ Workflow visible in one place. You can read the orchestrator's code and understand the entire business process. ✅ Easier to add/modify steps. Want to add fraud checking? Add one more step in the orchestrator. ✅ Centralized error handling. The orchestrator contains all the compensation logic in one readable flow. ❌ Orchestrator is more code, more ops. It's another service to deploy, monitor, and scale. ❌ Risk of orchestrator becoming a god-component. If not carefully bounded, orchestrators grow to contain business logic that belongs in the services.</aside>
+      </section>
+
+      <section>
+        <h3>2. Orchestration (cont.)</h3>
+        <blockquote>Suitable when sagas are non-trivial (5+ steps), or when business workflow visibility matters. <strong>Modern default for legacy modernization</strong> because the workflow was already centralized (in CICS) and orchestration preserves that visibility.</blockquote>
+<p><strong>Tooling:</strong> AWS Step Functions, Temporal, Camunda, Netflix Conductor. These platforms provide durable execution, automatic retries, visibility dashboards, and versioning — you define the workflow, they handle the infrastructure of running it reliably.</p>
+
+        <aside class="notes">Suitable when sagas are non-trivial (5+ steps), or when business workflow visibility matters. Modern default for legacy modernization because the workflow was already centralized (in CICS) and orchestration preserves that visibility. Tooling: AWS Step Functions, Temporal, Camunda, Netflix Conductor. These platforms provide durable execution, automatic retries, visibility dashboards, and versioning — you define the workflow, they handle the infrastructure of running it reliably.</aside>
+      </section>
+
+      <section>
+        <h2>Compensation Is Not Rollback</h2>
+        <div class="mermaid">
+flowchart LR
+    Step1[Charge $100] -. compensation .-> Refund[Refund $100]
+</div>
+<p>Compensating actions are <strong>business-level reversals</strong>, not DB rollbacks. They must be:</p>
+<ul>
+  <li><strong>Idempotent</strong> — may be invoked multiple times. If the compensation message is delivered twice, the second invocation should be a no-op.</li>
+  <li><strong>Commutative</strong> when possible — order-tolerant. If multiple compensations must run, the final state should be correct regardless of the order they execute.</li>
+  <li><strong>Designed by the engineer</strong> — there's no automatic compensation. The database can auto-rollback because it knows the inverse of every operation. For business operations, only a human understands what "undo" means.</li>
+</ul>
+<blockquote>A <code>Refund $100</code> action is not the inverse of <code>Charge $100</code>. The funds were collected, fees were paid, an audit record was written. Compensation is a business operation. In some cases, true reversal is impossible — you cannot un-send an email or un-ship a package. The compensation might be "send an apology email" or "create a return shipment."</blockquote>
+
+        <aside class="notes">Compensating actions are business-level reversals, not DB rollbacks. They must be: Idempotent — may be invoked multiple times. If the compensation message is delivered twice, the second invocation should be a no-op. Commutative when possible — order-tolerant. If multiple compensations must run, the final state should be correct regardless of the order they execute. Designed by the engineer — there's no automatic compensation. The database can auto-rollback because it knows the inverse of every operation. For business operations, only a human understands what &quot;undo&quot; means. A Refund $100 action is not the inverse of Charge $100. The funds were collected, fees were paid, an audit record was written. Compensation is a business operation. In some cases, true reversal is impossible — you cannot ...</aside>
+      </section>
+
+      <section>
+        <h2>Isolation Anomalies</h2>
+        <p>Sagas don't have ACID isolation. Concurrent sagas can produce anomalies — the book covers five categories. Since each step commits independently, other sagas can read intermediate states that a traditional transaction would hide behind isolation.</p>
+<table>
+<thead><tr><th>Anomaly</th><th>Example</th><th>Countermeasure</th></tr></thead>
+<tbody>
+<tr><td><strong>Lost updates</strong></td><td>Two sagas update the same record; one stomps the other</td><td>Commutative updates / version checks</td></tr>
+<tr><td><strong>Dirty reads</strong></td><td>Saga reads partial state of another in-progress saga</td><td>Semantic locks (status="reserved")</td></tr>
+<tr><td><strong>Fuzzy / non-repeatable reads</strong></td><td>Read same data twice, see different values</td><td>Reread + retry / pessimistic lock</td></tr>
+</tbody></table>
+
+        <aside class="notes">Sagas don't have ACID isolation. Concurrent sagas can produce anomalies — the book covers five categories. Since each step commits independently, other sagas can read intermediate states that a traditional transaction would hide behind isolation.</aside>
+      </section>
+
+      <section>
+        <h3>Six Countermeasures</h3>
+        <p>These are design techniques to mitigate the lack of ACID isolation. They're not automatic — you must deliberately apply them.</p>
+<ol>
+  <li><strong>Semantic Lock</strong> — set a status flag on records that an in-flight saga is touching. Other sagas see the flag and know to wait or skip. Example: set order status to "PENDING" while the saga runs; other operations check for this status before acting.</li>
+  <li><strong>Commutative Updates</strong> — design updates so order doesn't matter (e.g. balance += vs balance =). If two concurrent sagas both add $10, the final result is correct regardless of order. But if they both set balance = $110, one overwrites the other.</li>
+  <li><strong>Pessimistic View</strong> — order steps so consumer sees only "safe" intermediate states. Put the steps that other sagas might read from early in the sequence, before anything risky.</li>
+  <li><strong>Reread Value</strong> — re-read just before updating to catch concurrent change. Compare the current value against what you originally read; if it changed, abort and retry.</li>
+  <li><strong>Version Files</strong> — log of expected updates; reject if mismatch. Maintain a record of what changes are expected, and validate incoming changes against it.</li>
+  <li><strong>By-Value</strong> — choose orchestration vs choreography based on whether risk warrants central control. High-value transactions get orchestration (more control); low-value ones get choreography (more speed).</li>
+</ol>
+<blockquote>Sagas push consistency concerns from the DB into your application code. <strong>Don't pretend they don't exist.</strong> Every saga design session should explicitly discuss which anomalies are possible and which countermeasures you're applying.</blockquote>
+
+        <aside class="notes">These are design techniques to mitigate the lack of ACID isolation. They're not automatic — you must deliberately apply them. Semantic Lock — set a status flag on records that an in-flight saga is touching. Other sagas see the flag and know to wait or skip. Example: set order status to &quot;PENDING&quot; while the saga runs; other operations check for this status before acting. Commutative Updates — design updates so order doesn't matter (e.g. balance += vs balance =). If two concurrent sagas both add $10, the final result is correct regardless of order. But if they both set balance = $110, one overwrites the other. Pessimistic View — order steps so consumer sees only &quot;safe&quot; intermediate states. Put the steps that other sagas might read from early in the sequence, before anything risky. Reread Valu...</aside>
+      </section>
+
+      <section>
+        <h2>The Atomic-Database-Plus-Message Problem</h2>
+        <p>Each saga step does two things in one local transaction:</p>
+<ol>
+  <li>Update its DB.</li>
+  <li>Emit an event/command.</li>
+</ol>
+<p>If you commit the DB but crash before emitting → the saga stalls. The next step never receives its trigger. If you emit but the DB commit fails → bogus messages. Downstream services react to an event that never actually happened.</p>
+<p>This is the dual-write problem: two systems (DB and message broker) must be updated atomically, but they don't share a transaction.</p>
+<p><strong>Solution:</strong> the <strong>Transactional Outbox</strong> pattern (next file).</p>
+<div class="mermaid">
+flowchart LR
+    Tx[Local TX] --> DB[(DB write)]
+    Tx --> Out[(Outbox row)]
+    Relay[Message Relay] --> Out
+    Relay --> Bus[(Broker)]
+</div>
+
+        <aside class="notes">Each saga step does two things in one local transaction: Update its DB. Emit an event/command. If you commit the DB but crash before emitting → the saga stalls. The next step never receives its trigger. If you emit but the DB commit fails → bogus messages. Downstream services react to an event that never actually happened. This is the dual-write problem: two systems (DB and message broker) must be updated atomically, but they don't share a transaction. Solution: the Transactional Outbox pattern (next file).</aside>
+      </section>
+
+      <section>
+        <p>By writing the message to an outbox table within the same DB transaction as the business data, you get atomicity for free — if the transaction commits, the message is guaranteed to be in the outbox. A separate relay process reads the outbox and publishes to the broker.</p>
+
+        <aside class="notes">By writing the message to an outbox table within the same DB transaction as the business data, you get atomicity for free — if the transaction commits, the message is guaranteed to be in the outbox. A separate relay process reads the outbox and publishes to the broker.</aside>
+      </section>
+
+      <section>
+        <h2>When to Use Sagas</h2>
+        <p>✅ Cross-service business processes that must be eventually consistent. ✅ When 2PC is unavailable, undesirable, or doesn't scale. ✅ Where compensating logic is acceptable and well-defined.</p>
+
+        <aside class="notes">✅ Cross-service business processes that must be eventually consistent. ✅ When 2PC is unavailable, undesirable, or doesn't scale. ✅ Where compensating logic is acceptable and well-defined.</aside>
+      </section>
+
+      <section>
+        <h2>When **Not** to Use Sagas</h2>
+        <p>❌ Truly atomic operations that can't be compensated (e.g. external partner who won't reverse). If there's no way to undo a step, a saga can't recover from a failure after that step. ❌ Sub-second latency budgets that compensation chains would blow. Each saga step adds network round-trip latency — a 5-step saga might take 500ms+ even when everything succeeds. ❌ When the business workflow doesn't naturally split into discrete steps. If the operation is inherently atomic (e.g., swapping two values), forcing it into a saga adds complexity without benefit.</p>
+
+        <aside class="notes">❌ Truly atomic operations that can't be compensated (e.g. external partner who won't reverse). If there's no way to undo a step, a saga can't recover from a failure after that step. ❌ Sub-second latency budgets that compensation chains would blow. Each saga step adds network round-trip latency — a 5-step saga might take 500ms+ even when everything succeeds. ❌ When the business workflow doesn't naturally split into discrete steps. If the operation is inherently atomic (e.g., swapping two values), forcing it into a saga adds complexity without benefit.</aside>
+      </section>
+
+      <section>
+        <h2>Modernization Application</h2>
+        <p>The most common pattern for replacing mainframe-side ACID transactions during decomposition:</p>
+<div class="mermaid">
+flowchart LR
+    OldCICS[CICS<br/>BMS screen] -- ACID --> CICSdb[(VSAM)]
+    Modern[Saga Orchestrator<br/>Step Functions] --> S1[Customer Service]
+    Modern --> S2[Policy Service]
+    Modern --> S3[Billing Service]
+</div>
+<p>On the mainframe, a single CICS transaction atomically updates multiple VSAM files — ACID is free within the LPAR. When you decompose into separate services, that free ACID goes away. The saga orchestrator replaces the CICS program's role as the coordinator of the business workflow.</p>
+<p>You will write more code than the mainframe equivalent. You'll get independent scaling, modern observability, and cloud-native deployments in return.</p>
+
+        <aside class="notes">The most common pattern for replacing mainframe-side ACID transactions during decomposition: On the mainframe, a single CICS transaction atomically updates multiple VSAM files — ACID is free within the LPAR. When you decompose into separate services, that free ACID goes away. The saga orchestrator replaces the CICS program's role as the coordinator of the business workflow. You will write more code than the mainframe equivalent. You'll get independent scaling, modern observability, and cloud-native deployments in return.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/06-saga-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

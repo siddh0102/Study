@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>01 - Replication</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>01 - Replication</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Designing Data-Intensive Applications</em> (Kleppmann), Ch. 5</p>
+        <aside class="notes">This lesson covers: 01 - Replication. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Designing Data-Intensive Applications</em> (Kleppmann), Ch. 5</blockquote>
+
+        <aside class="notes">Source: Designing Data-Intensive Applications (Kleppmann), Ch. 5</aside>
+      </section>
+
+      <section>
+        <h2>Why Replicate</h2>
+        <div class="mermaid">
+flowchart LR
+    R[Replication] --> R1[Lower latency<br/>data near users]
+    R --> R2[Higher availability<br/>tolerate failures]
+    R --> R3[Higher read throughput<br/>spread reads]
+</div>
+<p>Replication means keeping copies of the same data on multiple machines. The motivations are simple: if the data lives geographically closer to the user, latency drops; if one copy dies, others survive; if many readers need the data simultaneously, you can spread the load across replicas instead of hammering one machine.</p>
+<p>The hard part isn't making copies — it's <strong>handling the changes</strong> to data over time, especially when nodes fail or networks partition. A static dataset is trivial to copy. The challenge arises because data keeps changing, and the replicas must stay in sync (or at least converge) despite unreliable networks and crashing nodes.</p>
+
+        <aside class="notes">Replication means keeping copies of the same data on multiple machines. The motivations are simple: if the data lives geographically closer to the user, latency drops; if one copy dies, others survive; if many readers need the data simultaneously, you can spread the load across replicas instead of hammering one machine. The hard part isn't making copies — it's handling the changes to data over time, especially when nodes fail or networks partition. A static dataset is trivial to copy. The challenge arises because data keeps changing, and the replicas must stay in sync (or at least converge) despite unreliable networks and crashing nodes.</aside>
+      </section>
+
+      <section>
+        <h2>Three Approaches</h2>
+        <div class="mermaid">
+flowchart TD
+    A[Approaches] --> SL[Single-Leader<br/>1 leader, N followers]
+    A --> ML[Multi-Leader<br/>several leaders]
+    A --> LL[Leaderless<br/>any node accepts writes]
+</div>
+<p>These three approaches differ in who is allowed to accept writes. Single-leader is the simplest conceptually (one authority), multi-leader adds write availability at the cost of conflicts, and leaderless trades coordination for flexibility. Each approach sits at a different point on the consistency-availability spectrum.</p>
+
+        <aside class="notes">These three approaches differ in who is allowed to accept writes. Single-leader is the simplest conceptually (one authority), multi-leader adds write availability at the cost of conflicts, and leaderless trades coordination for flexibility. Each approach sits at a different point on the consistency-availability spectrum.</aside>
+      </section>
+
+      <section>
+        <h3>1. Single-Leader Replication</h3>
+        <p>All writes go to the leader. The leader streams a <strong>replication log</strong> to followers. This is the most common topology in production databases (PostgreSQL, MySQL, MongoDB by default) because it avoids write conflicts entirely — there is exactly one source of truth for any given moment.</p>
+<p><strong>Replication log implementations:</strong></p>
+<p>The table below describes how the leader communicates changes to followers. The key design question is how tightly coupled the follower must be to the leader's internal storage format.</p>
+<table>
+<thead><tr><th>Method</th><th>How</th><th>Trade-off</th></tr></thead>
+<tbody>
+<tr><td><strong>Statement-based</strong></td><td>Ship SQL statements</td><td>Breaks on non-deterministic functions, triggers, auto-increment</td></tr>
+<tr><td><strong>WAL shipping</strong></td><td>Ship raw write-ahead log bytes</td><td>Ties follower to same storage engine version</td></tr>
+<tr><td><strong>Logical (row-based)</strong></td><td>Ship row-level inserts/updates/deletes</td><td>Decoupled from storage engine; enables CDC</td></tr>
+<tr><td><strong>Trigger-based</strong></td><td>Application-level triggers write to a changelog table</td><td>Most flexible, highest overhead</td></tr>
+</tbody></table>
+<blockquote>Logical/row-based replication won because it decouples leader and follower storage formats — critical for heterogeneous replication (e.g., mainframe DB → Kafka via Debezium). Statement-based shipping is fragile because any non-deterministic element (NOW(), RAND(), triggers with side effects) produces different results on the follower. WAL shipping is fast but means followers must run the exact same storage engine version. Logical replication hits the sweet spot: it describes what changed at the row level without being tied to how the data is physically stored.</blockquote>
+<div class="mermaid">
+flowchart LR
+    C[Clients] -- writes --> L[Leader]
+    C -- reads --> L
+    C -- reads --> F1[Follower 1]
+    C -- reads --> F2[Follower 2]
+    L -- replication log --> F1
+    L -- replication log --> F2
+</div>
+
+        <aside class="notes">All writes go to the leader. The leader streams a replication log to followers. This is the most common topology in production databases (PostgreSQL, MySQL, MongoDB by default) because it avoids write conflicts entirely — there is exactly one source of truth for any given moment. Replication log implementations: The table below describes how the leader communicates changes to followers. The key design question is how tightly coupled the follower must be to the leader's internal storage format. Logical/row-based replication won because it decouples leader and follower storage formats — critical for heterogeneous replication (e.g., mainframe DB → Kafka via Debezium). Statement-based shipping is fragile because any non-deterministic element (NOW(), RAND(), triggers with side effects) produces...</aside>
+      </section>
+
+      <section>
+        <h3>1. Single-Leader Replication (cont.)</h3>
+        <p><strong>Sync vs async replication:</strong></p>
+<p>This table captures a fundamental trade-off: how long does the leader wait before acknowledging a write to the client? The longer it waits for followers to confirm, the more durable the write is, but the slower the system becomes.</p>
+<table>
+<thead><tr><th></th><th>Sync</th><th>Async</th><th>Semi-sync</th></tr></thead>
+<tbody>
+<tr><td>When does leader ack?</td><td>After follower confirms</td><td>Immediately</td><td>One sync follower, rest async</td></tr>
+<tr><td>Risk on leader failure</td><td>None for synced followers</td><td>Recent writes can be lost</td><td>Limited loss</td></tr>
+<tr><td>Performance</td><td>Slowest</td><td>Fastest</td><td>Compromise</td></tr>
+</tbody></table>
+<blockquote>Most production systems are <strong>async or semi-sync.</strong> Pure sync to all replicas means one slow follower blocks every write. Semi-sync (used by MySQL and PostgreSQL configurations) guarantees at least one follower has the data before acking, providing a reasonable durability guarantee without the latency of waiting for all replicas.</blockquote>
+<p><strong>Failover steps when leader fails:</strong></p>
+<ol>
+  <li>Detect leader failure (timeout). There is no perfectly reliable failure detector — you can only infer failure from silence, which could also mean a network issue or a long GC pause.</li>
+  <li>Choose a new leader (election or human). The replica with the most up-to-date log position is the best candidate.</li>
+  <li>Reconfigure clients to write to new leader. This often involves updating DNS, a virtual IP, or the application's connection configuration.</li>
+</ol>
+<p><strong>Failure modes during failover:</strong></p>
+<ul>
+  <li>Recently-acked writes lost if async. The old leader may have accepted writes that never made it to any follower. When the new leader takes over, those writes are gone.</li>
+  <li>Two leaders ("split brain") if old leader returns. If the old leader comes back online and doesn't realize it has been replaced, both nodes accept writes, creating divergent histories that are painful to reconcile.</li>
+  <li>Wrong timeouts cause unnecessary failovers (or miss real ones). Too aggressive and you get "flapping" — needless failovers that themselves cause disruption.</li>
+</ul>
+
+        <aside class="notes">Sync vs async replication: This table captures a fundamental trade-off: how long does the leader wait before acknowledging a write to the client? The longer it waits for followers to confirm, the more durable the write is, but the slower the system becomes. Most production systems are async or semi-sync. Pure sync to all replicas means one slow follower blocks every write. Semi-sync (used by MySQL and PostgreSQL configurations) guarantees at least one follower has the data before acking, providing a reasonable durability guarantee without the latency of waiting for all replicas. Failover steps when leader fails: Detect leader failure (timeout). There is no perfectly reliable failure detector — you can only infer failure from silence, which could also mean a network issue or a long GC pause...</aside>
+      </section>
+
+      <section>
+        <h3>2. Multi-Leader Replication</h3>
+        <p>Multiple nodes accept writes, replicate to each other. This is used when you need writes to be fast in multiple geographies — each datacenter has its own leader, so a user in Tokyo writes to the Tokyo leader without a cross-Pacific round trip.</p>
+<div class="mermaid">
+flowchart LR
+    L1[Leader DC-1] <--> L2[Leader DC-2]
+    L2 <--> L3[Leader DC-3]
+    L1 <--> L3
+</div>
+<p><strong>Use cases:</strong> multi-datacenter, offline-capable clients (each device is effectively a leader while offline), collaborative editing (Google Docs is essentially multi-leader with OT/CRDTs).</p>
+<p><strong>The hard problem:</strong> <strong>write conflicts</strong>. Two leaders accept conflicting writes; somehow the system must converge. For example, two users edit the same field simultaneously in different datacenters — both writes succeed locally, but when the leaders exchange their logs, they discover a contradiction.</p>
+<p><strong>Conflict-resolution strategies:</strong></p>
+<table>
+<thead><tr><th>Strategy</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><strong>Avoid conflicts</strong></td><td>Route each user to a single leader — eliminates the problem at the cost of availability if that leader fails</td></tr>
+<tr><td><strong>LWW (last-write-wins)</strong></td><td>Pick the write with the latest timestamp. Loses data silently — the "loser" write just vanishes</td></tr>
+<tr><td><strong>CRDTs</strong></td><td>Data types designed to merge automatically (counters, sets). No conflicts by construction, but only works for specific data models</td></tr>
+<tr><td><strong>Custom merge logic</strong></td><td>Application-specific reconciliation — you write the code to merge two versions</td></tr>
+<tr><td><strong>Manual</strong></td><td>Surface conflicts to a user (Git-style). Only viable for user-facing collaborative tools</td></tr>
+</tbody></table>
+
+        <aside class="notes">Multiple nodes accept writes, replicate to each other. This is used when you need writes to be fast in multiple geographies — each datacenter has its own leader, so a user in Tokyo writes to the Tokyo leader without a cross-Pacific round trip. Use cases: multi-datacenter, offline-capable clients (each device is effectively a leader while offline), collaborative editing (Google Docs is essentially multi-leader with OT/CRDTs). The hard problem: write conflicts. Two leaders accept conflicting writes; somehow the system must converge. For example, two users edit the same field simultaneously in different datacenters — both writes succeed locally, but when the leaders exchange their logs, they discover a contradiction. Conflict-resolution strategies:</aside>
+      </section>
+
+      <section>
+        <h3>3. Leaderless Replication (Dynamo-style)</h3>
+        <p>Any replica can accept any write. Coordination happens via <strong>quorums</strong>. This approach, pioneered by Amazon's Dynamo paper (2007) and used in Cassandra, Riak, and DynamoDB, maximizes availability — there is no single leader that can become a bottleneck or single point of failure.</p>
+<div class="mermaid">
+flowchart LR
+    C[Client] --> R1[Replica 1]
+    C --> R2[Replica 2]
+    C --> R3[Replica 3]
+</div>
+<p><strong>The quorum equation:</strong></p>
+<blockquote>If <code>w + r > n</code> (writes acknowledged + reads required > total replicas), a read sees at least one node that saw the latest write.</blockquote>
+<p>This works by pigeonhole principle: if you write to w nodes and read from r nodes, and w + r > n, then the read set and write set must overlap by at least one node — that node has the fresh value. The client picks the most recent version from the responses.</p>
+<p>Example: n=3, w=2, r=2 → quorum reads. You can tune: w=3, r=1 gives fast reads (any single replica suffices) at the cost of slow writes. w=1, r=3 gives fast writes but slow reads.</p>
+<p><strong>Anti-entropy mechanisms:</strong></p>
+<ul>
+  <li><strong>Read repair</strong>: when a read sees an old replica, write the fresh value back. This is opportunistic — stale data gets fixed only when someone happens to read it.</li>
+  <li><strong>Background sync (Merkle trees)</strong>: periodic comparison. Nodes exchange hash trees to efficiently find data that differs and reconcile it, even if nobody reads that data.</li>
+  <li><strong>Hinted handoff</strong>: temporary writes for offline replicas. If a target replica is down, another node accepts the write temporarily and forwards it once the target recovers.</li>
+</ul>
+
+        <aside class="notes">Any replica can accept any write. Coordination happens via quorums. This approach, pioneered by Amazon's Dynamo paper (2007) and used in Cassandra, Riak, and DynamoDB, maximizes availability — there is no single leader that can become a bottleneck or single point of failure. The quorum equation: If w + r &gt; n (writes acknowledged + reads required &gt; total replicas), a read sees at least one node that saw the latest write. This works by pigeonhole principle: if you write to w nodes and read from r nodes, and w + r &gt; n, then the read set and write set must overlap by at least one node — that node has the fresh value. The client picks the most recent version from the responses. Example: n=3, w=2, r=2 → quorum reads. You can tune: w=3, r=1 gives fast reads (any single replica suffices) at the co...</aside>
+      </section>
+
+      <section>
+        <h3>3. Leaderless Replication (Dynamo-style) (cont.)</h3>
+        <p><strong>Sloppy quorums + hinted handoff</strong> trade strict consistency for availability under failures. A sloppy quorum allows writes to succeed even if the "correct" w nodes are unavailable — the write goes to w nodes from anywhere in the cluster. This means the quorum guarantee technically breaks (you might read stale data), but writes never fail due to a few nodes being down.</p>
+
+        <aside class="notes">Sloppy quorums + hinted handoff trade strict consistency for availability under failures. A sloppy quorum allows writes to succeed even if the &quot;correct&quot; w nodes are unavailable — the write goes to w nodes from anywhere in the cluster. This means the quorum guarantee technically breaks (you might read stale data), but writes never fail due to a few nodes being down.</aside>
+      </section>
+
+      <section>
+        <h2>Replication Lag — The Three Anomalies</h2>
+        <p>Async replication = readers can see stale data. Three classic problems and their fixes. These anomalies matter because they surprise users — the system "works" but behaves in ways that feel broken from the user's perspective.</p>
+
+        <aside class="notes">Async replication = readers can see stale data. Three classic problems and their fixes. These anomalies matter because they surprise users — the system &quot;works&quot; but behaves in ways that feel broken from the user's perspective.</aside>
+      </section>
+
+      <section>
+        <h3>Reading Your Own Writes</h3>
+        <p>User submits a comment, refreshes, doesn't see it. This happens because the write went to the leader, but the subsequent read hit a follower that hasn't received the replication update yet.</p>
+<div class="mermaid">
+flowchart LR
+    U[User] -- write --> L[Leader]
+    L -- async --> F[Follower]
+    U -- read --> F
+    style F stroke:red
+</div>
+<p><strong>Fixes:</strong></p>
+<ul>
+  <li>Read recent writes from the leader (e.g., for 1 minute after a write). The assumption: after a short window, the follower will have caught up.</li>
+  <li>Track timestamp of own writes; route reads to a replica that's caught up. The client remembers "I wrote at timestamp T" and the system only serves reads from replicas that have processed up to T.</li>
+  <li>Sticky sessions for a user. Bind the user to a specific replica so they always see their own writes in order.</li>
+</ul>
+
+        <aside class="notes">User submits a comment, refreshes, doesn't see it. This happens because the write went to the leader, but the subsequent read hit a follower that hasn't received the replication update yet. Fixes: Read recent writes from the leader (e.g., for 1 minute after a write). The assumption: after a short window, the follower will have caught up. Track timestamp of own writes; route reads to a replica that's caught up. The client remembers &quot;I wrote at timestamp T&quot; and the system only serves reads from replicas that have processed up to T. Sticky sessions for a user. Bind the user to a specific replica so they always see their own writes in order.</aside>
+      </section>
+
+      <section>
+        <h3>Monotonic Reads</h3>
+        <p>User reads twice; second read is <em>older</em> than the first (different replicas). Imagine refreshing a page and seeing a comment disappear — you hit a more-stale replica the second time. This is disorienting because it feels like time is going backward.</p>
+<p><strong>Fix:</strong> route a user's reads to the same replica. This guarantees that successive reads move forward in time (or stay the same), never backward.</p>
+
+        <aside class="notes">User reads twice; second read is older than the first (different replicas). Imagine refreshing a page and seeing a comment disappear — you hit a more-stale replica the second time. This is disorienting because it feels like time is going backward. Fix: route a user's reads to the same replica. This guarantees that successive reads move forward in time (or stay the same), never backward.</aside>
+      </section>
+
+      <section>
+        <h3>Consistent Prefix Reads</h3>
+        <p>Causally-related events appear out of order. This is most visible in conversations — you see an answer before the question it replies to.</p>
+<div class="mermaid">
+sequenceDiagram
+    participant A as User A
+    participant B as User B
+    participant DB as DB
+    A->>DB: "How long until lunch?"
+    B->>DB: "About 1 hour"
+    Note over DB: Async replication delivers B's reply<br/>before A's question
+</div>
+<p><strong>Fix:</strong> keep causally-related writes on the same partition (or use a consensus-based total order). If two writes have a causal relationship (one is a response to the other), they must be replicated in that order. Partitioning by conversation ID achieves this naturally.</p>
+
+        <aside class="notes">Causally-related events appear out of order. This is most visible in conversations — you see an answer before the question it replies to. Fix: keep causally-related writes on the same partition (or use a consensus-based total order). If two writes have a causal relationship (one is a response to the other), they must be replicated in that order. Partitioning by conversation ID achieves this naturally.</aside>
+      </section>
+
+      <section>
+        <h2>Replication for Modernization</h2>
+        <p>Mainframe migration almost always involves a <strong>dual-write phase</strong>:</p>
+<div class="mermaid">
+flowchart LR
+    App[App] --> Old[(Mainframe DB)]
+    App --> New[(Cloud DB)]
+    Old -. CDC .-> New
+</div>
+<p>Common pattern: Change Data Capture (CDC) from mainframe to cloud, gradually shift reads to cloud, then writes, then retire mainframe. CDC is essentially a managed replication log across heterogeneous DBs (Debezium, AWS DMS). The key insight is that replication doesn't require homogeneous systems — you can replicate from a VSAM file on z/OS to a PostgreSQL table in AWS, as long as the logical row-level changes are captured and translated.</p>
+
+        <aside class="notes">Mainframe migration almost always involves a dual-write phase: Common pattern: Change Data Capture (CDC) from mainframe to cloud, gradually shift reads to cloud, then writes, then retire mainframe. CDC is essentially a managed replication log across heterogeneous DBs (Debezium, AWS DMS). The key insight is that replication doesn't require homogeneous systems — you can replicate from a VSAM file on z/OS to a PostgreSQL table in AWS, as long as the logical row-level changes are captured and translated.</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Replication is <em>easy</em> until something changes. Static copies are trivial; it's the continuous stream of updates under failure that makes replication hard.</li>
+  <li>Single-leader is the default for most systems. It avoids conflict resolution entirely — if you don't need multi-region writes or extreme availability, start here.</li>
+  <li>Multi-leader and leaderless add availability at the cost of conflicts and weak consistency. These are tools for specific problems (geographic distribution, offline-first), not default choices.</li>
+  <li>Replication lag is <em>inevitable</em> — design for it explicitly. Don't assume followers are up-to-date; build your application to tolerate or mitigate staleness.</li>
+  <li>Quorum math (w + r > n) lets you tune the consistency/availability trade-off. By adjusting w and r, you choose how much latency you pay for stronger consistency guarantees.</li>
+</ul>
+
+        <aside class="notes">Replication is easy until something changes. Static copies are trivial; it's the continuous stream of updates under failure that makes replication hard. Single-leader is the default for most systems. It avoids conflict resolution entirely — if you don't need multi-region writes or extreme availability, start here. Multi-leader and leaderless add availability at the cost of conflicts and weak consistency. These are tools for specific problems (geographic distribution, offline-first), not default choices. Replication lag is inevitable — design for it explicitly. Don't assume followers are up-to-date; build your application to tolerate or mitigate staleness. Quorum math (w + r &gt; n) lets you tune the consistency/availability trade-off. By adjusting w and r, you choose how much latency you pay ...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/01-replication-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

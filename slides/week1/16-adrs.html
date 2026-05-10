@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>16 - Architecture Decision Records (ADRs)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>16 - Architecture Decision Records (ADRs)</h1>
+        <p style="font-size:0.7em;color:#8b949e;">Nygard's original post + adr.github.io</p>
+        <aside class="notes">This lesson covers: 16 - Architecture Decision Records (ADRs). Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> Nygard's original post + adr.github.io</blockquote>
+
+        <aside class="notes">Source: Nygard's original post + adr.github.io</aside>
+      </section>
+
+      <section>
+        <h2>What an ADR Is</h2>
+        <p>A short, <strong>immutable</strong> record of one <strong>architecturally significant</strong> decision: the context, the call, the consequences. Lives in the repo.</p>
+<p>An ADR captures the moment a team chooses one path over alternatives. It doesn't describe the system — it explains a single choice. The record is typically 1-2 pages and written in plain language. Its power comes from being small enough that people actually write them, and being stored alongside the code so they're discoverable exactly when they matter.</p>
+<blockquote>Think of them as commit messages for architecture. Just like <code>git log</code> tells you why code changed, ADRs tell you why the system is shaped the way it is.</blockquote>
+
+        <aside class="notes">A short, immutable record of one architecturally significant decision: the context, the call, the consequences. Lives in the repo. An ADR captures the moment a team chooses one path over alternatives. It doesn't describe the system — it explains a single choice. The record is typically 1-2 pages and written in plain language. Its power comes from being small enough that people actually write them, and being stored alongside the code so they're discoverable exactly when they matter. Think of them as commit messages for architecture. Just like git log tells you why code changed, ADRs tell you why the system is shaped the way it is.</aside>
+      </section>
+
+      <section>
+        <h2>Why You Need Them</h2>
+        <div class="mermaid">
+flowchart LR
+    P[Past decision] -- not recorded --> N[New engineer joins]
+    N --> Q{Why is it like this?}
+    Q -- guess --> Bad[Reverts that hurt]
+    Q -- ask around --> Stale[Original team has left]
+    Q -- ADR --> Good[Knows context, decides intentionally]
+</div>
+<p>Without ADRs, every new architect either:</p>
+<ol>
+  <li>Accepts past decisions blindly, or</li>
+  <li>Reverses them blindly.</li>
+</ol>
+<p>Both outcomes are harmful. Blind acceptance means the team can't adapt to changed circumstances. Blind reversal means the team repeats mistakes — the constraint that forced the original decision may still exist, and you'll rediscover it painfully.</p>
+<p>ADRs preserve the <strong>why</strong>, not the <strong>what</strong> (the code already shows the <em>what</em>). The "why" is the only thing that's invisible in code and irreplaceable once the decision-makers leave the team.</p>
+
+        <aside class="notes">Without ADRs, every new architect either: Accepts past decisions blindly, or Reverses them blindly. Both outcomes are harmful. Blind acceptance means the team can't adapt to changed circumstances. Blind reversal means the team repeats mistakes — the constraint that forced the original decision may still exist, and you'll rediscover it painfully. ADRs preserve the why, not the what (the code already shows the what). The &quot;why&quot; is the only thing that's invisible in code and irreplaceable once the decision-makers leave the team.</aside>
+      </section>
+
+      <section>
+        <h2>Nygard's Template — 5 Sections</h2>
+        <p>This is the original, minimal template. Every ADR format in the wild is a variation of these five sections. Keep them short — an ADR that takes more than 30 minutes to write is either too big (split it) or overthought.</p>
+<pre><code class="markdown"></code></pre>
+
+        <aside class="notes">This is the original, minimal template. Every ADR format in the wild is a variation of these five sections. Keep them short — an ADR that takes more than 30 minutes to write is either too big (split it) or overthought.</aside>
+      </section>
+
+      <section>
+        <h2>Status</h2>
+        <p>Proposed | Accepted | Deprecated | Superseded by ADR-NNN</p>
+
+        <aside class="notes">Proposed | Accepted | Deprecated | Superseded by ADR-NNN</aside>
+      </section>
+
+      <section>
+        <h2>Context</h2>
+        <p>The forces at play — technological, political, social, project-local — that drive the need for this decision. Describe the problem <strong>without prescribing the solution</strong>.</p>
+
+        <aside class="notes">The forces at play — technological, political, social, project-local — that drive the need for this decision. Describe the problem **without prescribing the solution**.</aside>
+      </section>
+
+      <section>
+        <h2>Decision</h2>
+        <p>"We will..." — a clear, declarative statement of what we'll do.</p>
+
+        <aside class="notes">&quot;We will...&quot; — a clear, declarative statement of what we'll do.</aside>
+      </section>
+
+      <section>
+        <h2>Consequences</h2>
+        <p>What changes as a result — positive, negative, neutral. New constraints. New things we'll need to build or maintain.</p>
+<pre><code class="">
+&gt; 1–2 pages. Conversational tone. Written for the engineer who shows up 18 months from now. That future engineer is the primary audience — they need to understand not just what you decided, but what you knew, what you didn't know, and what you were optimizing for.</code></pre>
+
+        <aside class="notes">What changes as a result — positive, negative, neutral. New constraints. New things we'll need to build or maintain.</aside>
+      </section>
+
+      <section>
+        <h2>The Immutability Rule</h2>
+        <p>ADRs are <strong>never edited</strong> after being accepted. If a decision changes:</p>
+<ol>
+  <li>Write a <strong>new</strong> ADR.</li>
+  <li>Set the new ADR's status to "Accepted".</li>
+  <li>Set the old ADR's status to "Superseded by ADR-NNN".</li>
+  <li>Both stay in the repo.</li>
+</ol>
+<p>This is the single most important rule. The temptation is to update the old ADR to reflect current reality, but doing so destroys the historical record. Future engineers need to see the evolution of thinking — why was SOAP chosen in 2015? What changed by 2020 that made gRPC the better choice? If you edit history, that context is lost.</p>
+<div class="mermaid">
+flowchart LR
+    A[ADR-007: Use SOAP for partner APIs<br/>status: superseded by ADR-019]
+    B[ADR-019: Migrate partner APIs to gRPC<br/>status: accepted]
+    A -. supersedes .-> B
+</div>
+<p>This preserves the historical reasoning. New people see what changed and <em>why</em>.</p>
+
+        <aside class="notes">ADRs are never edited after being accepted. If a decision changes: Write a new ADR. Set the new ADR's status to &quot;Accepted&quot;. Set the old ADR's status to &quot;Superseded by ADR-NNN&quot;. Both stay in the repo. This is the single most important rule. The temptation is to update the old ADR to reflect current reality, but doing so destroys the historical record. Future engineers need to see the evolution of thinking — why was SOAP chosen in 2015? What changed by 2020 that made gRPC the better choice? If you edit history, that context is lost. This preserves the historical reasoning. New people see what changed and why.</aside>
+      </section>
+
+      <section>
+        <h2>What Counts as &quot;Architecturally Significant&quot;?</h2>
+        <p>A decision deserves an ADR if it satisfies any of:</p>
+<ul>
+  <li>Hard to reverse later. Picking a database, choosing sync vs async communication, selecting an authentication protocol.</li>
+  <li>Constrains future design choices. Choosing event-driven means all new features must think about eventual consistency.</li>
+  <li>Has ripple effects across multiple components or teams. A new serialization format touches every service.</li>
+  <li>Is a non-obvious trade-off (would surprise a reasonable engineer). "We chose eventual consistency for inventory counts" needs explanation.</li>
+  <li>Picks one tool/framework/protocol over alternatives. Especially when there's no obvious winner and the team debated.</li>
+</ul>
+<p><strong>Doesn't deserve an ADR:</strong> which library to use for date formatting, naming conventions, code-style rules. These are important but not architecturally significant — they don't constrain future design or affect system structure. Put them in a coding standards doc instead.</p>
+
+        <aside class="notes">A decision deserves an ADR if it satisfies any of: Hard to reverse later. Picking a database, choosing sync vs async communication, selecting an authentication protocol. Constrains future design choices. Choosing event-driven means all new features must think about eventual consistency. Has ripple effects across multiple components or teams. A new serialization format touches every service. Is a non-obvious trade-off (would surprise a reasonable engineer). &quot;We chose eventual consistency for inventory counts&quot; needs explanation. Picks one tool/framework/protocol over alternatives. Especially when there's no obvious winner and the team debated. Doesn't deserve an ADR: which library to use for date formatting, naming conventions, code-style rules. These are important but not architecturally si...</aside>
+      </section>
+
+      <section>
+        <h2>Storage and Lifecycle</h2>
+        <div class="mermaid">
+flowchart LR
+    R[Repo] --> D[/docs/adr/]
+    D --> A1[001-api-style.md]
+    D --> A2[002-event-broker.md]
+    D --> A3[003-shared-db-allowed.md]
+</div>
+<p>Conventions:</p>
+<ul>
+  <li>Numbered sequentially, never reused. Even if an ADR is rejected, its number is consumed. This makes it easy to reference ("as discussed in ADR-014").</li>
+  <li>Title is a short noun phrase: <em>"ADR-014: Use Kafka for inter-service events."</em> Start with a verb-less title — it's a record of a decision, not a task.</li>
+  <li>Status header at top so you can grep <code>Status: Accepted</code> for a current view. This lets you quickly generate a list of all currently-active architectural decisions.</li>
+</ul>
+
+        <aside class="notes">Conventions: Numbered sequentially, never reused. Even if an ADR is rejected, its number is consumed. This makes it easy to reference (&quot;as discussed in ADR-014&quot;). Title is a short noun phrase: &quot;ADR-014: Use Kafka for inter-service events.&quot; Start with a verb-less title — it's a record of a decision, not a task. Status header at top so you can grep Status: Accepted for a current view. This lets you quickly generate a list of all currently-active architectural decisions.</aside>
+      </section>
+
+      <section>
+        <h2>ADR Lifecycle States</h2>
+        <p>Each state has a clear meaning, and transitions are one-directional (you don't move backward from Accepted to Proposed).</p>
+<div class="mermaid">
+stateDiagram-v2
+    [*] --> Proposed
+    Proposed --> Accepted: review approves
+    Proposed --> Rejected: review rejects
+    Accepted --> Superseded: replaced by another ADR
+    Accepted --> Deprecated: no longer applies, no replacement
+    Rejected --> [*]
+    Superseded --> [*]
+    Deprecated --> [*]
+</div>
+
+        <aside class="notes">Each state has a clear meaning, and transitions are one-directional (you don't move backward from Accepted to Proposed).</aside>
+      </section>
+
+      <section>
+        <h2>Concrete Example</h2>
+        <p>This example shows what a well-written ADR looks like in practice. Notice how the Context explains the constraints without jumping to the solution, and the Consequences honestly list downsides.</p>
+<pre><code class="markdown"></code></pre>
+
+        <aside class="notes">This example shows what a well-written ADR looks like in practice. Notice how the Context explains the constraints without jumping to the solution, and the Consequences honestly list downsides.</aside>
+      </section>
+
+      <section>
+        <h2>Status</h2>
+        <p>Accepted</p>
+
+        <aside class="notes">Accepted</aside>
+      </section>
+
+      <section>
+        <h2>Context</h2>
+        <p>Our order workflow spans Customer, Inventory, Payment, and Shipping services. Each service has its own database. We need consistent state across these services on order placement.</p>
+<p>Two-phase commit (XA) is not viable: two of our services run on managed cloud DBs that don't expose XA, and our latency budget (< 500 ms p95) precludes synchronous distributed transactions.</p>
+
+        <aside class="notes">Our order workflow spans Customer, Inventory, Payment, and Shipping services. Each service has its own database. We need consistent state across these services on order placement. Two-phase commit (XA) is not viable: two of our services run on managed cloud DBs that don't expose XA, and our latency budget (&lt; 500 ms p95) precludes synchronous distributed transactions.</aside>
+      </section>
+
+      <section>
+        <h2>Decision</h2>
+        <p>We will implement order placement as an <strong>orchestration-based saga</strong>, coordinated by an Order Orchestrator service. Each step has a defined compensating action.</p>
+
+        <aside class="notes">We will implement order placement as an orchestration-based saga, coordinated by an Order Orchestrator service. Each step has a defined compensating action.</aside>
+      </section>
+
+      <section>
+        <h2>Consequences</h2>
+        <p>Positive:</p>
+<ul>
+  <li>Eliminates dependency on XA-capable infrastructure.</li>
+  <li>Each service can fail and recover independently.</li>
+  <li>Latency is bounded by the longest compensating chain.</li>
+</ul>
+<p>Negative:</p>
+<ul>
+  <li>Compensating actions must be designed and tested per step.</li>
+  <li>Eventual consistency is now visible to consumers — UI must show</li>
+</ul>
+<p>  "Order pending" until the saga completes.</p>
+<ul>
+  <li>Requires saga state persistence and observability we don't have today.</li>
+</ul>
+<p>Neutral:</p>
+<ul>
+  <li>Adds a new service (Orchestrator). Owned by the Order team.</li>
+</ul>
+<pre><code class=""></code></pre>
+
+        <aside class="notes">Positive: Eliminates dependency on XA-capable infrastructure. Each service can fail and recover independently. Latency is bounded by the longest compensating chain. Negative: Compensating actions must be designed and tested per step. Eventual consistency is now visible to consumers — UI must show &quot;Order pending&quot; until the saga completes. Requires saga state persistence and observability we don't have today. Neutral: Adds a new service (Orchestrator). Owned by the Order team.</aside>
+      </section>
+
+      <section>
+        <h2>ADR Tooling</h2>
+        <ul>
+  <li><strong>adr-tools</strong> — CLI for <code>adr new</code>, <code>adr supersede</code>, etc. Generates files with the right template and updates superseded records automatically.</li>
+  <li><strong>Joel Parker Henderson — examples library</strong> — many template variants (Nygard, MADR, Y-statements, etc.). Useful for teams that want a more structured format or need to capture additional fields like "options considered."</li>
+</ul>
+
+        <aside class="notes">adr-tools — CLI for adr new, adr supersede, etc. Generates files with the right template and updates superseded records automatically. Joel Parker Henderson — examples library — many template variants (Nygard, MADR, Y-statements, etc.). Useful for teams that want a more structured format or need to capture additional fields like &quot;options considered.&quot;</aside>
+      </section>
+
+      <section>
+        <h2>ADR vs RFC vs Design Doc</h2>
+        <p>These three formats serve different purposes and are not interchangeable. Use the right one for the situation.</p>
+<table>
+<thead><tr><th>Format</th><th>When</th></tr></thead>
+<tbody>
+<tr><td><strong>ADR</strong></td><td>Single decision, retroactive or prospective, kept forever. Short (1-2 pages). One decision per record.</td></tr>
+<tr><td><strong>RFC</strong></td><td>Proposal under discussion, may evolve, may become an ADR. Longer, exploratory. Used when you want input before deciding.</td></tr>
+<tr><td><strong>Design doc</strong></td><td>A whole feature/system; cites ADRs for the decisions inside. Multi-page, describes the full solution including implementation details.</td></tr>
+</tbody></table>
+<p>A common workflow: write an RFC to explore options, get team feedback, then extract the key decisions into ADRs once consensus is reached. The design doc references those ADRs for traceability.</p>
+
+        <aside class="notes">These three formats serve different purposes and are not interchangeable. Use the right one for the situation. A common workflow: write an RFC to explore options, get team feedback, then extract the key decisions into ADRs once consensus is reached. The design doc references those ADRs for traceability.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/16-adrs-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

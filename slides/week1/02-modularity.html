@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02 - Modularity, Coupling, Cohesion, Connascence</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>02 - Modularity, Coupling, Cohesion, Connascence</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 3</p>
+        <aside class="notes">This lesson covers: 02 - Modularity, Coupling, Cohesion, Connascence. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 3</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 3</aside>
+      </section>
+
+      <section>
+        <h2>Why Modularity Is Foundational</h2>
+        <p>Modularity is the <em>single</em> lever you have over long-term system health. Coupling and cohesion are how we reason about it; connascence is how we measure the strength of dependencies.</p>
+<p>Every system that "becomes unmaintainable over time" has the same root cause: the boundaries between modules degraded. Code that should have been separate got tangled together, and code that should have been together got scattered. Modularity is not a one-time design decision — it's a property you must actively defend as the system evolves.</p>
+<div class="mermaid">
+flowchart LR
+    M[Modularity] --> C1[Cohesion<br/>things inside belong together]
+    M --> C2[Coupling<br/>how things outside depend]
+    M --> C3[Connascence<br/>strength of any single dependency]
+</div>
+<p>The diagram shows three complementary ways to evaluate modularity. Cohesion looks inward ("does everything in this module belong together?"), coupling looks outward ("how entangled is this module with others?"), and connascence gives you a precise vocabulary for the <em>type and severity</em> of entanglement.</p>
+
+        <aside class="notes">Modularity is the single lever you have over long-term system health. Coupling and cohesion are how we reason about it; connascence is how we measure the strength of dependencies. Every system that &quot;becomes unmaintainable over time&quot; has the same root cause: the boundaries between modules degraded. Code that should have been separate got tangled together, and code that should have been together got scattered. Modularity is not a one-time design decision — it's a property you must actively defend as the system evolves. The diagram shows three complementary ways to evaluate modularity. Cohesion looks inward (&quot;does everything in this module belong together?&quot;), coupling looks outward (&quot;how entangled is this module with others?&quot;), and connascence gives you a precise vocabulary for the type and s...</aside>
+      </section>
+
+      <section>
+        <h2>Cohesion (within a module)</h2>
+        <p>How related are the things inside a module? <strong>Higher is better.</strong></p>
+<p>Cohesion answers: "If I change one thing inside this module, how likely am I to need to change other things in the <em>same</em> module?" High cohesion means changes cluster together naturally — you touch one file, not twenty scattered across the codebase.</p>
+<table>
+<thead><tr><th>Type</th><th>Description</th><th>Quality</th></tr></thead>
+<tbody>
+<tr><td>Functional</td><td>Every part contributes to one well-defined task</td><td>✅ Best</td></tr>
+<tr><td>Sequential</td><td>Output of one feeds input of next</td><td>Good</td></tr>
+<tr><td>Communicational</td><td>Operate on the same data</td><td>Good</td></tr>
+<tr><td>Procedural</td><td>Must execute in a specific order</td><td>OK</td></tr>
+<tr><td>Temporal</td><td>Related only by time of execution (e.g. init)</td><td>Weak</td></tr>
+<tr><td>Logical</td><td>Categorized by type (all I/O together)</td><td>Weak</td></tr>
+<tr><td>Coincidental</td><td>No real relationship</td><td>❌ Worst</td></tr>
+</tbody></table>
+<p>The table is ordered from strongest (best) to weakest (worst). Functional cohesion is the gold standard — a <code>PaymentProcessor</code> module that only handles payment processing. Coincidental cohesion is a "Utils" class that contains unrelated helper methods dumped together for convenience. When you see a module with temporal or logical cohesion, ask yourself whether those pieces truly belong together or whether they're just co-located by accident.</p>
+
+        <aside class="notes">How related are the things inside a module? Higher is better. Cohesion answers: &quot;If I change one thing inside this module, how likely am I to need to change other things in the same module?&quot; High cohesion means changes cluster together naturally — you touch one file, not twenty scattered across the codebase. The table is ordered from strongest (best) to weakest (worst). Functional cohesion is the gold standard — a PaymentProcessor module that only handles payment processing. Coincidental cohesion is a &quot;Utils&quot; class that contains unrelated helper methods dumped together for convenience. When you see a module with temporal or logical cohesion, ask yourself whether those pieces truly belong together or whether they're just co-located by accident.</aside>
+      </section>
+
+      <section>
+        <h2>Coupling (between modules)</h2>
+        <p>How much does one module depend on another? <strong>Lower is better — but zero is impossible.</strong></p>
+<p>Coupling is the price of composition. If modules never needed to communicate, they'd be separate systems entirely. The goal is not zero coupling — it's <em>intentional, well-managed</em> coupling through narrow, stable interfaces.</p>
+<ul>
+  <li><strong>Afferent coupling (Ca):</strong> <em>incoming</em> — how many other modules depend on me. A module with high Ca is a foundational building block (like a logging framework). Changing it breaks many consumers, so it must be stable.</li>
+  <li><strong>Efferent coupling (Ce):</strong> <em>outgoing</em> — how many modules I depend on. A module with high Ce is fragile — any change in its dependencies can break it.</li>
+</ul>
+<p>Other useful Martin metrics:</p>
+<ul>
+  <li><strong>Abstractness (A)</strong> = abstract elements / total elements. How much of the module is interface vs. implementation. A value of 1.0 means pure abstraction (all interfaces); 0.0 means pure concrete code.</li>
+  <li><strong>Instability (I)</strong> = Ce / (Ca + Ce). High instability = changes ripple out. A value of 1.0 means no one depends on you (you can change freely); 0.0 means everyone depends on you (you'd better not change).</li>
+  <li><strong>Distance from main sequence (D)</strong> = |A + I - 1|. Closer to 0 is better. Lets you spot the <strong>Zone of Pain</strong> (concrete + stable, hard to change) and <strong>Zone of Uselessness</strong> (abstract + unstable).</li>
+</ul>
+<div class="mermaid">
+flowchart LR
+    subgraph Healthy
+        H1[Stable & Abstract<br/>e.g. interfaces]
+        H2[Unstable & Concrete<br/>e.g. UI code]
+    end
+    subgraph Avoid
+        P[Pain<br/>stable + concrete]
+        U[Uselessness<br/>unstable + abstract]
+    end
+</div>
+
+        <aside class="notes">How much does one module depend on another? Lower is better — but zero is impossible. Coupling is the price of composition. If modules never needed to communicate, they'd be separate systems entirely. The goal is not zero coupling — it's intentional, well-managed coupling through narrow, stable interfaces. Afferent coupling (Ca): incoming — how many other modules depend on me. A module with high Ca is a foundational building block (like a logging framework). Changing it breaks many consumers, so it must be stable. Efferent coupling (Ce): outgoing — how many modules I depend on. A module with high Ce is fragile — any change in its dependencies can break it. Other useful Martin metrics: Abstractness (A) = abstract elements / total elements. How much of the module is interface vs. implementat...</aside>
+      </section>
+
+      <section>
+        <p>The healthy diagonal runs from "stable and abstract" (foundational interfaces that many depend on) to "unstable and concrete" (leaf-node implementations that nothing depends on). The <strong>Zone of Pain</strong> is a concrete class everyone depends on — like a shared database schema with no abstraction layer. It's painful because changing it is high-risk but the lack of abstraction means you'll need to. The <strong>Zone of Uselessness</strong> is an interface nobody implements or an abstract class that keeps changing — wasted design effort.</p>
+
+        <aside class="notes">The healthy diagonal runs from &quot;stable and abstract&quot; (foundational interfaces that many depend on) to &quot;unstable and concrete&quot; (leaf-node implementations that nothing depends on). The Zone of Pain is a concrete class everyone depends on — like a shared database schema with no abstraction layer. It's painful because changing it is high-risk but the lack of abstraction means you'll need to. The Zone of Uselessness is an interface nobody implements or an abstract class that keeps changing — wasted design effort.</aside>
+      </section>
+
+      <section>
+        <h2>Connascence — The Sharpest Tool</h2>
+        <p>Coupling is binary; connascence grades it. Two components are <strong>connascent</strong> if a change in one <em>requires</em> a change in the other.</p>
+<p>Where coupling says "these two things are connected," connascence says "here's exactly <em>how</em> they're connected and how dangerous that connection is." It gives you a precise vocabulary for refactoring conversations.</p>
+
+        <aside class="notes">Coupling is binary; connascence grades it. Two components are connascent if a change in one requires a change in the other. Where coupling says &quot;these two things are connected,&quot; connascence says &quot;here's exactly how they're connected and how dangerous that connection is.&quot; It gives you a precise vocabulary for refactoring conversations.</aside>
+      </section>
+
+      <section>
+        <h3>Static Connascence (visible at compile time)</h3>
+        <p>These forms can be detected by reading the code — no need to run it.</p>
+<ol>
+  <li><strong>Name (CoN)</strong> — agreement on a name. Strongest connascence we <em>want</em>. Two modules both reference <code>CustomerService</code> by name. This is unavoidable and harmless — it's how code references work.</li>
+  <li><strong>Type (CoT)</strong> — agreement on a type. Method A returns an <code>int</code>; Method B expects an <code>int</code>. If A changes to return a <code>string</code>, B breaks. Type systems catch this automatically.</li>
+  <li><strong>Meaning (CoM)</strong> — agreement on the meaning of values (<code>0 = pending, 1 = paid</code>). This is the "magic number" problem. If two modules both hardcode that <code>status = 2</code> means "cancelled," neither can change that convention without coordinating. Replace with enums or constants.</li>
+  <li><strong>Position (CoP)</strong> — agreement on order of arguments. <code>createUser(name, email, phone)</code> — every caller must know the parameter order. Named parameters or builder patterns weaken this.</li>
+  <li><strong>Algorithm (CoA)</strong> — agreement on a shared algorithm (e.g. checksum). Both sides must use the same hashing algorithm, encoding scheme, or serialization format. If one side changes the algorithm, the other silently produces wrong results.</li>
+</ol>
+
+        <aside class="notes">These forms can be detected by reading the code — no need to run it. Name (CoN) — agreement on a name. Strongest connascence we want. Two modules both reference CustomerService by name. This is unavoidable and harmless — it's how code references work. Type (CoT) — agreement on a type. Method A returns an int; Method B expects an int. If A changes to return a string, B breaks. Type systems catch this automatically. Meaning (CoM) — agreement on the meaning of values (0 = pending, 1 = paid). This is the &quot;magic number&quot; problem. If two modules both hardcode that status = 2 means &quot;cancelled,&quot; neither can change that convention without coordinating. Replace with enums or constants. Position (CoP) — agreement on order of arguments. createUser(name, email, phone) — every caller must know the parame...</aside>
+      </section>
+
+      <section>
+        <h3>Dynamic Connascence (visible at runtime — much harder)</h3>
+        <p>These forms only manifest when the system is running, making them harder to detect and far more dangerous.</p>
+<ol>
+  <li><strong>Execution (CoE)</strong> — order of execution matters. <code>init()</code> must be called before <code>process()</code>. If someone reorders the calls, things break silently.</li>
+  <li><strong>Timing (CoT)</strong> — timing of execution matters (race conditions). Two threads must complete within a time window of each other, or one sees stale data. This is the hardest form to test for.</li>
+  <li><strong>Values (CoV)</strong> — multiple values must change together (transactional). If you update a customer's address, you must also update their shipping zone — partial updates corrupt state.</li>
+  <li><strong>Identity (CoI)</strong> — references must be the same instance. Two components must hold a reference to the exact same object in memory, not just an equivalent copy.</li>
+</ol>
+
+        <aside class="notes">These forms only manifest when the system is running, making them harder to detect and far more dangerous. Execution (CoE) — order of execution matters. init() must be called before process(). If someone reorders the calls, things break silently. Timing (CoT) — timing of execution matters (race conditions). Two threads must complete within a time window of each other, or one sees stale data. This is the hardest form to test for. Values (CoV) — multiple values must change together (transactional). If you update a customer's address, you must also update their shipping zone — partial updates corrupt state. Identity (CoI) — references must be the same instance. Two components must hold a reference to the exact same object in memory, not just an equivalent copy.</aside>
+      </section>
+
+      <section>
+        <h3>The Three Rules</h3>
+        <div class="mermaid">
+flowchart TD
+    R1[1. Strength<br/>weaker is better] 
+    R2[2. Locality<br/>stronger is OK if close]
+    R3[3. Degree<br/>fewer touchpoints is better]
+</div>
+<p>These three rules give you a decision framework for when connascence is acceptable and when it demands refactoring.</p>
+<ul>
+  <li><strong>Strength:</strong> prefer name connascence over meaning over algorithm. Refactor <em>down</em> the list. If you find connascence of meaning (magic numbers shared between modules), refactor to connascence of name (extract a shared constant or enum).</li>
+  <li><strong>Locality:</strong> strong connascence inside one class = fine. Strong connascence across services = nightmare. Two private methods in the same class that must execute in order (CoE) is tolerable. Two microservices that must execute in a specific order with exact timing is a distributed systems horror story.</li>
+  <li><strong>Degree:</strong> 2 modules sharing a magic number is far less risky than 200 modules sharing it. The more touchpoints involved, the more urgent the refactoring — because coordination cost grows combinatorially.</li>
+</ul>
+<blockquote><strong>Interview-ready summary:</strong> "Modularity is judged by cohesion (high inside), coupling (low outside), and connascence (weak strength, local scope, low degree). Refactor by either weakening connascence or pulling connascent code into the same module."</blockquote>
+
+        <aside class="notes">These three rules give you a decision framework for when connascence is acceptable and when it demands refactoring. Strength: prefer name connascence over meaning over algorithm. Refactor down the list. If you find connascence of meaning (magic numbers shared between modules), refactor to connascence of name (extract a shared constant or enum). Locality: strong connascence inside one class = fine. Strong connascence across services = nightmare. Two private methods in the same class that must execute in order (CoE) is tolerable. Two microservices that must execute in a specific order with exact timing is a distributed systems horror story. Degree: 2 modules sharing a magic number is far less risky than 200 modules sharing it. The more touchpoints involved, the more urgent the refactoring — ...</aside>
+      </section>
+
+      <section>
+        <h2>Connascence Across Service Boundaries</h2>
+        <p>Most legacy modernization pain is <strong>connascence of meaning</strong> crossing service boundaries — shared status codes, magic numbers, "everyone knows" rules. Your job in decomposition is to convert dynamic / strong connascence across boundaries into static / weak connascence within them.</p>
+<p>Concretely: if Service A emits <code>status: 3</code> and Services B, C, and D all know that <code>3</code> means "payment failed," you have connascence of meaning spread across four services. The refactoring is to introduce a shared contract (an enum type, a schema definition, or a domain event named <code>PaymentFailed</code>) that converts the implicit shared knowledge into explicit connascence of name — which is much safer because tooling can track it and compilers can enforce it.</p>
+
+        <aside class="notes">Most legacy modernization pain is connascence of meaning crossing service boundaries — shared status codes, magic numbers, &quot;everyone knows&quot; rules. Your job in decomposition is to convert dynamic / strong connascence across boundaries into static / weak connascence within them. Concretely: if Service A emits status: 3 and Services B, C, and D all know that 3 means &quot;payment failed,&quot; you have connascence of meaning spread across four services. The refactoring is to introduce a shared contract (an enum type, a schema definition, or a domain event named PaymentFailed) that converts the implicit shared knowledge into explicit connascence of name — which is much safer because tooling can track it and compilers can enforce it.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/02-modularity-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

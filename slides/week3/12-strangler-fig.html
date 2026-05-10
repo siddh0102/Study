@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>12 - Strangler Fig Pattern</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>12 - Strangler Fig Pattern</h1>
+        
+        <aside class="notes">This lesson covers: 12 - Strangler Fig Pattern. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Sources:</strong> Martin Fowler, <em>StranglerFigApplication</em> (martinfowler.com/bliki); AWS Prescriptive Guidance, <em>Decomposing Monoliths — Strangler Fig</em></blockquote>
+
+        <aside class="notes">Sources: Martin Fowler, StranglerFigApplication (martinfowler.com/bliki); AWS Prescriptive Guidance, Decomposing Monoliths — Strangler Fig</aside>
+      </section>
+
+      <section>
+        <h2>The Metaphor</h2>
+        <p>The strangler fig tree seeds itself in the upper branches of a host tree. It sends roots down to the ground, gradually enveloping the original tree. Eventually the host dies and only the new, self-supporting fig remains.</p>
+<p><strong>Applied to software:</strong> the existing monolith is the host tree. New microservices grow around it, gradually replacing functionality until the monolith can be retired. The key insight is that the host tree (monolith) continues to function normally throughout the process — it does not know it is being replaced until the very end.</p>
+
+        <aside class="notes">The strangler fig tree seeds itself in the upper branches of a host tree. It sends roots down to the ground, gradually enveloping the original tree. Eventually the host dies and only the new, self-supporting fig remains. Applied to software: the existing monolith is the host tree. New microservices grow around it, gradually replacing functionality until the monolith can be retired. The key insight is that the host tree (monolith) continues to function normally throughout the process — it does not know it is being replaced until the very end.</aside>
+      </section>
+
+      <section>
+        <h2>Core Mechanism</h2>
+        <p>The pattern has three phases. Critically, during the "Coexist" phase (which may last months or years), both systems are running and serving traffic. Users never experience a "migration day" — the transition is invisible to them.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Phase1[Transform]
+        M1[Monolith] --> N1[New Service v1]
+    end
+    subgraph Phase2[Coexist]
+        Proxy[Routing Layer<br/>API GW / ALB] --> N2[New Service]
+        Proxy --> M2[Monolith<br/>remaining features]
+    end
+    subgraph Phase3[Eliminate]
+        N3[New Services<br/>complete] -.-> M3[Monolith<br/>retired]
+    end
+    Phase1 --> Phase2 --> Phase3
+</div>
+
+        <aside class="notes">The pattern has three phases. Critically, during the &quot;Coexist&quot; phase (which may last months or years), both systems are running and serving traffic. Users never experience a &quot;migration day&quot; — the transition is invisible to them.</aside>
+      </section>
+
+      <section>
+        <table>
+<thead><tr><th>Step</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td><strong>1. Intercept</strong></td><td>Place a routing layer (HTTP proxy, API Gateway, ALB) in front of the monolith</td></tr>
+<tr><td><strong>2. Route</strong></td><td>New requests go to new service; remaining requests pass through to monolith</td></tr>
+<tr><td><strong>3. Migrate</strong></td><td>Extract next capability, build new service, shift traffic</td></tr>
+<tr><td><strong>4. Retire</strong></td><td>When all traffic is migrated, decommission the monolith</td></tr>
+</tbody></table>
+<p>The routing layer is the key enabler. It sits between clients and backends, making the decision about which system handles each request. From the client's perspective, nothing changes — the URL, the protocol, the response format are all the same. Only the internal routing changes.</p>
+
+        <aside class="notes">The routing layer is the key enabler. It sits between clients and backends, making the decision about which system handles each request. From the client's perspective, nothing changes — the URL, the protocol, the response format are all the same. Only the internal routing changes.</aside>
+      </section>
+
+      <section>
+        <h2>The Asset-Capture Principle</h2>
+        <p>You are not "rewriting" — you are <strong>gradually capturing assets</strong> from the monolith. This framing matters because "rewrite" implies starting from scratch, which is expensive and risky. "Asset capture" means you are transferring value from one system to another incrementally:</p>
+<ul>
+  <li>Business logic → extracted into domain services</li>
+  <li>Data → migrated to service-owned stores</li>
+  <li>Traffic → redirected to new endpoints</li>
+  <li>Users → transitioned without downtime</li>
+</ul>
+<p>The monolith shrinks monotonically. If it grows, something is wrong. If new features are still being added to the monolith faster than capabilities are being extracted, the migration will never complete — this is a sign of organizational misalignment.</p>
+
+        <aside class="notes">You are not &quot;rewriting&quot; — you are gradually capturing assets from the monolith. This framing matters because &quot;rewrite&quot; implies starting from scratch, which is expensive and risky. &quot;Asset capture&quot; means you are transferring value from one system to another incrementally: Business logic → extracted into domain services Data → migrated to service-owned stores Traffic → redirected to new endpoints Users → transitioned without downtime The monolith shrinks monotonically. If it grows, something is wrong. If new features are still being added to the monolith faster than capabilities are being extracted, the migration will never complete — this is a sign of organizational misalignment.</aside>
+      </section>
+
+      <section>
+        <h2>Implementation Approaches</h2>
+        <p>Different types of systems require different interception mechanisms. The table below maps system characteristics to appropriate routing strategies:</p>
+<table>
+<thead><tr><th>Approach</th><th>How</th><th>Best For</th></tr></thead>
+<tbody>
+<tr><td><strong>HTTP Proxy / API Gateway</strong></td><td>Route by URL path or header</td><td>REST-based monoliths with clear URL structure</td></tr>
+<tr><td><strong>Message Routing</strong></td><td>Route by event type or topic</td><td>Event-driven or message-based systems</td></tr>
+<tr><td><strong>Feature Flags</strong></td><td>Toggle at runtime which implementation handles a request</td><td>Gradual rollout within a single deployment</td></tr>
+<tr><td><strong>DNS-based routing</strong></td><td>Shift at the DNS level</td><td>Coarse-grained, whole-subsystem migration</td></tr>
+</tbody></table>
+
+        <aside class="notes">Different types of systems require different interception mechanisms. The table below maps system characteristics to appropriate routing strategies:</aside>
+      </section>
+
+      <section>
+        <h3>AWS Implementation Pattern</h3>
+        <p>This is a concrete example of how the strangler fig deploys on AWS infrastructure. The API Gateway (or ALB) serves as the routing layer, forwarding each request to either the new microservice or the legacy monolith based on path rules.</p>
+<div class="mermaid">
+flowchart TD
+    Client[Client] --> GW[API Gateway / ALB]
+    GW -->|migrated routes| MS[Microservice<br/>ECS / Lambda]
+    GW -->|legacy routes| Mono[Monolith<br/>EC2]
+    MS --> DB1[(Service DB)]
+    Mono --> DB2[(Legacy DB)]
+</div>
+<p>Steps per AWS guidance:</p>
+<ol>
+  <li>Deploy API Gateway or ALB in front of monolith. At this point, all traffic still flows to the monolith — the gateway is just a pass-through.</li>
+  <li>All traffic initially passes through to monolith unchanged. Validate that the extra network hop does not introduce unacceptable latency.</li>
+  <li>Identify a bounded context to extract (start small, low-risk). Choose something with few dependencies and clear boundaries.</li>
+  <li>Build the new service; deploy alongside monolith. The service is running but not yet handling production traffic.</li>
+  <li>Update routing rules to direct relevant traffic to new service. This is a configuration change, not a code deployment.</li>
+  <li>Monitor error rates and latency. Compare against the monolith's historical baseline for the same endpoints.</li>
+  <li>When stable, remove the code from the monolith. Only after sustained production traffic confirms the new service works correctly.</li>
+  <li>Repeat. Each iteration builds confidence and team capability.</li>
+</ol>
+
+        <aside class="notes">This is a concrete example of how the strangler fig deploys on AWS infrastructure. The API Gateway (or ALB) serves as the routing layer, forwarding each request to either the new microservice or the legacy monolith based on path rules. Steps per AWS guidance: Deploy API Gateway or ALB in front of monolith. At this point, all traffic still flows to the monolith — the gateway is just a pass-through. All traffic initially passes through to monolith unchanged. Validate that the extra network hop does not introduce unacceptable latency. Identify a bounded context to extract (start small, low-risk). Choose something with few dependencies and clear boundaries. Build the new service; deploy alongside monolith. The service is running but not yet handling production traffic. Update routing rules to ...</aside>
+      </section>
+
+      <section>
+        <h2>Rollback Strategy</h2>
+        <p>The monolith is <strong>still running</strong> during migration. Rollback = revert routing rules.</p>
+<ul>
+  <li>No data loss (both systems may write; sync must be planned)</li>
+  <li>No downtime (traffic shift is instant at the proxy layer)</li>
+  <li>Confidence to move fast because rollback cost is near-zero</li>
+</ul>
+<p>This is the fundamental advantage of strangler fig over big-bang rewrites. In a big-bang rewrite, rollback means switching an entire system back — which may be impossible if the new system has been accumulating data. In strangler fig, rollback means changing one routing rule to point traffic back to the monolith, which is still running and still has current data.</p>
+<blockquote>The old system stays alive until you're 100% confident the new system works. This is not a big-bang rewrite.</blockquote>
+
+        <aside class="notes">The monolith is still running during migration. Rollback = revert routing rules. No data loss (both systems may write; sync must be planned) No downtime (traffic shift is instant at the proxy layer) Confidence to move fast because rollback cost is near-zero This is the fundamental advantage of strangler fig over big-bang rewrites. In a big-bang rewrite, rollback means switching an entire system back — which may be impossible if the new system has been accumulating data. In strangler fig, rollback means changing one routing rule to point traffic back to the monolith, which is still running and still has current data. The old system stays alive until you're 100% confident the new system works. This is not a big-bang rewrite.</aside>
+      </section>
+
+      <section>
+        <h2>When NOT to Use Strangler Fig</h2>
+        <p>The pattern has real limitations. These situations require different approaches:</p>
+<table>
+<thead><tr><th>Situation</th><th>Why It Fails</th></tr></thead>
+<tbody>
+<tr><td><strong>Tightly coupled data</strong></td><td>Can't route requests if both old and new need the same DB rows atomically. If the monolith and new service must write to the same data in the same transaction, you cannot separate them at the routing layer.</td></tr>
+<tr><td><strong>No clear seam</strong></td><td>If you can't identify a URL path, message type, or feature boundary to intercept. Some monoliths have endpoints that serve multiple bounded contexts in a single response — there is no clean cut point.</td></tr>
+<tr><td><strong>Batch-only systems</strong></td><td>No request/response flow to intercept; need different pattern (parallel run). If the system runs as overnight batch jobs reading files, there are no HTTP calls to route.</td></tr>
+<tr><td><strong>Tiny monolith</strong></td><td>Overhead of proxy + dual systems exceeds rewrite cost. If the entire monolith is 5000 lines of code, the infrastructure cost of strangler fig exceeds just rewriting it in a weekend.</td></tr>
+<tr><td><strong>No organizational buy-in</strong></td><td>Strangler fig is slow and incremental; if leadership demands "done in 3 months," it won't work. The pattern requires patience and trust that incremental progress compounds.</td></tr>
+</tbody></table>
+
+        <aside class="notes">The pattern has real limitations. These situations require different approaches:</aside>
+      </section>
+
+      <section>
+        <h2>Metrics &amp; KPIs for Tracking Progress</h2>
+        <p>These metrics help you communicate progress to stakeholders and detect problems early. Track them on a dashboard visible to both the migration team and leadership.</p>
+<table>
+<thead><tr><th>Metric</th><th>What It Tells You</th></tr></thead>
+<tbody>
+<tr><td><strong>% of traffic routed to new services</strong></td><td>Overall migration progress</td></tr>
+<tr><td><strong>Error rate delta</strong></td><td>New service vs. monolith for same functionality</td></tr>
+<tr><td><strong>Latency P50/P99 comparison</strong></td><td>Regression detection</td></tr>
+<tr><td><strong>Lines of code removed from monolith</strong></td><td>Shrinkage velocity</td></tr>
+<tr><td><strong>Number of bounded contexts migrated</strong></td><td>Feature-level progress</td></tr>
+<tr><td><strong>Rollback frequency</strong></td><td>Stability of new services</td></tr>
+<tr><td><strong>Monolith deploy frequency</strong></td><td>Should decrease over time</td></tr>
+</tbody></table>
+<p>The "% of traffic" metric is the headline number for executive communication. "We have migrated 40% of all API traffic to the new platform" is tangible and easy to understand. The other metrics are operational health indicators that the team monitors daily.</p>
+
+        <aside class="notes">These metrics help you communicate progress to stakeholders and detect problems early. Track them on a dashboard visible to both the migration team and leadership. The &quot;% of traffic&quot; metric is the headline number for executive communication. &quot;We have migrated 40% of all API traffic to the new platform&quot; is tangible and easy to understand. The other metrics are operational health indicators that the team monitors daily.</aside>
+      </section>
+
+      <section>
+        <h2>Phased Migration — Full Flow</h2>
+        <p>This flowchart captures the complete iterative cycle. Each bounded context goes through the same extract-route-validate-retire loop. The key decision point is the stability check — if the new service is not stable, you roll back immediately and investigate before trying again.</p>
+<div class="mermaid">
+flowchart TD
+    Start[Identify Bounded Contexts] --> Prioritize[Prioritize by<br/>risk / value / independence]
+    Prioritize --> Extract1[Extract Context A]
+    Extract1 --> Route1[Route A traffic → new service]
+    Route1 --> Validate1{Stable?}
+    Validate1 -->|Yes| Retire1[Remove A from monolith]
+    Validate1 -->|No| Rollback1[Rollback routing]
+    Retire1 --> Extract2[Extract Context B]
+    Extract2 --> Route2[Route B traffic → new service]
+    Route2 --> Validate2{Stable?}
+    Validate2 -->|Yes| Retire2[Remove B from monolith]
+    Validate2 -->|No| Rollback2[Rollback routing]
+    Retire2 --> Continue[Continue until monolith empty]
+    Continue --> Decommission[Decommission monolith]
+</div>
+
+        <aside class="notes">This flowchart captures the complete iterative cycle. Each bounded context goes through the same extract-route-validate-retire loop. The key decision point is the stability check — if the new service is not stable, you roll back immediately and investigate before trying again.</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Strangler fig is <strong>incremental migration</strong>, not a rewrite — both systems coexist during transition</li>
+  <li>A routing layer (API Gateway, ALB, proxy) is the enabling infrastructure</li>
+  <li>Rollback is cheap because the monolith stays alive until fully replaced</li>
+  <li>Three phases: <strong>Transform → Coexist → Eliminate</strong></li>
+  <li>Start with low-risk, well-bounded capabilities; build confidence before tackling core</li>
+  <li>Track progress with traffic percentages, error rates, and latency comparisons</li>
+  <li>Does not work well for batch systems, tightly coupled data, or organizations that won't tolerate incremental delivery</li>
+</ul>
+
+        <aside class="notes">Strangler fig is incremental migration, not a rewrite — both systems coexist during transition A routing layer (API Gateway, ALB, proxy) is the enabling infrastructure Rollback is cheap because the monolith stays alive until fully replaced Three phases: Transform → Coexist → Eliminate Start with low-risk, well-bounded capabilities; build confidence before tackling core Track progress with traffic percentages, error rates, and latency comparisons Does not work well for batch systems, tightly coupled data, or organizations that won't tolerate incremental delivery</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/12-strangler-fig-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

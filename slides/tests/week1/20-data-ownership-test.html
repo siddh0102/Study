@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Service Granularity, Reuse &amp; Data Ownership</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Service Granularity, Reuse &amp; Data Ownership</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>Your team is debating whether to split the "User" service into "Profile" service and "Authentication" service. Using the granularity disintegrators and integrators framework, how do you analyze this decision?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Applies specific disintegrators: different code volatility (auth changes rarely, profile changes often), different security requirements (auth is PCI-sensitive), different scaling needs (auth is high-throughput, profile is low)</li>
+  <li>Applies specific integrators: do they share database transactions? How often do they call each other? Is there shared code that churns?</li>
+  <li>Uses the heuristic: 2+ disintegrators and 0-1 integrators → split; otherwise keep together</li>
+  <li>Makes the analysis concrete and evidence-based, not opinion-based</li>
+  <li>Documents the decision as an ADR with named drivers</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Deciding based on "feels right" without applying the framework</li>
+  <li>Only looking at one side (only disintegrators or only integrators)</li>
+  <li>Not counting the forces to make the decision structured</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd apply the framework systematically. Disintegrators favoring the split: (1) Code volatility — profile features change weekly, auth logic changes quarterly → different deployment cadences. (2) Security — auth handles passwords and tokens, requiring PCI compliance; profile handles display names. (3) Scalability — auth validation runs on every API call (high throughput), profile reads are occasional. (4) Fault tolerance — auth failure is catastrophic, profile failure is cosmetic. That's 4 disintegrators. Integrators against the split: (1) Do they need database transactions? Probably not — profile updates and auth changes are independent. (2) Chatty communication? Minimal — auth might check a "disabled" flag but that's one lookup. That's 0-1 integrators. Verdict: 4 disintegrators, 0-1 integrators → strong case for splitting. Write the ADR documenting these specific forces.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>After decomposing into microservices, your team has created 60 services for a system with 15 engineers. A single user action (viewing a product page) triggers 12 internal API calls. Engineers complain that adding a field to the product display requires PRs in 5 services. What's wrong?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Diagnoses nano-services anti-pattern — services are too fine-grained</li>
+  <li>Identifies all three symptoms: more inter-service calls than business calls, every change touches 4+ services, simple changes require coordinated PRs</li>
+  <li>Notes the engineer-to-service ratio is unsustainable (4 services per engineer)</li>
+  <li>Proposes merging related services back together — granularity is reversible</li>
+  <li>Reframes: "merging isn't going backward; it's optimizing granularity"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting more tooling to manage the complexity rather than addressing the root cause</li>
+  <li>Treating service merging as failure or "going backward"</li>
+  <li>Not recognizing the nano-service symptoms</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is the nano-services anti-pattern — you've over-decomposed. The symptoms are textbook: 12 internal calls for one user action (more hops than business value), 5 PRs for one field (simple changes shouldn't cross boundaries), and 60 services for 15 engineers (each person manages 4 services). The fix is to merge services that are always deployed together, always called together, or whose data is constantly joined. If viewing a product page calls Product, Pricing, Reviews, Availability, and Images — and they're always needed together — they're one bounded context incorrectly split into five. Merge them into a "Catalog" service. Granularity optimization goes in both directions — merging isn't failure, it's mature engineering. Target: each engineer should own 1-2 services maximum, and a single user action shouldn't exceed 2-3 service hops.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>You have a shared logging library used by all 30 services. The library is updated frequently (new log formats, new correlation IDs, compliance changes). Every update forces all 30 services to upgrade. What's the right reuse pattern here?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Identifies this as a shared library that's causing tight coupling due to frequent changes</li>
+  <li>Explains the problem: when a library changes weekly and all consumers must immediately upgrade, it creates tight coupling</li>
+  <li>Evaluates alternatives: sidecar pattern (out-of-process, centrally managed), shared service (centralized), or accepting the library with better versioning discipline</li>
+  <li>For logging specifically: recommends sidecar or service mesh for log collection, keeping in-process formatting stable as a thin library</li>
+  <li>Notes semver discipline as a mitigation: allow services to stay on older major versions temporarily</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting the status quo without addressing the coupling</li>
+  <li>Jumping to "code replication" (duplicating in 30 services is worse for compliance changes)</li>
+  <li>Not distinguishing between stable library interfaces and frequently-changing implementations</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>A shared library that changes frequently and forces immediate upgrades across 30 services is coupling disguised as reuse. For logging specifically, I'd split the concern: the log FORMAT (what fields, what structure) is a thin, stable library that changes rarely — keep that as a shared library with semver discipline. The log COLLECTION and SHIPPING (how logs get to the central system) moves to a sidecar or service mesh — each service gets a log collector sidecar that can be updated centrally without touching service code. For compliance changes (new required fields): if it's additive, add to the library as a minor version (no forced upgrade). If it's breaking, use the sidecar to enrich logs post-emission rather than changing every service's code. The principle: stabilize the interface between service and library; put frequently-changing logic out-of-process.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>Two services — Order and Fulfillment — both need to write to an <code>order_status</code> field. Order service sets it to "placed" and "cancelled," while Fulfillment sets it to "shipped" and "delivered." Who owns this data?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Identifies this as a joint ownership scenario — two services writing to the same logical field</li>
+  <li>Evaluates the four resolution techniques: table split, data domain, delegate, service consolidation</li>
+  <li>Recommends either "table split" (Order owns status for pre-fulfillment states, Fulfillment owns for post-fulfillment) or "delegate" (one service is canonical, the other calls its API)</li>
+  <li>Notes that joint ownership is often a smell indicating a boundary error</li>
+  <li>Questions whether "order status" should be owned by a single service with a more complete lifecycle view</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Allowing both services to write freely without coordination (leads to conflicts)</li>
+  <li>Not recognizing this as joint ownership requiring a resolution strategy</li>
+  <li>Defaulting to "shared database" as the solution</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is textbook joint ownership — two services legitimately need to update the same field. Four resolution options: (1) Table split: Order owns pre-fulfillment states (placed, cancelled, payment_failed), Fulfillment owns post-fulfillment states (shipped, delivered, returned). Each writes only their columns/states. (2) Delegate: Order is canonical owner of the order record; Fulfillment calls Order's API to update status to "shipped." Simpler to reason about but adds a network hop. (3) Service consolidation: maybe Order and Fulfillment aren't really separate services if they're constantly writing to the same entity. (4) Event-driven: each service publishes state changes as events; a single order-status view is materialized from the event stream. I'd lean toward the delegate pattern — Order owns the order record and exposes a "transition status" API that Fulfillment calls, ensuring consistent state machine transitions and audit trails.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>Your organization has a critical fraud detection algorithm used by Payment, Order, and Registration services. It's currently in a shared library that's becoming complex and changing frequently. What reuse pattern should you move to?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Recommends shared service for high-value computation that requires centralization</li>
+  <li>Explains why: fraud detection is complex, changes frequently, and needs to be consistent across all consumers (a fraudster shouldn't pass in one service but fail in another)</li>
+  <li>Acknowledges the trade-offs: network call cost, shared service becomes critical path</li>
+  <li>Plans for reliability: the fraud service needs high availability, caching, circuit breakers in callers</li>
+  <li>Notes that legally-required centralization and high-value computation are the primary use cases for shared services</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Keeping it as a shared library despite frequent changes (coupling problem persists)</li>
+  <li>Suggesting code replication for fraud detection (inconsistent enforcement)</li>
+  <li>Choosing sidecar (fraud rules are too complex and domain-specific for infrastructure-level sidecar)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Fraud detection should be a shared service. The reasoning: it's high-value computation (incorrect fraud detection costs real money), it requires consistency (the same input should get the same fraud score regardless of which service checks), it changes frequently (new fraud patterns), and it may have legal/compliance requirements for centralized audit. A shared library forces all 3 consumers to upgrade simultaneously when rules change; a shared service updates once and all consumers immediately get the new behavior. The trade-offs are real: it becomes critical path infrastructure (if fraud service is down, can you process payments?), so invest accordingly — multi-AZ deployment, sub-50ms p99 latency, circuit breakers in all callers with a fallback policy (maybe "allow with human review" when fraud service is unavailable). This is one of the legitimate cases where shared service is clearly superior to shared library.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>A dataset (customer preferences) is written by both the Customer service and the Marketing service. Neither team wants to own it exclusively, and neither wants to go through the other's API. How do you resolve this?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Identifies this as common ownership — many services need to write the same data</li>
+  <li>Proposes the event-driven common ownership pattern: all writers publish to a topic, a single consumer writes to the store</li>
+  <li>Explains why direct common writes are problematic: no coordination means conflicts, no single source of truth</li>
+  <li>Distinguishes from joint ownership (small number of services with clear column splits) — this is "many writers, one dataset"</li>
+  <li>Questions whether this is actually a sign of a missing service (a "Personalization" service)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Letting both services write directly to the same table (conflict city)</li>
+  <li>Suggesting one team should "just own it" without addressing the legitimate need</li>
+  <li>Not considering whether a new service should own this concern</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a common ownership pattern — multiple services need to write the same logical data. The solution: neither service writes directly. Both publish "preference changed" events to a message topic, and a dedicated consumer (either a thin Preferences service or a stream processor) writes to the store. This eliminates write conflicts, provides a single audit trail, and allows adding new preference sources without changing existing services. I'd also question whether this signals a missing bounded context: "customer preferences" sounds like it could be a "Personalization" service that owns the preference data and provides a read API to both Customer and Marketing. When nobody wants to own something, it often means it's a distinct concern that deserves its own service rather than being shared.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>Your team is considering using two-phase commit (2PC) to maintain consistency across three services during an order placement flow. What's your advice?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Strongly advises against 2PC for modern distributed services</li>
+  <li>Explains why 2PC fails: blocks all participants if coordinator crashes, requires XA-capable databases (cloud managed DBs don't support it), kills throughput under load</li>
+  <li>Proposes the saga pattern as the alternative: series of local transactions with compensating actions</li>
+  <li>Acknowledges the trade-off: sagas provide eventual consistency, not immediate consistency</li>
+  <li>Notes that accepting eventual consistency is a prerequisite for data decomposition</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Recommending 2PC without acknowledging its problems</li>
+  <li>Not knowing that cloud managed databases don't expose XA interfaces</li>
+  <li>Not offering a concrete alternative (saga)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Don't use 2PC. It's the textbook answer for distributed transactions but fails in practice for three reasons: (1) it blocks all participants if the coordinator crashes between "prepare" and "commit" — everyone holds locks indefinitely, (2) cloud managed databases (RDS, Cloud SQL, DynamoDB) don't even expose XA transaction interfaces, and (3) the blocking nature means throughput drops dramatically under load. Instead, use the saga pattern: each service performs a local ACID transaction for its step, and if a later step fails, earlier steps are undone by compensating actions (refund the payment, release the inventory, mark the order failed). The trade-off: the system is temporarily inconsistent during failure recovery (an order might be "pending" for several seconds). This is a fundamental consequence of distributing data — you traded ACID for independence, and the saga is how you maintain correctness without it.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>You have a service with single ownership of the Customer table. Five other services need customer data for various purposes — some need it real-time for auth, some need it for display, some need it for analytics. How do you serve these different consumers without turning Customer service into a bottleneck?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Applies different cross-service data patterns based on consumer needs, not one-size-fits-all</li>
+  <li>Auth (real-time, critical): lightweight API call with aggressive caching or JWT claims</li>
+  <li>Display (sub-second, tolerant): replicated caching or column replication</li>
+  <li>Analytics (batch, delayed): event streaming to data warehouse</li>
+  <li>Emphasizes choosing per-consumer based on freshness, frequency, and criticality</li>
+  <li>Notes that a single service serving 5 consumers with different needs benefits from multiple patterns simultaneously</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Using the same pattern for all 5 consumers regardless of their different needs</li>
+  <li>Making all 5 consumers call the Customer API synchronously (creates a bottleneck)</li>
+  <li>Not considering the different freshness/frequency requirements</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Different consumers need different patterns — don't force a one-size-fits-all approach. For auth (real-time, every request): embed essential customer claims in the JWT token so auth validation never calls Customer service. For display in other services (sub-second freshness): replicated caching — Customer publishes change events, consuming services maintain a local read cache. For display of specific fields (customer name on orders): column replication — copy the field at write time. For analytics (daily reports): stream customer events to the data warehouse for batch processing. The Customer service remains the single owner and source of truth, but different consumers access that truth through patterns optimized for their specific freshness, frequency, and criticality requirements. This prevents Customer from becoming a 5x-traffic bottleneck while preserving single ownership.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>A team proposes creating a "shared data domain" where 4 services all read and write to the same set of tables because "they all need the same data." Under what (rare) circumstances would you allow this, and what safeguards would you require?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>States that common/joint ownership should be questioned — the default is single ownership</li>
+  <li>Lists the rare valid cases: genuinely co-owned datasets where no single service is the natural authority</li>
+  <li>If allowed: requires coordination mechanisms (optimistic locking, non-overlapping write patterns)</li>
+  <li>Requires clear documentation of which service writes which columns/rows</li>
+  <li>Strongly suggests this is usually a signal that service boundaries are wrong — consider whether a new service should own this data</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Allowing shared data domains casually without questioning boundaries</li>
+  <li>Treating this as normal rather than exceptional</li>
+  <li>Not requiring any coordination mechanism for concurrent writes</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Joint/common ownership is almost always a smell that boundaries are wrong. Before allowing a shared data domain, I'd challenge: "If 4 services all need the same data, is there actually a 5th service hiding here that should own it?" If after analysis it's genuinely co-owned (rare example: a shared audit log, or a workflow state that naturally transitions between services), I'd allow it with strict safeguards: (1) non-overlapping write patterns — each service owns specific columns or row states and can only write those, (2) optimistic locking to prevent conflict, (3) explicit documentation of ownership boundaries, (4) monitoring for write conflicts. Even with safeguards, I'd set a review date: "Let's re-evaluate in 3 months whether this is still the right boundary." In most cases, careful analysis reveals that one of the 4 services is the natural authority and the others should use its API.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>You're designing the data architecture for a new distributed system. For each of these datasets, determine the ownership model: (a) customer profile, (b) audit trail, (c) order/fulfillment status, (d) product pricing cache. Walk through your reasoning.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>(a) Customer profile → Single ownership (Customer service is canonical authority)</li>
+  <li>(b) Audit trail → Common ownership (many services write; use messaging pattern with single consumer)</li>
+  <li>(c) Order/fulfillment status → Joint ownership or delegate (Order and Fulfillment both write; needs resolution technique)</li>
+  <li>(d) Product pricing cache → Replicated read cache (Catalog is single owner; others cache locally)</li>
+  <li>Demonstrates the decision process for each: who writes, how many writers, what coordination is needed</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Assigning the same ownership model to all four without analysis</li>
+  <li>Not recognizing that audit trail has a different pattern than customer profile</li>
+  <li>Not distinguishing between "who owns the source of truth" and "who reads a copy"</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Each dataset maps to a different ownership model based on write patterns: (a) Customer profile — <strong>single ownership</strong>. Customer service is the canonical authority. Other services read via API or cached replicas but never write customer data directly. (b) Audit trail — <strong>common ownership</strong>. Every service needs to write audit entries. Pattern: each service publishes audit events to a topic; a dedicated audit consumer writes to the audit store. This prevents write conflicts and provides a single, ordered audit log. (c) Order/fulfillment status — <strong>joint ownership requiring resolution</strong>. Both Order and Fulfillment legitimately transition the status. Resolution: delegate pattern (Order owns the record, Fulfillment calls Order's API to transition status) or table split (Order owns pre-ship states, Fulfillment owns post-ship states). (d) Product pricing — <strong>single ownership with replicated caching</strong>. Catalog service owns prices and publishes changes; consumers maintain local read caches. The cache isn't ownership — it's a performance optimization of the read path.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

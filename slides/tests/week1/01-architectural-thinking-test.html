@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Architectural Thinking</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Architectural Thinking</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>Your CTO asks you to document the architecture of a legacy system that has no documentation. Where do you start, and how do you ensure you capture the full picture rather than just drawing a box diagram?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Identify all four elements: structure, characteristics, decisions, and design principles</li>
+  <li>Explain that structure alone (the boxes-and-arrows diagram) is insufficient — you need the "why" behind the structure</li>
+  <li>Mention extracting implicit decisions (things the team "just knows") and making them explicit via ADRs</li>
+  <li>Discuss discovering architecture characteristics by looking at SLAs, production incidents, and stakeholder concerns</li>
+  <li>Highlight that design principles may only be discoverable through interviews with long-tenured team members</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Only describing the deployment topology (boxes and arrows) without mentioning decisions or characteristics</li>
+  <li>Treating the exercise as purely technical without involving business stakeholders</li>
+  <li>No mention of documenting the "why" (Second Law of Software Architecture)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I would examine all four architectural elements: structure (what style is this — layered, event-driven, etc.), characteristics (what qualities does the system currently deliver — availability, performance targets), decisions (what hard rules constrain development), and design principles (what guidelines the team follows implicitly). I'd start with production metrics and incident history to surface real characteristics, then interview developers and stakeholders to uncover undocumented decisions. Everything gets captured in ADRs because the "why" is more durable than the "how."</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>A senior developer on your team pushes back: "We don't need an architect — the team can make all technical decisions collectively." How do you respond without being dismissive, and what value do you articulate?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Acknowledge that architecture is collaborative, not dictatorial (Expectation #1: guide, not dictate)</li>
+  <li>Explain the breadth-vs-depth distinction — architects provide cross-cutting perspective developers may lack</li>
+  <li>Mention ensuring compliance and long-term consistency that emerges from someone owning structural coherence</li>
+  <li>Reference the need for someone with business domain knowledge bridging tech and business</li>
+  <li>Discuss that architecture decisions are hard to reverse and benefit from deliberate trade-off analysis</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Responding with authority/title rather than articulated value</li>
+  <li>Claiming architects only draw diagrams or write documents</li>
+  <li>Failing to acknowledge that developers absolutely should participate in architectural decisions</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd validate their concern — architecture should never be imposed from an ivory tower. The architect's value isn't in making decisions developers can't; it's in providing breadth of awareness across the system (knowing what's happening in adjacent teams), maintaining structural coherence over time, bridging business concerns to technical trade-offs, and ensuring that hard-to-reverse decisions get deliberate analysis. The best architecture emerges from constant collaboration between architect and team, with the architect owning cross-cutting consistency and the team owning implementation choices.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>You're joining a new company and inheriting a system built five years ago. You find no Architecture Decision Records (ADRs). Some design choices seem bizarre. What's your approach before proposing any changes?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Apply the Second Law: assume the "why" exists even if undocumented — seek it before judging</li>
+  <li>Interview original developers to understand context and constraints that drove decisions</li>
+  <li>Check if the "bizarre" choice was a trade-off that made sense under original constraints (team size, budget, timeline)</li>
+  <li>Document discovered reasoning as retroactive ADRs before proposing changes</li>
+  <li>Consider that changing a decision without understanding it risks re-learning painful lessons</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Immediately proposing to rewrite or replace things you don't understand</li>
+  <li>Assuming previous architects were incompetent rather than differently constrained</li>
+  <li>Skipping documentation and going straight to code changes</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Before touching anything, I'd assume every decision had a reason — even if it looks wrong today. I'd interview team members, check old tickets and design docs, and review the constraints at the time (team skills, budget, timeline, technology landscape). Once I understand the "why," I'd write retroactive ADRs documenting that reasoning. Only then would I evaluate whether the original constraints still hold and propose changes where they don't. This prevents the common mistake of undoing a decision and re-discovering why it was made.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>You've decided the system needs to move from synchronous REST calls to asynchronous messaging between two services. A product manager asks, "Why can't you just tell me which one is better?" How do you explain the First Law of Software Architecture in practical terms?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>State the First Law: everything in software architecture is a trade-off</li>
+  <li>Articulate specific trade-offs: async improves decoupling and resilience but complicates debugging and adds eventual consistency</li>
+  <li>Explain that "better" depends on which qualities the business values most (latency vs. resilience vs. simplicity)</li>
+  <li>Use the trade-off table approach: list dimensions and how each option scores</li>
+  <li>Make clear this isn't indecision — it's disciplined analysis that leads to a justified choice</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying "it depends" without explaining on what</li>
+  <li>Being unable to articulate concrete trade-offs for both options</li>
+  <li>Treating the PM's desire for a clear answer as naive rather than addressing it</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd explain that there's no universally "better" — only "better for our specific priorities." Synchronous REST gives you immediate responses, simpler debugging, and transactional consistency, but creates tight temporal coupling and cascade failures. Async messaging gives you resilience, independent scaling, and temporal decoupling, but introduces eventual consistency, harder debugging, and operational complexity. I'd frame the decision around our top priorities: if the business cannot tolerate stale data for even seconds, stay synchronous. If we need resilience to downstream failures and independent scaling, go async. The architect's job is making the trade-off explicit, not pretending one is universally superior.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>Your organization has a brilliant developer who knows Java deeply but has been asked to take on an architect role. They keep making every decision in terms of Java solutions. How do you coach them on the knowledge pyramid transition?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Explain the shift from depth (developer value) to breadth (architect value)</li>
+  <li>Reference the T-shaped ideal: maintain credibility through depth while expanding awareness</li>
+  <li>Warn about the "golden hammer" anti-pattern that comes from narrow exposure</li>
+  <li>Suggest practical breadth-building: attending talks, reading about alternatives, doing spikes in other technologies</li>
+  <li>Mention Expectation #5 (diverse exposure) and #3 (keep current with trends)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting they abandon their Java expertise entirely</li>
+  <li>Not acknowledging that deep expertise is still valuable for credibility</li>
+  <li>Treating breadth as "knowing everything" rather than "awareness of options"</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd frame it as expanding their value, not abandoning their strength. As a developer, deep Java expertise was their superpower. As an architect, their job shifts to knowing what options exist across the landscape — so when a problem arises, they consider Kafka vs. RabbitMQ vs. SQS rather than only what's available in the Java ecosystem. I'd encourage them to maintain Java depth for credibility but invest time in understanding alternative paradigms (event-driven, functional, cloud-native patterns) at a conceptual level. The goal is moving items from "stuff you don't know you don't know" to "stuff you know you don't know" — awareness, not mastery.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>A team lead asks you to choose between two caching strategies. You evaluate them, and one is clearly better on performance, cost, and simplicity. Should you be suspicious? Why?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Yes — the First Law says if you haven't found the trade-off, you haven't looked hard enough</li>
+  <li>Suggest investigating hidden costs: operational burden, team familiarity, vendor lock-in, edge-case behavior</li>
+  <li>Consider whether the evaluation criteria are complete — perhaps security, data consistency, or failure modes weren't assessed</li>
+  <li>Mention that the "obviously better" option may have trade-offs in dimensions not yet considered</li>
+  <li>Stress the discipline of filling out the full trade-off table even when one option seems dominant</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting the "obviously better" option without skepticism</li>
+  <li>Only evaluating on the dimensions initially presented without exploring others</li>
+  <li>Treating trade-off analysis as optional when the answer seems clear</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Absolutely be suspicious. The First Law states that everything is a trade-off — if I think I've found something that isn't, I haven't identified the trade-off yet. I'd expand my evaluation dimensions: what about failure modes, cache invalidation complexity, team familiarity, vendor lock-in, cold-start behavior, memory pressure under peak load? Often the "obviously better" option has hidden costs in operability or edge-case behavior that only surface in production. The discipline is filling out the full trade-off table — not just the dimensions that were initially obvious.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>You made an architectural decision six months ago. The system has grown, and that decision is now causing pain. A developer says "You got it wrong." How do you think about this, and what's your process?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Acknowledge that architecture decisions must be continually analyzed (Expectation #2)</li>
+  <li>Distinguish between "wrong at the time" vs. "right at the time but context changed"</li>
+  <li>Reference the ADR to understand the original constraints and whether they still hold</li>
+  <li>Propose evaluating reversal cost vs. living-with-it cost — not all pain justifies rework</li>
+  <li>Model intellectual humility: being willing to revisit decisions is a strength, not weakness</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Defensively insisting the original decision was correct</li>
+  <li>Immediately agreeing to reverse without analyzing whether the original constraints changed</li>
+  <li>Not having documented the original reasoning (no ADR to reference)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd start by revisiting the ADR: what were the constraints and priorities when I made that decision? If the context has changed (more traffic, different team, new business requirements), then the decision isn't "wrong" — it's outdated. Architecture is never done; it must evolve with the system. I'd evaluate whether the cost of changing now exceeds the ongoing cost of living with it, factor in the risk of the transition, and make a new decision documented in a new ADR that supersedes the old one. The lesson isn't that I was wrong — it's that architecture requires continuous analysis.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>You need to convince a non-technical VP that your architectural choice (which costs more short-term) will save money long-term. They keep asking for a simple answer. How do you bridge this communication gap?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Reference Expectation #7 (interpersonal skills) and #8 (politics)</li>
+  <li>Translate technical trade-offs into business language: time-to-market, risk, operational cost, developer velocity</li>
+  <li>Use concrete examples and analogies rather than technical jargon</li>
+  <li>Acknowledge their perspective (budget pressure is real) rather than dismissing it</li>
+  <li>Provide a clear recommendation with quantified trade-offs, not just "trust me"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Using technical jargon (coupling, scalability, etc.) without translating to business impact</li>
+  <li>Being condescending about their lack of technical knowledge</li>
+  <li>Failing to provide a clear recommendation — just presenting options without guidance</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd frame it entirely in business terms: "Option A ships 3 weeks faster but will require a 6-month rework when we hit 10x users, costing us $X in developer time and Y weeks of delayed features. Option B costs 2 weeks more now but supports our 3-year growth without rework." I'd use an analogy they relate to — building on a foundation vs. on sand — and acknowledge that short-term cost pressure is real. The goal is making the trade-off visible in terms they care about (revenue risk, delivery timeline, total cost of ownership) so they can make an informed decision rather than requiring them to understand the technical details.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>Your team is building a new system. One architect says "Let's define the architecture up front" and another says "Let's let it emerge from the code." Who's right, and what's your approach?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Both extremes are wrong — architecture is neither a one-time up-front activity nor purely emergent</li>
+  <li>Reference the architecture-vs-design collaboration model: constant feedback loop between architects and developers</li>
+  <li>Up-front: define structure, top characteristics, and key decisions. Let design details emerge.</li>
+  <li>The boundary between architecture and design should be porous and collaborative</li>
+  <li>Factor in reversibility: decisions that are hard to reverse deserve up-front analysis; easily reversible ones can emerge</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Dogmatically siding with either pure up-front or pure emergent</li>
+  <li>Not distinguishing between decisions by their reversibility</li>
+  <li>Describing architecture as a hand-off document rather than a living collaboration</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Neither extreme works alone. Hard-to-reverse decisions (architectural style, data partitioning strategy, communication patterns) deserve deliberate up-front analysis because the cost of getting them wrong is high. Easily reversible decisions (which framework, class structure, specific libraries) can emerge from development. My approach: define the structural shape, top 3 characteristics, and key constraints up front, then collaborate continuously with the team as design details emerge. The architecture-design boundary is porous — I expect to revise architectural decisions as the team learns, and I expect developers to push back when my decisions prove impractical.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>You're evaluating whether to use a managed cloud service (higher cost, less control) vs. self-hosted open-source (lower cost, full control) for a critical component. Walk me through your trade-off analysis framework.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>Use a structured multi-dimensional comparison (the trade-off table from the study material)</li>
+  <li>Include dimensions beyond cost: operational complexity, team skill fit, time-to-market, reversibility, vendor lock-in</li>
+  <li>Consider the "team skill fit" dimension — what your team can actually operate</li>
+  <li>Factor in time horizon: short-term vs. long-term total cost of ownership</li>
+  <li>Make the recommendation based on which option's trade-offs best align with your prioritized characteristics</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Evaluating only on sticker price without considering operational cost</li>
+  <li>Not considering team capability as a dimension</li>
+  <li>Making the decision without documenting the reasoning (violating the Second Law)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd use a structured trade-off table across dimensions: cost (licensing vs. ops team time), performance (managed services may have overhead), scalability (auto-scaling built in vs. DIY), operational complexity (who gets paged at 2 AM?), team skill fit (do we have people who can run this?), time-to-market (managed ships faster), reversibility (can we switch later?), and vendor lock-in (what's the exit cost?). I'd fill in both columns honestly, weight them against our prioritized characteristics, and document the reasoning in an ADR. Often the "cheaper" self-hosted option costs more when you account for the engineers operating it — but not always. The framework forces honest accounting.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

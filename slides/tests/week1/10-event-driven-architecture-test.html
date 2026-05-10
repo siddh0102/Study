@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Event-Driven Architecture (EDA)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Event-Driven Architecture (EDA)</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>A developer proposes using events for communication between services but names them "PaymentRequired" and "InventoryReservationNeeded." You push back on the naming. Why?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>These are disguised commands (imperative: "do this"), not events (past tense: "this happened")</li>
+  <li>True events (PaymentReceived, InventoryReserved) don't expect a specific consumer to act — they announce a fact</li>
+  <li>Commands (PaymentRequired, InventoryReservationNeeded) expect a specific service to comply — creating tight coupling</li>
+  <li>Using command-style naming over event infrastructure gives you synchronous coupling hiding behind async transport</li>
+  <li>Correct naming: "OrderPlaced" (fact), not "ProcessOrder" (command). Consumers independently decide how to react</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not recognizing the semantic difference between events and commands</li>
+  <li>Thinking naming is cosmetic rather than an indicator of coupling design</li>
+  <li>Not explaining how command-style "events" create hidden coupling</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Those names reveal disguised commands, not events. "PaymentRequired" implies a specific consumer must act — it's a command in event clothing. True events state facts in past tense: "OrderPlaced," "InventoryChecked," "PaymentReceived." The difference matters architecturally: with events, producers don't know or care who listens. With commands, the producer expects a specific service to comply — you've just built synchronous coupling over async infrastructure, getting the complexity of both without the decoupling benefit of either. Rename to: "OrderPlaced" (fact that happened), and let the Payment service independently decide to initiate payment processing. Now you can add a LoyaltyPoints service that also reacts to "OrderPlaced" without modifying the producer.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>You're designing an order processing system. The flow is: validate order, reserve inventory, charge payment, schedule shipping. Should you use broker or mediator topology? Walk through the trade-offs.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>This is an ordered, multi-step workflow with dependencies (charge only after inventory is confirmed) — mediator fits better</li>
+  <li>Broker would require each service to know "what comes next" — distributing orchestration logic</li>
+  <li>Mediator provides: centralized error handling (if payment fails, release inventory), clear workflow state, orderly execution</li>
+  <li>Mediator risk: SPOF, bottleneck, coupling to all participants</li>
+  <li>Possible hybrid: mediator for the happy path, events for side-effects (email, analytics) that don't need coordination</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Choosing broker for a workflow with strict ordering requirements</li>
+  <li>Choosing mediator without acknowledging its SPOF and coupling risks</li>
+  <li>Not considering a hybrid approach</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Mediator topology for the core workflow. The order depends on each step succeeding before the next: you must confirm inventory before charging, must confirm payment before scheduling shipping. With broker topology, who enforces this ordering? Each service would need to know about the next step, distributing orchestration logic everywhere. A mediator makes the workflow explicit: it sends "reserve inventory" → waits for confirmation → sends "charge payment" → waits → sends "schedule shipping." If payment fails, the mediator knows to emit "release inventory reservation" — centralized compensation logic. However: for side-effects that don't participate in the workflow (send confirmation email, update analytics, trigger fraud scoring), use broker topology — these consumers independently react to "OrderCompleted" events without needing coordination. Hybrid: mediator orchestrates the critical path; broker distributes notifications.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>Your event-driven system is experiencing a bug where an order was charged twice. The team can't reproduce it locally. Diagnose the likely cause and explain what architectural safeguards should have been in place.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Most likely cause: at-least-once delivery + lack of idempotency — the payment event was delivered twice and processed both times</li>
+  <li>Safeguard 1: idempotency keys — consumer checks "have I already processed event with ID X?" before acting</li>
+  <li>Safeguard 2: correlation IDs for end-to-end tracing — enables tracking the full lifecycle of Order 123</li>
+  <li>Safeguard 3: distributed tracing (Jaeger/Zipkin) — would show the duplicate processing visually</li>
+  <li>The difficulty of debugging is the 2-star testability score in action — async systems fail in subtle, delayed ways</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Blaming "message queue bug" rather than recognizing at-least-once delivery as expected behavior</li>
+  <li>Not knowing what idempotency keys are or why they're needed in event-driven systems</li>
+  <li>Not connecting this to the broader testability/debuggability challenges of EDA</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Almost certainly at-least-once delivery without idempotent consumers. Most message brokers guarantee at-least-once delivery (messages may be delivered more than once) but NOT exactly-once. If the payment consumer processed the "ChargeCard" command, charged the card, but crashed before acknowledging the message, the broker redelivers it and the consumer charges again. The fix: every consumer must be idempotent — check "have I processed event ID abc-123?" before executing side effects. Implementation: store processed event IDs in a database table, check before processing, use database transactions to make check-and-process atomic. Additionally, correlation IDs (Order-123 tagged on every event) with distributed tracing would have made this visible immediately — you'd see two processing spans for the same event. This is why EDA scores 2-star on testability: these bugs are invisible in local testing and only appear under production conditions.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>Your broker-topology system has 5 consumers reacting to "OrderPlaced." One consumer (Fraud Detection) is slow, causing a growing backlog. What's the impact on other consumers, and how do you address it?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>In a properly designed broker topology, slow consumers don't block other consumers — they have independent consumer offsets/queues</li>
+  <li>If using Kafka: each consumer group has its own offset — Fraud Detection's lag doesn't affect Email or Inventory</li>
+  <li>If using a single queue with competing consumers: this IS a problem (one slow consumer blocks the queue)</li>
+  <li>Solution: ensure each consumer has its own subscription/consumer group (fan-out, not competing consumers)</li>
+  <li>For the slow consumer itself: scale it horizontally (more instances), or add backpressure alerts to detect lag early</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying "the slow consumer blocks all other consumers" without distinguishing queue models</li>
+  <li>Not knowing the difference between fan-out (independent subscriptions) and competing consumers (shared queue)</li>
+  <li>Proposing to speed up the slow consumer without addressing the architectural isolation question</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>In a properly designed broker topology with fan-out (each consumer has its own subscription or consumer group), the slow Fraud Detection consumer doesn't impact others at all. Email, Inventory, and Analytics each read at their own pace from their own offset — they're completely independent. If they ARE impacting each other, the architecture is wrong: you're using competing consumers on a single queue instead of fan-out topics. Fix the topology: each consumer gets its own subscription. For Fraud Detection's backlog specifically: (1) scale it horizontally (more instances, each processing a partition), (2) set consumer lag alerts so you know when it's falling behind, (3) consider whether fraud detection needs to be real-time (blocking order flow) or can be near-real-time (processing its backlog at its own pace, flagging orders retroactively).</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>A PM asks for a new feature: "When a customer places an order, show them a confirmation with their loyalty points updated in real-time." Your event-driven system uses eventual consistency. How do you handle this user-facing requirement?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>The challenge: loyalty points are calculated by a consumer that processes asynchronously — there's a consistency window</li>
+  <li>Option 1: synchronous query to loyalty service at confirmation time (request/reply pattern with correlation ID)</li>
+  <li>Option 2: optimistic UI — calculate expected points client-side and display, async reconciliation in background</li>
+  <li>Option 3: hybrid — order confirmation is synchronous (core path), loyalty points update streams in via websocket moments later</li>
+  <li>The "when not to use" scenario: if immediate synchronous response is required, pure async adds unwanted complexity</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Promising "real-time" consistency in an eventually consistent system without acknowledging the trade-off</li>
+  <li>Not offering practical patterns to bridge the gap (optimistic UI, hybrid sync/async)</li>
+  <li>Suggesting a full architectural change to synchronous for one feature</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is the tension between event-driven's eventual consistency and user expectations of immediacy. Options: (1) Request-reply pattern — the Order service, after emitting "OrderPlaced," synchronously queries the Loyalty service for the updated points (using a correlation ID). This couples Order to Loyalty for this flow but gives immediate response. (2) Optimistic UI — calculate the expected points client-side ("you'll earn approximately 150 points") and show immediately, then reconcile when the Loyalty consumer's result arrives. (3) Progressive disclosure — confirm the order immediately, then stream the loyalty update via websocket 1-2 seconds later (the UI shows a loading spinner for points). My recommendation: option 3 for most cases. It preserves the decoupling of event-driven while giving the user a near-real-time experience. Reserve option 1 for cases where the exact points value affects the user's purchase decision.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>You're implementing error handling for a saga (distributed transaction) across 4 services. Service 3 fails after services 1 and 2 have already committed their local transactions. Walk through the compensation strategy.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Compensation = "reverse events" — emit events that undo the effects of steps 1 and 2</li>
+  <li>Each service must implement a compensation action (e.g., "ReleaseInventory" undoes "ReserveInventory")</li>
+  <li>Compensation is semantic reversal, not transactional rollback — you can't undo a sent email, only send an apology</li>
+  <li>Idempotency keys on compensation events — what if the compensation event is delivered twice?</li>
+  <li>The saga coordinator (or the failed service) initiates compensation by emitting the reverse events</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting database rollback across services (impossible in distributed systems)</li>
+  <li>Not recognizing that some operations can't be truly "undone" (sent emails, external API calls)</li>
+  <li>Forgetting idempotency on compensation events</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>When Service 3 fails: the mediator (or the failed service itself in choreography) initiates compensation. It emits: "CompensateService2" (e.g., "ReleaseInventoryReservation") and "CompensateService1" (e.g., "RefundPayment"). Each service processes its compensation event: Service 2 releases the reserved inventory, Service 1 reverses the charge. Critical nuances: (1) compensation events must be idempotent — if delivered twice, the service doesn't double-reverse. (2) Some operations aren't perfectly reversible — you can't unsend a notification, only send a follow-up ("disregard the previous message"). (3) There's a window where the system is in an inconsistent state (inventory reserved but order failed) — the system must tolerate this temporary inconsistency. (4) Log everything — saga failures need complete audit trails for debugging and manual intervention when automated compensation fails.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>Your team wants to add a new consumer (Recommendations service) that reacts to "ProductViewed" and "OrderPlaced" events. In a well-designed EDA, what should this require — and what should it NOT require?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>SHOULD require: subscribe to the existing topics/events — configuration change only</li>
+  <li>SHOULD NOT require: any change to the producer (it doesn't know or care about consumers)</li>
+  <li>SHOULD NOT require: any change to existing consumers (they're independent)</li>
+  <li>SHOULD NOT require: any code changes to the event publishing logic</li>
+  <li>This is the "open for extension, closed for modification" principle at the system level — EDA's key benefit</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying the producer needs to be modified to send events to the new consumer</li>
+  <li>Requiring changes to existing consumers</li>
+  <li>Not recognizing this as the primary benefit of event-driven architecture</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>In a well-designed EDA, adding the Recommendations consumer should require: (1) subscribing to the existing "ProductViewed" and "OrderPlaced" topics — a new consumer group configuration. (2) Deploying the new service with its own processing logic. That's it. It should NOT require: changing the producer (it emits events without knowing who listens), changing any existing consumer (they're independent), modifying the event schema, or redeploying anything that already exists. This is EDA's killer feature — the open/closed principle at architecture scale. The "OrderPlaced" event was designed without knowing Recommendations would exist, but it works because events are facts, not instructions. If adding a consumer requires modifying a producer, you have commands disguised as events.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>An architect proposes moving your entire system to event-driven architecture. The team has no experience with async debugging, no distributed tracing, and no DLQ monitoring in place. What's your advice?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>The "when not to use" criteria explicitly warns: teams without operational maturity for async debugging</li>
+  <li>EDA scores 2-star on simplicity and testability — the team will face bugs they can't diagnose</li>
+  <li>Advice: invest in observability FIRST (distributed tracing, DLQ monitoring, consumer lag alerts), THEN adopt EDA</li>
+  <li>Consider gradual adoption: start with one asynchronous flow (notifications), build team capability, then expand</li>
+  <li>Without observability, EDA failures are silent, delayed, and cascade across the system</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing with wholesale adoption without considering team readiness</li>
+  <li>Saying "we'll figure out observability later" (you'll spend months debugging without it)</li>
+  <li>Not proposing a gradual adoption path that builds team capability incrementally</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd block the proposal. Event-driven architecture without distributed tracing, DLQ monitoring, and async debugging skills is a recipe for an undebuggable system. EDA failures are fundamentally different from synchronous failures: they're delayed (an event sits in a queue for hours before failing), silent (no immediate exception — just a growing backlog), and cascade unpredictably (one stuck consumer causes downstream starvation). Without tooling to make these visible, the team will spend more time firefighting than building features. My advice: (1) Invest 2-3 months in observability infrastructure — deploy Jaeger/Zipkin, set up DLQ monitoring, implement consumer lag alerting. (2) Adopt EDA for one non-critical flow (email notifications) to build team muscle. (3) Only expand to critical flows once the team can confidently diagnose async issues. Tooling and culture before architecture.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>Your event-driven system uses Kafka. A developer asks "Should we use one big topic for all events, or one topic per event type?" What are the trade-offs and what do you recommend?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>One big topic: simpler infrastructure, but consumers must filter irrelevant events, ordering is global (not per-entity)</li>
+  <li>Per-event-type topics: consumers subscribe only to relevant events, but more topics to manage (100+ topics possible)</li>
+  <li>A middle ground: per-domain topics (OrderEvents, PaymentEvents) — reasonable number, domain-aligned</li>
+  <li>Partition key strategy matters more than topic count for ordering guarantees</li>
+  <li>Consider consumer needs: if a consumer needs multiple event types from the same domain, per-domain topics reduce subscription complexity</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Choosing one extreme without acknowledging the trade-offs</li>
+  <li>Not mentioning partition keys and ordering as part of the topic design</li>
+  <li>Ignoring operational cost of managing hundreds of topics</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Neither extreme is ideal. One big topic means every consumer receives every event and must filter — wasted bandwidth and processing. Hundreds of per-type topics create operational overhead (monitoring, retention policies, permissions per topic). My recommendation: per-domain topics. An "OrderEvents" topic contains OrderPlaced, OrderUpdated, OrderCancelled, OrderShipped. Consumers interested in orders subscribe to one topic and filter by event type header. Consumers interested in payments subscribe to "PaymentEvents." This gives: manageable topic count (one per domain, 8-15 total), domain-aligned subscriptions, and ordering guarantees within a domain (partition by entity ID within the topic). The key insight: topic boundaries should match your domain boundaries, because consumers typically care about all events in a domain, not individual event types in isolation.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>You're evaluating EDA for a financial system that requires strong consistency (an account balance must never go negative). The team likes EDA's scalability but is worried about eventual consistency. How do you reconcile these requirements?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>This is a "when not to use" case for pure EDA: strong consistency across components conflicts with async's eventual consistency</li>
+  <li>Option 1: synchronous validation at the command boundary (check balance synchronously), async for downstream effects (notifications, audit)</li>
+  <li>Option 2: event sourcing with synchronous command handling — the aggregate enforces the invariant before emitting the event</li>
+  <li>Option 3: hybrid — the balance check is a synchronous call within the Payment service (local consistency), downstream processing is event-driven</li>
+  <li>The key principle: strong consistency where invariants must hold (account balance), eventual consistency where it's acceptable (reporting, notifications)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Claiming EDA can provide strong consistency without acknowledging the fundamental tension</li>
+  <li>Abandoning EDA entirely because of one consistency requirement</li>
+  <li>Not proposing a hybrid approach that uses the right consistency model for each concern</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>You don't have to choose "all async" or "all sync." The architecture should use the right consistency model for each concern. For the account balance invariant: enforce it synchronously within the Payment service boundary. When a debit command arrives, the service checks the balance, rejects if insufficient, and only emits "DebitCompleted" after the local database transaction commits. This is local strong consistency — the invariant is protected. For everything downstream of that event (update the reporting database, send notifications, trigger fraud checks): use async event-driven processing with eventual consistency. The architecture becomes: synchronous command handling (enforcing invariants) followed by asynchronous event propagation (scaling and decoupling). EDA's scalability benefits apply to the event propagation; strong consistency applies to the command validation. This hybrid is how real financial systems work.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

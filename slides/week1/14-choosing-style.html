@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>14 - Choosing the Right Architectural Style</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>14 - Choosing the Right Architectural Style</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 18</p>
+        <aside class="notes">This lesson covers: 14 - Choosing the Right Architectural Style. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 18</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 18</aside>
+      </section>
+
+      <section>
+        <h2>The &quot;There Is No Best&quot; Principle</h2>
+        <p>Every style is optimal for <em>something</em>. Picking one is a constrained optimization problem given your domain, characteristics, team, and budget. The question is never "which architecture is best?" but rather "which architecture best fits our specific constraints?" An architecture that's perfect for Netflix would be ruinous for a 5-person startup — context is everything.</p>
+<div class="mermaid">
+flowchart LR
+    Style[Architectural style] = f[Domain<br/>Characteristics<br/>Strategic constraints<br/>Team capability<br/>Cost ceiling]
+</div>
+
+        <aside class="notes">Every style is optimal for something. Picking one is a constrained optimization problem given your domain, characteristics, team, and budget. The question is never &quot;which architecture is best?&quot; but rather &quot;which architecture best fits our specific constraints?&quot; An architecture that's perfect for Netflix would be ruinous for a 5-person startup — context is everything.</aside>
+      </section>
+
+      <section>
+        <h3>1. Domain Fit</h3>
+        <p>Different problem shapes naturally map to different architectural topologies. The key insight is that the <em>nature of your work</em> (not your ambition or team size) should be the primary driver.</p>
+<table>
+<thead><tr><th>Domain shape</th><th>Tends toward</th></tr></thead>
+<tbody>
+<tr><td>Stable, single-team, modest scale</td><td>Layered / Modular Monolith</td></tr>
+<tr><td>Many domains, independent teams</td><td>Microservices, Service-Based</td></tr>
+<tr><td>Stable core + variants per customer</td><td>Microkernel</td></tr>
+<tr><td>Streaming / batch transformation</td><td>Pipeline</td></tr>
+<tr><td>Real-time, multi-consumer</td><td>Event-Driven</td></tr>
+<tr><td>Extreme load spikes</td><td>Space-Based</td></tr>
+</tbody></table>
+
+        <aside class="notes">Different problem shapes naturally map to different architectural topologies. The key insight is that the nature of your work (not your ambition or team size) should be the primary driver.</aside>
+      </section>
+
+      <section>
+        <h3>2. Architecture Characteristics (Top 7)</h3>
+        <p>The process is: identify your top 3-5 driving characteristics from your requirements (see earlier chapters on extracting characteristics from domain stories), then cross-reference which styles naturally support those characteristics. If your top characteristics don't align with a single style, you'll need a hybrid.</p>
+<p>Map each top characteristic to which styles support it best:</p>
+<table>
+<thead><tr><th>Characteristic</th><th>Best fits</th></tr></thead>
+<tbody>
+<tr><td>Scalability</td><td>Microservices, Space-Based, Event-Driven</td></tr>
+<tr><td>Performance</td><td>Space-Based, Layered (in-process)</td></tr>
+<tr><td>Modularity</td><td>Microservices, Event-Driven, Pipeline</td></tr>
+<tr><td>Evolutionary</td><td>Microservices, Event-Driven, Microkernel</td></tr>
+<tr><td>Fault tolerance</td><td>Microservices, Event-Driven</td></tr>
+<tr><td>Cost (low)</td><td>Layered, Pipeline, Microkernel</td></tr>
+<tr><td>Simplicity</td><td>Layered, Microkernel</td></tr>
+</tbody></table>
+
+        <aside class="notes">The process is: identify your top 3-5 driving characteristics from your requirements (see earlier chapters on extracting characteristics from domain stories), then cross-reference which styles naturally support those characteristics. If your top characteristics don't align with a single style, you'll need a hybrid. Map each top characteristic to which styles support it best:</aside>
+      </section>
+
+      <section>
+        <h3>3. Strategic Constraints</h3>
+        <p>These are non-negotiable external forces that eliminate options regardless of technical fit.</p>
+<ul>
+  <li>Compliance (data residency, audit) → favors monolithic, simpler styles. If regulators require all data in one jurisdiction with full audit trails, distributed systems create compliance headaches.</li>
+  <li>Multi-region / DR → favors distributed. If you need active-active across regions, monoliths are much harder to replicate.</li>
+  <li>Vendor lock-in tolerance. Some styles (space-based with proprietary grid software) lock you deeply; others (layered, pipeline) are vendor-neutral.</li>
+  <li>Org maturity (DevOps, SRE). Microservices without CI/CD maturity is a recipe for failure — be honest about where your team is today.</li>
+</ul>
+
+        <aside class="notes">These are non-negotiable external forces that eliminate options regardless of technical fit. Compliance (data residency, audit) → favors monolithic, simpler styles. If regulators require all data in one jurisdiction with full audit trails, distributed systems create compliance headaches. Multi-region / DR → favors distributed. If you need active-active across regions, monoliths are much harder to replicate. Vendor lock-in tolerance. Some styles (space-based with proprietary grid software) lock you deeply; others (layered, pipeline) are vendor-neutral. Org maturity (DevOps, SRE). Microservices without CI/CD maturity is a recipe for failure — be honest about where your team is today.</aside>
+      </section>
+
+      <section>
+        <h3>4. Team &amp; Conway's Law</h3>
+        <blockquote><em>"Any organization that designs a system... will produce a design whose structure is a copy of the organization's communication structure."</em>  — Melvin Conway</blockquote>
+<p>This isn't just an observation — it's a design tool. Rather than fighting your org structure, align your architecture to it. Teams that must coordinate to ship will produce coupled architectures regardless of what you draw on the whiteboard.</p>
+<p>If you have one tightly-knit team of 8: don't pick microservices. The coordination overhead of multiple services exceeds the benefit when everyone already sits together and communicates easily. If you have 12 independent product teams: don't pick a layered monolith. Teams will step on each other constantly, merge conflicts will slow everyone down, and deployments become risky coordination events.</p>
+
+        <aside class="notes">&quot;Any organization that designs a system... will produce a design whose structure is a copy of the organization's communication structure.&quot;  — Melvin Conway This isn't just an observation — it's a design tool. Rather than fighting your org structure, align your architecture to it. Teams that must coordinate to ship will produce coupled architectures regardless of what you draw on the whiteboard. If you have one tightly-knit team of 8: don't pick microservices. The coordination overhead of multiple services exceeds the benefit when everyone already sits together and communicates easily. If you have 12 independent product teams: don't pick a layered monolith. Teams will step on each other constantly, merge conflicts will slow everyone down, and deployments become risky coordination events.</aside>
+      </section>
+
+      <section>
+        <h2>Decision Flow</h2>
+        <p>This flowchart is a simplified heuristic, not a prescription. It helps narrow the search space quickly, but every "yes" answer should be validated against the characteristics table above.</p>
+<div class="mermaid">
+flowchart TD
+    Q1{Single team /<br/>simple domain?}
+    Q1 -- yes --> A[Layered or Modular Monolith]
+    Q1 -- no --> Q2{Stable core +<br/>variant rules?}
+    Q2 -- yes --> B[Microkernel]
+    Q2 -- no --> Q3{Workflow<br/>transformation?}
+    Q3 -- yes --> C[Pipeline]
+    Q3 -- no --> Q4{Mostly async<br/>and decoupled?}
+    Q4 -- yes --> D[Event-Driven]
+    Q4 -- no --> Q5{Extreme<br/>elasticity?}
+    Q5 -- yes --> E[Space-Based]
+    Q5 -- no --> Q6{Mature DevOps<br/>+ many teams?}
+    Q6 -- yes --> F[Microservices]
+    Q6 -- no --> G[Service-Based]
+</div>
+
+        <aside class="notes">This flowchart is a simplified heuristic, not a prescription. It helps narrow the search space quickly, but every &quot;yes&quot; answer should be validated against the characteristics table above.</aside>
+      </section>
+
+      <section>
+        <h2>Hybrid Styles</h2>
+        <p>Real systems are hybrids. No production system of meaningful size uses exactly one architectural style. Common combos:</p>
+<ul>
+  <li><strong>Microservices + EDA:</strong> services communicate via events for cross-context coordination. This is arguably the most common modern architecture — services own their data but broadcast domain events for others to react to.</li>
+  <li><strong>Microkernel + Service-Based:</strong> core is plug-in extensible; services around it. Useful for products that need customer-specific customization with shared infrastructure.</li>
+  <li><strong>Layered front-end + Microservices back-end.</strong> The UI is a traditional layered app (or SPA) that talks to a constellation of back-end microservices through an API gateway.</li>
+  <li><strong>Service-Based + Space-Based:</strong> front-end services with space-based data tier. When your primary concern is absorbing traffic spikes but your domain isn't complex enough to warrant full microservices.</li>
+</ul>
+<div class="mermaid">
+flowchart LR
+    UI[Layered UI Tier]
+    Gw[API Gateway]
+    S1[Microservice]
+    S2[Microservice]
+    S3[Space-Based Tier<br/>for hot data]
+    UI --> Gw
+    Gw --> S1 & S2 & S3
+    S1 -- events --> Bus
+    S2 -- events --> Bus
+    Bus[(Event Bus)]
+</div>
+
+        <aside class="notes">Real systems are hybrids. No production system of meaningful size uses exactly one architectural style. Common combos: Microservices + EDA: services communicate via events for cross-context coordination. This is arguably the most common modern architecture — services own their data but broadcast domain events for others to react to. Microkernel + Service-Based: core is plug-in extensible; services around it. Useful for products that need customer-specific customization with shared infrastructure. Layered front-end + Microservices back-end. The UI is a traditional layered app (or SPA) that talks to a constellation of back-end microservices through an API gateway. Service-Based + Space-Based: front-end services with space-based data tier. When your primary concern is absorbing traffic spikes...</aside>
+      </section>
+
+      <section>
+        <h2>Practical Output of Style Selection</h2>
+        <p>You should be able to answer these five questions for every architecture decision. If you can't answer all five, you haven't finished the selection process.</p>
+<ol>
+  <li><strong>What style?</strong> (named) — A clear label that everyone on the team understands.</li>
+  <li><strong>Why this style?</strong> (mapped to top 5 characteristics) — Traced back to driving requirements, not personal preference.</li>
+  <li><strong>What are the trade-offs?</strong> (which characteristics suffered) — Every style sacrifices something; name it explicitly.</li>
+  <li><strong>What do we do about those trade-offs?</strong> (mitigations / patterns) — Concrete compensating patterns (e.g., "we'll use CQRS to mitigate the read performance cost of event-driven").</li>
+  <li><strong>What's the migration path</strong> if we outgrow this? — No architecture is forever. Know your upgrade path before you need it.</li>
+</ol>
+
+        <aside class="notes">You should be able to answer these five questions for every architecture decision. If you can't answer all five, you haven't finished the selection process. What style? (named) — A clear label that everyone on the team understands. Why this style? (mapped to top 5 characteristics) — Traced back to driving requirements, not personal preference. What are the trade-offs? (which characteristics suffered) — Every style sacrifices something; name it explicitly. What do we do about those trade-offs? (mitigations / patterns) — Concrete compensating patterns (e.g., &quot;we'll use CQRS to mitigate the read performance cost of event-driven&quot;). What's the migration path if we outgrow this? — No architecture is forever. Know your upgrade path before you need it.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/14-choosing-style-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

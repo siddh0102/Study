@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Transactional Outbox Pattern</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Transactional Outbox Pattern</h1>
+        <p style="color:#8b949e;">9 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 9</span>
+        <h2>A developer on your team writes code that updates the orders table and then publishes an event to Kafka in two separate steps. They say "it works fine in testing." Explain what will go wrong in production and how the outbox pattern solves it.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>This is the dual-write problem: DB commit and Kafka publish are two independent operations that can't be atomic</li>
+  <li>Failure mode 1: DB commits, app crashes before Kafka publish → event lost, downstream never notified</li>
+  <li>Failure mode 2: Kafka publish succeeds, DB commit fails → phantom event (downstream reacts to something that didn't happen)</li>
+  <li>Outbox solution: write the event to an outbox table in the SAME DB transaction as the business data</li>
+  <li>A separate relay process reads the outbox and publishes to Kafka — the "intent to publish" is atomic with the business write</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not identifying that two independent systems (DB + broker) can't be made atomic without a pattern</li>
+  <li>Thinking "just retry" is sufficient without addressing phantom events or idempotency</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>In production, this will fail under load. The DB commit and Kafka publish are two independent operations: if the app crashes after committing to the DB but before publishing to Kafka, the event is lost — downstream services never learn about the order. Conversely, if Kafka accepts the message but the DB transaction rolls back, downstream services react to an order that doesn't exist. The outbox pattern fixes this: within the same DB transaction that inserts the order, also insert a row into an outbox table containing the event payload. A separate message relay reads unpublished outbox rows and publishes them to Kafka. Now atomicity is guaranteed by the database — if the business write commits, the outbox row commits. If it rolls back, the outbox row disappears. The relay handles the actual publication asynchronously but reliably.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 9</span>
+        <h2>Your outbox relay process crashed overnight. When it restarted, it re-published 500 messages that were already delivered to consumers yesterday. How do consumers protect themselves, and how would you prevent this in the relay?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Consumers MUST be idempotent — this scenario (duplicate delivery after relay restart) is expected, not exceptional</li>
+  <li>Consumer protection: deduplication table keyed on message ID, checked in the same transaction as business processing</li>
+  <li>Relay prevention: mark messages as published (set published_at) in the same operation as publishing, or use exactly-once Kafka producer semantics</li>
+  <li>The relay likely crashed between publishing and marking — on restart it re-reads "unpublished" rows that were actually published</li>
+  <li>The Inbox pattern (consumer-side deduplication table) is the mirror defense</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Assuming message delivery is exactly-once and not designing for duplicates</li>
+  <li>Not understanding why the relay re-published (crash between publish and mark)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is expected behavior — the relay crashed after publishing to Kafka but before marking those 500 rows as published. On restart, it sees them as "unpublished" and re-sends. This is why idempotent consumers are mandatory, not optional. Consumer defense: use an inbox table — before processing each message, check if its ID exists in the <code>processed_messages</code> table. If yes, skip. If no, process the message AND insert the ID into the inbox table within the same local transaction. This gives effectively-once processing semantics. On the relay side: use <code>SELECT ... FOR UPDATE SKIP LOCKED</code> so multiple relay instances don't grab the same rows, and consider Kafka's transactional producer (which atomically writes messages and commits offsets) to reduce the window for duplicates. But never rely solely on the relay — always design consumers for at-least-once delivery.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 9</span>
+        <h2>Your team is choosing between polling the outbox table and using CDC (Debezium) to tail the transaction log. Your service processes 10,000 events per second. What are the trade-offs and which would you recommend?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Polling: simple to implement, works on any DB, but adds query load and has latency bounded by poll interval</li>
+  <li>At 10K events/sec, frequent polling adds significant DB load (multiple queries per second scanning for new rows)</li>
+  <li>CDC/Debezium: near-real-time (reads WAL directly), no additional query load on the DB, but operationally complex</li>
+  <li>CDC requires Kafka Connect infrastructure, schema management, and DB-specific log format knowledge</li>
+  <li>At 10K/sec, recommend CDC — the polling load would be substantial and latency requirements likely demand sub-second delivery</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Recommending polling at 10K events/sec without acknowledging the database load impact</li>
+  <li>Dismissing CDC's operational complexity as negligible</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>At 10,000 events/sec, I'd recommend CDC via Debezium. Polling at that volume means running aggressive queries (every 50-100ms) against the outbox table, each scanning for new rows — this adds non-trivial I/O load to a database already handling 10K writes/sec of business data. CDC reads the PostgreSQL WAL directly: zero additional query load, sub-second latency (events appear on Kafka within milliseconds of commit), and natural ordering preservation. The trade-off is operational complexity: Debezium requires Kafka Connect, connector monitoring, schema registry integration, and understanding of PostgreSQL WAL format. But at this volume, the operational cost of CDC is justified — polling would either add unacceptable DB load or introduce unacceptable latency. For lower volumes (100 events/sec), polling is fine and simpler.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 9</span>
+        <h2>A new developer asks why you can't just use a distributed transaction (XA) between your PostgreSQL database and Kafka, instead of the "extra complexity" of an outbox table and relay. How do you explain the practical limitations of XA?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>XA/2PC exists theoretically but most cloud-managed databases (RDS, Aurora, DynamoDB) don't support it with message brokers</li>
+  <li>Even where supported, XA adds significant latency (prepare phase holds locks across both systems)</li>
+  <li>XA coordinator is a single point of failure — if it crashes between prepare and commit, both systems are blocked</li>
+  <li>Kafka itself doesn't participate in XA transactions (it has its own transactional model)</li>
+  <li>The outbox is simpler, more reliable, and works with any database — it's the industry standard for good reason</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not knowing that XA between a database and Kafka is practically impossible</li>
+  <li>Presenting XA as a viable alternative without discussing its real-world limitations</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>XA distributed transactions between PostgreSQL and Kafka are practically impossible for several reasons: (1) Kafka doesn't support XA/2PC — it has its own transactional model that's incompatible with database-side XA coordinators. (2) Most cloud-managed databases (RDS, Aurora) don't expose XA interfaces to external systems like message brokers. (3) Even where XA works (two databases), the coordinator is a single point of failure — if it crashes between prepare and commit, both participants sit blocked holding locks until manual intervention. (4) XA adds substantial latency — each write must wait for both participants to prepare. The outbox pattern achieves the same goal (atomic DB write + guaranteed event publish) with simpler, battle-tested mechanics: the database provides the atomicity guarantee, and a relay handles the publication asynchronously. It's the industry standard because it works reliably with any database and any broker.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 9</span>
+        <h2>Your outbox table has grown to 50 million rows and queries against it are getting slow. The relay is having trouble keeping up. How do you manage the outbox table lifecycle?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Published rows (published_at IS NOT NULL) are no longer needed by the relay — archive or delete them</li>
+  <li>Implement a TTL/retention policy: delete rows older than X hours/days after successful publication</li>
+  <li>Partition the outbox table by time (daily partitions) for efficient bulk deletion (DROP PARTITION is instant vs DELETE millions of rows)</li>
+  <li>Monitor outbox depth (unpublished count) as a key operational metric — growth means the relay is falling behind</li>
+  <li>Consider a separate archival table for audit compliance if events must be retained long-term</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Letting the outbox table grow unboundedly without a cleanup strategy</li>
+  <li>Deleting rows with <code>DELETE FROM outbox WHERE published_at < X</code> on 50M rows (causes table bloat and lock contention)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>An unbounded outbox table is a common operational failure. My approach: (1) Partition the table by created_at (daily or hourly partitions). This makes cleanup a DROP PARTITION operation (instant, no row-level locks) instead of DELETE millions of rows (slow, generates dead tuples requiring vacuum). (2) Implement a retention job: drop partitions older than 48 hours (assuming relay latency never exceeds this). (3) If audit compliance requires event retention, copy to a separate archive table or S3 before dropping. (4) Monitor two metrics: unpublished count (relay health) and total table size (cleanup health). An alert when unpublished count grows means the relay is falling behind — scaling it is urgent. (5) For the immediate 50M row problem: add an index on <code>(published_at IS NULL)</code> partial index to speed up the relay's query, then implement partitioning and backfill to the new structure.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 9</span>
+        <h2>Your outbox relay successfully publishes a message to Kafka, but the consumer processes it and writes a result to its own database. The consumer then crashes before acknowledging the Kafka offset. What happens, and how does the system recover correctly?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>The consumer restarts and re-reads the message from the last committed offset — it will reprocess the message</li>
+  <li>If the consumer's business write was already committed (before the crash), reprocessing creates a duplicate</li>
+  <li>The consumer must be idempotent: use a deduplication/inbox table checked in the same transaction as business processing</li>
+  <li>Alternatively: commit the business write AND the offset advance atomically (Kafka's consumer-side transactions)</li>
+  <li>This is why "exactly-once" is end-to-end: producer (outbox) + broker (Kafka) + consumer (inbox) must all participate</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Assuming Kafka's offset management alone prevents duplicates</li>
+  <li>Not identifying that the consumer wrote to its DB but didn't commit the offset — a split-brain between consumer state and offset</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The consumer will reprocess the message because Kafka delivers from the last committed offset. Since the consumer wrote to its DB (committed) but crashed before committing the Kafka offset, the system is now in a split state: the business effect has been applied, but Kafka thinks the message is unprocessed. On restart, the consumer reads the same message again. Without idempotency protection, this creates a duplicate business action. The fix: the consumer uses an inbox pattern — in the same local transaction that performs the business write, it also records the message ID in a processed_messages table. On reprocessing, it checks this table first and skips the already-processed message. This gives effectively-once semantics. Alternatively, if the consumer's database supports it, atomically commit the business write and the Kafka offset in one transaction (Kafka Streams does this with its state stores).</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 9</span>
+        <h2>You have multiple instances of the outbox relay running for high availability. Without coordination, they might publish the same outbox row multiple times. How do you prevent or handle this?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Use <code>SELECT ... FOR UPDATE SKIP LOCKED</code> — each relay instance grabs different rows, avoiding contention</li>
+  <li>SKIP LOCKED means if a row is locked by another instance, it's simply skipped (not blocked on)</li>
+  <li>Even with SKIP LOCKED, there's still a window for duplicates (relay publishes then crashes before marking)</li>
+  <li>Therefore: consumers must still be idempotent regardless of relay coordination</li>
+  <li>Alternative: partition outbox rows by aggregate_id and assign partition ranges to relay instances</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Running multiple relays without any coordination mechanism (guaranteed duplicate publishes)</li>
+  <li>Believing relay-side coordination eliminates the need for consumer idempotency</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Multiple relay instances need coordination to avoid processing the same rows. The standard approach: <code>SELECT ... FOR UPDATE SKIP LOCKED</code>. Each relay instance runs this query to claim a batch of unpublished rows — the lock prevents other instances from grabbing the same rows, and SKIP LOCKED ensures they don't block on each other (they simply grab different batches). After publishing and marking as published, the lock releases. However, this doesn't eliminate all duplicates: if an instance crashes between publishing to Kafka and marking the row as published, another instance will eventually pick up that row and re-publish. This is why consumer idempotency is non-negotiable — it's the ultimate safety net regardless of how well the relay is coordinated. For very high throughput, consider partitioning outbox rows by aggregate_id hash and assigning partition ranges to specific relay instances (similar to Kafka consumer group assignment).</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 9</span>
+        <h2>Your team is implementing the outbox pattern for a legacy mainframe migration. The mainframe has a DB2 database with transaction journals. Someone suggests "the mainframe's transaction journal IS the outbox." Evaluate this claim.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>The claim is architecturally correct: the DB2 transaction journal records every committed change — same concept as an outbox</li>
+  <li>CDC tools (Debezium, AWS DMS) can read the journal and publish events to Kafka — acting as the relay</li>
+  <li>Advantage: no code changes needed on the mainframe — the journal already exists and captures all writes</li>
+  <li>The mainframe didn't design the journal as a public API — schema changes, log format, and retention are not under your control</li>
+  <li>This is exactly how most mainframe-to-cloud replication works: journal → CDC → Kafka → cloud consumers</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Dismissing the journal-as-outbox analogy (it's correct and is the industry-standard migration approach)</li>
+  <li>Not acknowledging the operational risks (journal format is internal, schema changes break CDC without notice)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The claim is architecturally sound and is actually the industry-standard approach for mainframe CDC. The DB2 transaction journal records every committed change (inserts, updates, deletes) in commit order — functionally identical to an outbox table. CDC tools (IBM InfoSphere CDC, AWS DMS, Debezium with a DB2 connector) act as the relay, reading the journal and publishing events to Kafka. The advantage is profound: zero mainframe code changes. The journal already exists, is guaranteed to capture every committed transaction, and maintains causal ordering. The risks: (1) the journal was designed for internal recovery, not as a public API — format changes during DB2 upgrades may break your CDC pipeline; (2) schema evolution in the mainframe application (new columns, changed types) propagates automatically through the journal and can break downstream consumers; (3) journal retention may be short — if the CDC pipeline falls behind, older entries may be overwritten. Monitor CDC lag urgently.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 9</span>
+        <h2>A service in your architecture needs to atomically update its database AND send events to two different topics (one for analytics, one for the saga orchestrator). How do you extend the outbox pattern for multiple destinations?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Write multiple outbox rows (one per destination) in the same transaction — each row specifies its target topic</li>
+  <li>The relay reads all unpublished rows and routes each to its appropriate topic based on a destination column</li>
+  <li>Alternatively: publish to a single topic and have a downstream router/splitter that forwards to multiple destinations</li>
+  <li>Both outbox rows are atomic with the business write — if the transaction commits, both events will eventually be published</li>
+  <li>Consider whether the two events have different schemas or different ordering requirements (affects relay design)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Writing to the DB and then publishing to two topics in separate calls (amplifies the dual-write problem)</li>
+  <li>Not recognizing this is still solved by the same outbox pattern, just with multiple rows per transaction</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The outbox pattern scales naturally to multiple destinations. In the same database transaction as the business write, insert multiple outbox rows — one per destination. Each row includes a <code>destination_topic</code> column along with its payload and metadata. The relay reads unpublished rows and routes each to the appropriate Kafka topic based on this column. Both events are atomic with the business write: if the transaction commits, both rows are guaranteed to be in the outbox and will be eventually published. If it rolls back, neither exists. An alternative is publishing to a single intermediate topic and using a Kafka Streams/consumer to split and forward to the appropriate downstream topics — this is simpler for the relay but adds a processing step. For ordering: if the two events have a causal dependency (saga event must be processed before analytics event), ensure the relay publishes them in the correct sequence (ordered by outbox row ID).</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

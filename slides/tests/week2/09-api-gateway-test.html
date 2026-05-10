@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — API Gateway</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>API Gateway</h1>
+        <p style="color:#8b949e;">9 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 9</span>
+        <h2>Your mobile app currently makes 8 separate API calls to render a product page. On a 4G connection, this takes 3-4 seconds. A team member suggests adding an API gateway with composition. Walk through how you'd design this and what concerns you'd address.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Gateway composes responses: mobile makes 1 call, gateway fans out to the 8 services in parallel, aggregates, and returns</li>
+  <li>Reduces mobile round trips from 8 to 1 — massive latency improvement on high-latency cellular networks</li>
+  <li>Fan-out must be parallel where services are independent (not sequential)</li>
+  <li>Handle partial failure: if Reviews service is slow, return the product page without reviews rather than blocking</li>
+  <li>Add per-service timeouts and circuit breakers at the gateway level</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Making the gateway calls sequential (negates the latency benefit)</li>
+  <li>Not handling partial failure — one slow service blocks the entire response</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd design a gateway endpoint (e.g., <code>GET /api/mobile/product/{id}</code>) that fans out to Product, Pricing, Inventory, Reviews, Recommendations, Seller, Images, and Related Products services in parallel. The gateway waits for responses with per-service timeouts (e.g., 200ms for fast services, 500ms for Reviews/Recommendations). If a non-critical service times out, the gateway returns a partial response (product page without reviews is better than a 4-second wait or an error). Critical services (Product, Pricing) get circuit breakers — if they're failing, return a 503 immediately rather than trying. The response payload is shaped exactly for mobile needs (minimal fields, optimized images URLs, no unnecessary data). This reduces the mobile interaction from 8 sequential round-trips (~3-4s on 4G) to 1 round-trip + parallel backend calls (~300ms total).</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 9</span>
+        <h2>During a code review, you notice that the API gateway contains logic like "if customer tier is GOLD, apply 15% discount to the price." Is this appropriate gateway behavior? Why or why not, and what's the risk?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>This is business logic — it does NOT belong in the gateway</li>
+  <li>The gateway should route, compose, authenticate, and apply cross-cutting concerns — never make business decisions</li>
+  <li>This recreates the SOA ESB anti-pattern: the gateway becomes an unmaintainable accumulation of business rules</li>
+  <li>If you remove the gateway, the system's behavior changes — violating the transparency principle</li>
+  <li>Move this logic to the Pricing Service where it belongs — the gateway should pass through the price it receives</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting business logic in the gateway as "convenient"</li>
+  <li>Not recognizing the ESB anti-pattern parallel</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Absolutely not — this is business logic and it must live in the Pricing Service, not the gateway. The gateway is infrastructure: routing, composition, auth, rate limiting. The moment you put discount logic in the gateway, you've recreated the SOA ESB anti-pattern — the "smart pipe" that accumulates business rules until it becomes an unmaintainable monolith of routing decisions, transformations, and business logic. The test is simple: if you remove the gateway, should system behavior change? For routing and auth, no — those are cross-cutting. For discount calculation, YES — which means it's business logic in the wrong place. Move the discount logic to the Pricing Service. The gateway passes the customer ID (from the auth token) to Pricing, and Pricing returns the correctly-discounted price. The gateway just assembles and returns whatever Pricing gives it.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 9</span>
+        <h2>Your API gateway is handling 50,000 requests per second and has become the single point of failure for all client traffic. How do you make it highly available without it becoming a bottleneck?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Horizontal scaling: run multiple gateway instances behind a load balancer (NLB/ALB or DNS round-robin)</li>
+  <li>Stateless design: no session state in the gateway — any instance can handle any request</li>
+  <li>Regional deployment: gateway instances in each region for latency and fault isolation</li>
+  <li>Health checking and auto-scaling: automatically add/remove instances based on traffic</li>
+  <li>The load balancer in front of the gateway is now the SPOF — use managed LB (AWS ALB) or DNS-level redundancy</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Running a single gateway instance at 50K RPS without redundancy</li>
+  <li>Storing session state in the gateway (prevents horizontal scaling)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>At 50K RPS, the gateway must be horizontally scaled and stateless. My design: (1) Run N gateway instances (auto-scaling group) behind a managed load balancer (AWS ALB or NLB). Stateless design means any instance handles any request — no session affinity needed. (2) Auto-scale based on CPU/connections: if instances hit 70% CPU, add more. (3) Deploy per-region for both latency and blast radius containment — a gateway failure in us-east-1 doesn't affect eu-west-1. (4) The load balancer itself is the remaining SPOF — use a managed solution (AWS ALB runs across AZs automatically) or DNS-level failover (Route 53 health checks). (5) Implement circuit breakers per downstream so a single failing backend doesn't exhaust gateway thread pools and cascade to all other routes. At 50K RPS, the gateway tier is critical infrastructure — treat it with the same rigor as your database (multi-AZ, health checks, capacity testing, runbook for scaling events).</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 9</span>
+        <h2>Your company is exposing a public API for partners. Currently, the internal microservices evolve rapidly with frequent breaking changes. How does an API gateway help you provide a stable partner contract while allowing internal evolution?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>The gateway acts as a stable facade: partners see a versioned, documented API that rarely changes</li>
+  <li>Internally, services can split, merge, rename, or change their APIs freely — the gateway translates</li>
+  <li>Version bridging: the gateway maps partner API v1 requests to the current internal service format</li>
+  <li>Protocol translation: partners use REST/JSON; internal services might use gRPC or different schemas</li>
+  <li>Contract testing: the gateway's outward contract is tested independently of internal service evolution</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Exposing internal service APIs directly to partners (coupling partners to internal evolution)</li>
+  <li>Not versioning the external API</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The gateway provides a stable abstraction layer between volatile internal services and partners who need a predictable contract. Design: (1) Define a versioned partner API (<code>/v1/orders</code>, <code>/v2/orders</code>) with formal OpenAPI documentation. Partners code against this stable contract. (2) The gateway translates partner requests to whatever internal format the current services expect — if the Order Service split into OrderCreation and OrderFulfillment services last month, the gateway routes appropriately without partners knowing. (3) When internal services add fields or change formats, the gateway bridges: it maps the old partner v1 format to the new internal format, maintaining backward compatibility. (4) Partners get rate limiting, authentication (API keys), usage quotas, and audit logging — all at the gateway layer. Internal services don't need to implement these for partners specifically. This decouples partner release cycles (quarterly contract reviews) from internal deployment cadence (multiple times daily).</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 9</span>
+        <h2>You're evaluating whether to use a single API gateway or switch to Backends for Frontends (BFFs). Your system has a web app, a mobile app, and a partner integration. Each has increasingly different needs. What signals tell you it's time to switch?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Signal 1: Gateway code is full of <code>if (client == mobile)</code> branches — client-specific logic is accumulating</li>
+  <li>Signal 2: Gateway team is a deployment bottleneck — every client team's changes require gateway coordination</li>
+  <li>Signal 3: Mobile team wants minimal payloads; web wants rich data; partner wants stable versioned API — fundamentally different shapes</li>
+  <li>Signal 4: Client teams release at different cadences but are blocked by the shared gateway's release cycle</li>
+  <li>The trigger is organizational friction, not just technical complexity</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Switching to BFFs with only one client type (unnecessary complexity)</li>
+  <li>Not recognizing that the trigger is organizational (team bottleneck) as much as technical</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The signals for switching to BFFs are: (1) Conditional explosion — the single gateway is riddled with per-client conditionals (different payload shapes for mobile vs web, different auth flows for partners). Each change risks breaking other clients. (2) Team bottleneck — the mobile team wants to ship a new endpoint, but the gateway team has a 2-week backlog; both web and partner teams are also waiting. (3) Divergent requirements — mobile needs minimal JSON (bandwidth), web needs SSR-compatible data structures, partners need a stable versioned contract. Serving all three through one gateway means each compromises. (4) Different release cadences — mobile releases weekly, partner API quarterly, web continuously; the shared gateway forces the slowest cadence. When these signals accumulate, split into BFFs: mobile team owns Mobile BFF, web team owns Web BFF, partner team owns Partner BFF. Each evolves independently. A thin edge gateway in front handles universal concerns (TLS, WAF, DDoS).</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 9</span>
+        <h2>Your API gateway performs response composition from three downstream services. During a load test, you discover that one slow service (Reviews, p99 = 2 seconds) causes the entire composed response to take 2 seconds, even though the other two services respond in 50ms. How do you fix this?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>The gateway is waiting for ALL services before responding — one slow service gates the entire response</li>
+  <li>Fix 1: Set a per-service timeout lower than the SLA (e.g., 500ms for Reviews); return partial response without reviews if timeout fires</li>
+  <li>Fix 2: Make Reviews non-blocking — return the main response immediately, load reviews asynchronously (lazy load, client-side fetch)</li>
+  <li>Fix 3: Circuit breaker on Reviews — if consistently slow, stop calling it entirely and return a "reviews unavailable" placeholder</li>
+  <li>Distinguish critical vs optional data: Product and Pricing are required; Reviews are optional/degradable</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Blocking the entire response on the slowest service without degradation</li>
+  <li>Setting the composed response timeout to accommodate the slowest service (defeats the purpose of composition)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The gateway must categorize downstream calls as critical (Product, Pricing — response is meaningless without them) and optional (Reviews — nice to have but not required). My fix: (1) Set an aggressive timeout on Reviews (500ms, not 2 seconds). If Reviews doesn't respond in 500ms, return the composed response without reviews — include a <code>"reviews": null</code> or <code>"reviews_status": "unavailable"</code> field. (2) Add a circuit breaker: if Reviews exceeds timeout more than 50% of the time in a 30-second window, stop calling it entirely (open circuit) and return immediately without it. (3) Client-side: the mobile app renders the product page from the gateway response, then optionally makes a separate async call for reviews. This way, the user sees the page in 100ms (from the fast services) and reviews trickle in later — far better than a 2-second blank screen.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 9</span>
+        <h2>A security audit reveals that three different microservices each implement their own JWT validation logic, with slightly different configurations (different key rotation schedules, different claim validations). How would you centralize this at the gateway level?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Move JWT validation to the gateway — validate once at the edge, pass trusted identity headers to backend services</li>
+  <li>Backend services trust the gateway (internal network, mTLS) and read identity from headers — no JWT parsing needed</li>
+  <li>Single point for key rotation, algorithm configuration, and claim validation logic</li>
+  <li>The gateway extracts claims (user_id, roles, scopes) and passes them as trusted headers (X-User-ID, X-Roles)</li>
+  <li>Backend services still do fine-grained authorization (domain-specific permissions) but trust the authentication from the gateway</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Having every service independently validate JWTs (duplication, configuration drift, inconsistent security)</li>
+  <li>Removing all authorization from backend services (gateway does coarse auth; services do fine-grained)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Centralize authentication at the gateway: the gateway validates the JWT once (signature, expiry, issuer, audience), extracts claims, and passes trusted identity headers (X-User-ID, X-User-Roles, X-Tenant-ID) to backend services. Backend services trust these headers because they're on the internal network (enforced by network policy — external traffic cannot reach backends directly). This eliminates: configuration drift (one place for key rotation), inconsistent validation (one implementation), and duplicated work (validate once, not per-service). Backend services still do authorization — the gateway can enforce coarse policies ("must be authenticated to reach this route") but domain-specific permissions ("can this user access this specific policy?") remain in the owning service. Single key rotation schedule at the gateway ensures all validation uses current keys without coordinating deployments across services.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 9</span>
+        <h2>Your team is debating between AWS API Gateway (managed) and Kong (self-hosted) for a new platform. What factors drive this decision, and under what circumstances would each be the better choice?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>AWS API Gateway: zero ops, auto-scaling, native Lambda/IAM integration, but vendor lock-in and less customization</li>
+  <li>Kong: full control, plugin ecosystem, multi-cloud/on-prem capable, but you operate and scale it yourself</li>
+  <li>Key factors: operational team size, multi-cloud requirement, customization needs, existing AWS investment</li>
+  <li>AWS API Gateway wins when: small team, serverless architecture, all-in on AWS, standard API patterns</li>
+  <li>Kong wins when: multi-cloud/hybrid, need custom plugins, want to avoid vendor lock-in, have a platform team to operate it</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Choosing without considering the team's operational capacity</li>
+  <li>Not acknowledging the vendor lock-in trade-off of managed services</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The decision hinges on three factors: (1) Operational capacity — AWS API Gateway is zero-ops (no servers, auto-scales, patches itself); Kong requires a team to deploy, monitor, upgrade, and scale it. A 5-person startup should choose AWS; a 50-person platform team can operate Kong. (2) Multi-cloud/portability — if you must avoid AWS lock-in or run in multiple clouds, Kong (or Envoy/Traefik) is portable; AWS API Gateway is AWS-only. (3) Customization — Kong's Lua plugin ecosystem allows deep custom logic (custom auth protocols, specialized transformations); AWS API Gateway has more limited extensibility (Lambda authorizers help but add latency). My recommendation: if you're all-in on AWS with a small team and serverless architecture, use AWS API Gateway for the operational simplicity. If you're multi-cloud, need deep customization, or have a dedicated platform engineering team, Kong gives you more control and portability.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 9</span>
+        <h2>After adopting an API gateway, you notice that the gateway team has become a bottleneck — every feature from every client team requires a gateway change. Deployments are coordinated across 6 teams. What went wrong and how do you fix it?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>The gateway has absorbed too much logic — likely client-specific composition and transformation that should live closer to the client teams</li>
+  <li>Fix 1: Move to BFF pattern — each client team owns their own gateway layer</li>
+  <li>Fix 2: If keeping a single gateway, make routing declarative/self-service (service teams register their own routes via config/GitOps)</li>
+  <li>Fix 3: Push composition logic to client-side (GraphQL, or client-side API calls) for simple aggregations</li>
+  <li>The root cause is organizational: the gateway became a shared service without clear ownership boundaries</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting the bottleneck as inevitable without restructuring ownership</li>
+  <li>Not recognizing this as a Conway's Law problem (architecture doesn't match team structure)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>What went wrong: the gateway accumulated client-specific logic that should live with the client teams. Every client change (new field, different aggregation, altered error format) requires a gateway change, creating a coordination bottleneck. This is a Conway's Law problem — the architecture forces cross-team coordination where it shouldn't exist. Fixes: (1) If client needs are diverging: adopt BFFs. Each client team owns their gateway layer and deploys independently. The shared gateway becomes a thin edge layer (TLS, WAF, auth) with minimal change frequency. (2) If keeping a single gateway: make it self-service — teams define their routes and compositions via configuration files (GitOps-style, pull request to add a route). The gateway team maintains the platform but doesn't manually implement every route. (3) Consider GraphQL as the gateway protocol — clients self-serve their data needs without gateway changes. The core principle: the team closest to the requirement should own the code that fulfills it.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

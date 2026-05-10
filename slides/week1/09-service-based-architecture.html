@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>09 - Service-Based Architecture</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>09 - Service-Based Architecture</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 13</p>
+        <aside class="notes">This lesson covers: 09 - Service-Based Architecture. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 13</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 13</aside>
+      </section>
+
+      <section>
+        <h2>The Sweet Spot</h2>
+        <p>Often called "microservices done sensibly." Coarse-grained services, frequently sharing a database. <strong>The pragmatic middle ground</strong> between monolith and full microservices — and the most under-rated style in the industry.</p>
+<p>The key insight: you get most of the benefits of microservices (independent deployment, domain isolation, team autonomy) while avoiding most of the costs (distributed transactions, operational complexity, eventual consistency headaches). Service-based architecture recognizes that full microservice decomposition is overkill for most systems and that the "shared database" trade-off is often worth making.</p>
+<div class="mermaid">
+flowchart LR
+    UI[User Interface] --> API[API Layer / Gateway]
+    API --> S1[Domain Service: Customer]
+    API --> S2[Domain Service: Order]
+    API --> S3[Domain Service: Inventory]
+    S1 --> DB[(Shared DB)]
+    S2 --> DB
+    S3 --> DB
+</div>
+<p>Typically <strong>4-12 services</strong>, each a coarse-grained domain capability. "Coarse-grained" means each service handles an entire business domain (all of Order management), not a single capability within it (just Order validation). This keeps the service count manageable and reduces inter-service communication.</p>
+
+        <aside class="notes">Often called &quot;microservices done sensibly.&quot; Coarse-grained services, frequently sharing a database. The pragmatic middle ground between monolith and full microservices — and the most under-rated style in the industry. The key insight: you get most of the benefits of microservices (independent deployment, domain isolation, team autonomy) while avoiding most of the costs (distributed transactions, operational complexity, eventual consistency headaches). Service-based architecture recognizes that full microservice decomposition is overkill for most systems and that the &quot;shared database&quot; trade-off is often worth making. Typically 4-12 services, each a coarse-grained domain capability. &quot;Coarse-grained&quot; means each service handles an entire business domain (all of Order management), not a single ...</aside>
+      </section>
+
+      <section>
+        <h2>How It Differs from Microservices</h2>
+        <p>Understanding this comparison is crucial because many teams claim to do "microservices" but actually have (or should have) service-based architecture.</p>
+<table>
+<thead><tr><th>Property</th><th>Service-Based</th><th>Microservices</th></tr></thead>
+<tbody>
+<tr><td>Granularity</td><td>Coarse (per domain)</td><td>Fine (per capability)</td></tr>
+<tr><td>Database</td><td>Often shared</td><td>Per service</td></tr>
+<tr><td>Deploys</td><td>Independent</td><td>Independent</td></tr>
+<tr><td>Service count</td><td>4-12</td><td>50+ typical</td></tr>
+<tr><td>Op complexity</td><td>Moderate</td><td>High</td></tr>
+<tr><td>Distributed-tx complexity</td><td>Low (shared DB)</td><td>High (saga, outbox)</td></tr>
+</tbody></table>
+<p>The shared database is the most important differentiator. In service-based architecture, multiple services can participate in a single database transaction (ACID). In microservices, each service owns its data, so cross-service operations require sagas (a sequence of local transactions with compensating actions on failure) or the outbox pattern. This complexity is justified only when you truly need independent data ownership — for most systems, you don't.</p>
+
+        <aside class="notes">Understanding this comparison is crucial because many teams claim to do &quot;microservices&quot; but actually have (or should have) service-based architecture. The shared database is the most important differentiator. In service-based architecture, multiple services can participate in a single database transaction (ACID). In microservices, each service owns its data, so cross-service operations require sagas (a sequence of local transactions with compensating actions on failure) or the outbox pattern. This complexity is justified only when you truly need independent data ownership — for most systems, you don't.</aside>
+      </section>
+
+      <section>
+        <h3>1. Single Shared DB</h3>
+        <div class="mermaid">
+flowchart LR
+    S1[Customer Service] --> DB[(Shared)]
+    S2[Order Service] --> DB
+    S3[Catalog Service] --> DB
+</div>
+<p>The simplest variant. All services share one database. You keep ACID transactions and simple joins, but you couple services at the data level. Schema changes require coordination across teams. Use this when transaction integrity outweighs data isolation.</p>
+
+        <aside class="notes">The simplest variant. All services share one database. You keep ACID transactions and simple joins, but you couple services at the data level. Schema changes require coordination across teams. Use this when transaction integrity outweighs data isolation.</aside>
+      </section>
+
+      <section>
+        <h3>2. Domain DBs (better)</h3>
+        <div class="mermaid">
+flowchart LR
+    S1[Customer] --> DB1[(Customer DB)]
+    S2[Order] --> DB2[(Order DB)]
+    S3[Catalog] --> DB3[(Catalog DB)]
+</div>
+<p>Each service gets its own database (or schema within a shared database server). This provides data isolation — schema changes are local to one service — while still allowing services to be deployed independently. Cross-domain queries require API calls between services rather than direct joins. This variant is closer to microservices but with coarser granularity.</p>
+
+        <aside class="notes">Each service gets its own database (or schema within a shared database server). This provides data isolation — schema changes are local to one service — while still allowing services to be deployed independently. Cross-domain queries require API calls between services rather than direct joins. This variant is closer to microservices but with coarser granularity.</aside>
+      </section>
+
+      <section>
+        <h3>3. With API Layer</h3>
+        <p>A thin gateway in front handles auth, routing, composition. The API layer is not business logic — it handles cross-cutting concerns (authentication, rate limiting, request routing) and potentially response aggregation (combining responses from multiple services into one client response). This keeps cross-cutting logic in one place rather than duplicated in every service.</p>
+
+        <aside class="notes">A thin gateway in front handles auth, routing, composition. The API layer is not business logic — it handles cross-cutting concerns (authentication, rate limiting, request routing) and potentially response aggregation (combining responses from multiple services into one client response). This keeps cross-cutting logic in one place rather than duplicated in every service.</aside>
+      </section>
+
+      <section>
+        <h2>When to Use</h2>
+        <p>✅ Mid-size systems (10s-100s of features). Complex enough to benefit from domain separation, but not so large that you need hundreds of fine-grained services. ✅ Domain seams are clear, but you can't justify microservices' op cost. If you have 4 clear business domains and a team of 20 developers, service-based gives you domain isolation without requiring a platform team, service mesh, or container orchestration. ✅ Want independent deployment without saga / outbox complexity. Independent deployment is the primary benefit you're after; you don't need (or want) independent data ownership. ✅ ACID transactions matter (shared DB lets you keep them). Financial systems, insurance systems, and anything where "partially completed operations" means corrupted data. ✅ <strong>Most legacy modernization landing zones.</strong> The realistic first stop for monolith decomposition.</p>
+
+        <aside class="notes">✅ Mid-size systems (10s-100s of features). Complex enough to benefit from domain separation, but not so large that you need hundreds of fine-grained services. ✅ Domain seams are clear, but you can't justify microservices' op cost. If you have 4 clear business domains and a team of 20 developers, service-based gives you domain isolation without requiring a platform team, service mesh, or container orchestration. ✅ Want independent deployment without saga / outbox complexity. Independent deployment is the primary benefit you're after; you don't need (or want) independent data ownership. ✅ ACID transactions matter (shared DB lets you keep them). Financial systems, insurance systems, and anything where &quot;partially completed operations&quot; means corrupted data. ✅ Most legacy modernization landing z...</aside>
+      </section>
+
+      <section>
+        <h2>When **Not** to Use</h2>
+        <p>❌ Need extreme elasticity per capability — go space-based or microservices. If one capability needs to scale to 1000 instances while others stay at 2, coarse-grained services can't accommodate that efficiently. ❌ Strict bounded-context isolation needed. If domains absolutely must not share data, schema, or any coupling point, you need full microservices with per-service databases. ❌ Service teams need fully autonomous data ownership. If teams must be able to change their data model without coordinating with anyone, a shared database prevents that autonomy.</p>
+
+        <aside class="notes">❌ Need extreme elasticity per capability — go space-based or microservices. If one capability needs to scale to 1000 instances while others stay at 2, coarse-grained services can't accommodate that efficiently. ❌ Strict bounded-context isolation needed. If domains absolutely must not share data, schema, or any coupling point, you need full microservices with per-service databases. ❌ Service teams need fully autonomous data ownership. If teams must be able to change their data model without coordinating with anyone, a shared database prevents that autonomy.</aside>
+      </section>
+
+      <section>
+        <h2>Why It Matters for Modernization</h2>
+        <div class="mermaid">
+flowchart LR
+    Mono[Mainframe Monolith] -- step 1 --> SBA[Service-Based]
+    SBA -- maybe step 2 --> MS[Microservices]
+</div>
+<p>Service-based is the <strong>interim target</strong> for most monolith-to-microservices journeys. Skipping it almost always blows up the program: you lose ACID, take on saga complexity, and break operational maturity all at once.</p>
+<p>The mistake teams make: going directly from a monolith to fine-grained microservices. This is a triple jump — you're simultaneously decomposing the domain, distributing the data, AND building distributed-systems infrastructure. Each of these is hard alone; together they overwhelm teams. Service-based architecture is the intermediate step that lets you decompose the domain and prove the boundaries work while keeping your data transactional and your operations simple. Once stable, you can further decompose individual services into microservices <em>if the benefits justify it</em> — which they often don't.</p>
+<blockquote><strong>Rule:</strong> the monolith-to-microservices migration is two steps, not one.</blockquote>
+
+        <aside class="notes">Service-based is the interim target for most monolith-to-microservices journeys. Skipping it almost always blows up the program: you lose ACID, take on saga complexity, and break operational maturity all at once. The mistake teams make: going directly from a monolith to fine-grained microservices. This is a triple jump — you're simultaneously decomposing the domain, distributing the data, AND building distributed-systems infrastructure. Each of these is hard alone; together they overwhelm teams. Service-based architecture is the intermediate step that lets you decompose the domain and prove the boundaries work while keeping your data transactional and your operations simple. Once stable, you can further decompose individual services into microservices if the benefits justify it — which the...</aside>
+      </section>
+
+      <section>
+        <h2>Star Ratings</h2>
+        <table>
+<thead><tr><th>Characteristic</th><th>Rating</th></tr></thead>
+<tbody>
+<tr><td>Cost</td><td>⭐⭐⭐⭐</td></tr>
+<tr><td>Simplicity</td><td>⭐⭐⭐</td></tr>
+<tr><td>Deployability</td><td>⭐⭐⭐</td></tr>
+<tr><td>Elasticity</td><td>⭐⭐</td></tr>
+<tr><td>Evolutionary</td><td>⭐⭐⭐⭐</td></tr>
+<tr><td>Fault tolerance</td><td>⭐⭐⭐⭐</td></tr>
+<tr><td>Modularity</td><td>⭐⭐⭐⭐</td></tr>
+<tr><td>Reliability</td><td>⭐⭐⭐⭐</td></tr>
+<tr><td>Performance</td><td>⭐⭐⭐⭐</td></tr>
+<tr><td>Scalability</td><td>⭐⭐⭐</td></tr>
+<tr><td>Testability</td><td>⭐⭐⭐⭐</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Star Ratings</aside>
+      </section>
+
+      <section>
+        <p><strong>Reads as:</strong> solid middle-of-pack scores across the board. No bright spots, no glaring weaknesses — which is exactly what makes it a pragmatic default.</p>
+<p>This balanced scorecard is the style's greatest strength. You don't get 5-star scalability, but you also don't get 1-star anything. For most business systems, "good enough at everything" beats "exceptional at one thing but terrible at another." The 4-star fault tolerance comes from service isolation — if the Inventory service crashes, Customer and Order services continue operating. The 4-star evolutionary score means you can add new domains (a new service) or restructure existing ones without rebuilding the architecture.</p>
+
+        <aside class="notes">Reads as: solid middle-of-pack scores across the board. No bright spots, no glaring weaknesses — which is exactly what makes it a pragmatic default. This balanced scorecard is the style's greatest strength. You don't get 5-star scalability, but you also don't get 1-star anything. For most business systems, &quot;good enough at everything&quot; beats &quot;exceptional at one thing but terrible at another.&quot; The 4-star fault tolerance comes from service isolation — if the Inventory service crashes, Customer and Order services continue operating. The 4-star evolutionary score means you can add new domains (a new service) or restructure existing ones without rebuilding the architecture.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/09-service-based-architecture-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

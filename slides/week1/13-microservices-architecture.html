@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>13 - Microservices Architecture</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>13 - Microservices Architecture</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 17</p>
+        <aside class="notes">This lesson covers: 13 - Microservices Architecture. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 17</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 17</aside>
+      </section>
+
+      <section>
+        <h2>Defining Trait: The Bounded Context</h2>
+        <p>Microservices was born out of DDD's <strong>bounded context</strong>: each service owns its domain, its data, and its team. A bounded context is a boundary within which a particular domain model is defined and applicable — "Customer" in the billing context may have different attributes than "Customer" in the shipping context, and that's fine. Each service models its own worldview without needing to agree on a universal schema.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph BC1[Bounded Context: Customer]
+        S1[Customer Service]
+        DB1[(Customer DB)]
+        S1 --- DB1
+    end
+    subgraph BC2[Bounded Context: Order]
+        S2[Order Service]
+        DB2[(Order DB)]
+        S2 --- DB2
+    end
+    subgraph BC3[Bounded Context: Catalog]
+        S3[Catalog Service]
+        DB3[(Catalog DB)]
+        S3 --- DB3
+    end
+</div>
+
+        <aside class="notes">Microservices was born out of DDD's bounded context: each service owns its domain, its data, and its team. A bounded context is a boundary within which a particular domain model is defined and applicable — &quot;Customer&quot; in the billing context may have different attributes than &quot;Customer&quot; in the shipping context, and that's fine. Each service models its own worldview without needing to agree on a universal schema.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Database-per-service is non-negotiable.</strong> A shared DB across "microservices" makes them service-based at best, distributed monolith at worst. The separate database is what enforces actual independence — without it, any service can bypass another's business rules by writing directly to shared tables, and schema changes in one service can break others.</blockquote>
+
+        <aside class="notes">Database-per-service is non-negotiable. A shared DB across &quot;microservices&quot; makes them service-based at best, distributed monolith at worst. The separate database is what enforces actual independence — without it, any service can bypass another's business rules by writing directly to shared tables, and schema changes in one service can break others.</aside>
+      </section>
+
+      <section>
+        <h2>Topology Properties</h2>
+        <ul>
+  <li><strong>Distributed.</strong> Each service is its own deployable. This means separate deployment pipelines, separate runtime processes, and separate failure domains.</li>
+  <li><strong>Bounded contexts.</strong> Cohesion within, isolation between. Everything a service needs to fulfill its responsibility lives inside its boundary — code, data, and domain logic.</li>
+  <li><strong>Granular.</strong> Single-purpose; if a service has 10 unrelated endpoints, split it. The test is: can you describe what this service does in one sentence without using "and"?</li>
+  <li><strong>Decoupled</strong> — including data. Services communicate only through well-defined APIs or events. No shared state, no shared database, no shared file system.</li>
+</ul>
+
+        <aside class="notes">Distributed. Each service is its own deployable. This means separate deployment pipelines, separate runtime processes, and separate failure domains. Bounded contexts. Cohesion within, isolation between. Everything a service needs to fulfill its responsibility lives inside its boundary — code, data, and domain logic. Granular. Single-purpose; if a service has 10 unrelated endpoints, split it. The test is: can you describe what this service does in one sentence without using &quot;and&quot;? Decoupled — including data. Services communicate only through well-defined APIs or events. No shared state, no shared database, no shared file system.</aside>
+      </section>
+
+      <section>
+        <h2>What's NOT Required</h2>
+        <p>A common confusion. Microservices does <strong>not</strong> require:</p>
+<ul>
+  <li>A specific framework (Spring Boot, Node, Go — anything works). The polyglot freedom is actually one of the key benefits — each team picks the best tool for their domain.</li>
+  <li>Containers (helpful, not required). You can run microservices as plain processes, VMs, or serverless functions. Containers just make deployment consistent.</li>
+  <li>Kubernetes. Many successful microservice systems run on ECS, Nomad, or even bare EC2 with systemd.</li>
+  <li>An API gateway (typical, not mandatory). Small systems can get by with direct service-to-service communication and client-side discovery.</li>
+  <li>Hundreds of services (many successful systems run < 30). Netflix and Uber have thousands, but most organizations get microservice benefits with 10-30 well-drawn services.</li>
+</ul>
+
+        <aside class="notes">A common confusion. Microservices does not require: A specific framework (Spring Boot, Node, Go — anything works). The polyglot freedom is actually one of the key benefits — each team picks the best tool for their domain. Containers (helpful, not required). You can run microservices as plain processes, VMs, or serverless functions. Containers just make deployment consistent. Kubernetes. Many successful microservice systems run on ECS, Nomad, or even bare EC2 with systemd. An API gateway (typical, not mandatory). Small systems can get by with direct service-to-service communication and client-side discovery. Hundreds of services (many successful systems run &lt; 30). Netflix and Uber have thousands, but most organizations get microservice benefits with 10-30 well-drawn services.</aside>
+      </section>
+
+      <section>
+        <h3>Synchronous</h3>
+        <div class="mermaid">
+flowchart LR
+    A[Service A] -- HTTP/gRPC --> B[Service B]
+</div>
+<p>Easy mental model; couples services to availability and latency of the other. If Service B is down or slow, Service A's requests fail or time out. This creates a runtime dependency chain — acceptable for short chains (1-2 hops) but dangerous for deep call graphs.</p>
+
+        <aside class="notes">Easy mental model; couples services to availability and latency of the other. If Service B is down or slow, Service A's requests fail or time out. This creates a runtime dependency chain — acceptable for short chains (1-2 hops) but dangerous for deep call graphs.</aside>
+      </section>
+
+      <section>
+        <h3>Asynchronous</h3>
+        <div class="mermaid">
+flowchart LR
+    A[Service A] --> Q[(Queue / Topic)]
+    Q --> B[Service B]
+</div>
+<p>Loose coupling; introduces eventual consistency and harder debugging. Service A publishes an event and moves on — it doesn't wait for B to process it. This means B can be temporarily down without affecting A, but it also means A can't immediately return B's result to its caller.</p>
+<blockquote>Real systems are mixed. The default for cross-context interactions should lean <strong>async</strong>. Use sync for user-facing queries where you need immediate data; use async for commands and side effects where the caller doesn't need to wait for completion.</blockquote>
+
+        <aside class="notes">Loose coupling; introduces eventual consistency and harder debugging. Service A publishes an event and moves on — it doesn't wait for B to process it. This means B can be temporarily down without affecting A, but it also means A can't immediately return B's result to its caller. Real systems are mixed. The default for cross-context interactions should lean async. Use sync for user-facing queries where you need immediate data; use async for commands and side effects where the caller doesn't need to wait for completion.</aside>
+      </section>
+
+      <section>
+        <h2>Cross-Cutting Concerns</h2>
+        <p>Microservices tax: every cross-cutting concern (auth, logging, retries, metrics, tracing) must be solved. In a monolith, you add middleware once and it covers everything. In microservices, each service needs these capabilities independently — this is the operational tax you pay for independence.</p>
+<table>
+<thead><tr><th>Concern</th><th>Common solution</th></tr></thead>
+<tbody>
+<tr><td>Service discovery</td><td>Registry (Consul, Eureka, K8s DNS) — how services find each other's network addresses without hardcoding</td></tr>
+<tr><td>Routing</td><td>API gateway — single entry point that routes external requests to internal services</td></tr>
+<tr><td>Auth</td><td>JWT + sidecar / mesh — decentralized token verification so each service can independently validate identity</td></tr>
+<tr><td>Resilience</td><td>Circuit breaker, retry, bulkhead — patterns that prevent cascading failures when one service degrades</td></tr>
+<tr><td>Observability</td><td>OpenTelemetry, distributed tracing — correlating a single user request across 5+ services to debug latency</td></tr>
+<tr><td>Cross-cutting code</td><td>Sidecar pattern, service mesh (Istio, Linkerd) — extracting common infra logic into a proxy that runs alongside each service</td></tr>
+</tbody></table>
+
+        <aside class="notes">Microservices tax: every cross-cutting concern (auth, logging, retries, metrics, tracing) must be solved. In a monolith, you add middleware once and it covers everything. In microservices, each service needs these capabilities independently — this is the operational tax you pay for independence.</aside>
+      </section>
+
+      <section>
+        <h2>Operational Complexity</h2>
+        <p>This is the <strong>dominant cost</strong> of microservices. Honest comparison:</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Mono[Monolith Ops]
+        M1[1 deploy<br/>1 monitor target<br/>1 log stream]
+    end
+    subgraph Micro[Microservices Ops]
+        N1[N deploys] --- N2[N service registries]
+        N2 --- N3[Distributed tracing]
+        N3 --- N4[Service mesh]
+        N4 --- N5[N CI/CD pipelines]
+        N5 --- N6[Schema versioning]
+        N6 --- N7[Saga orchestration]
+    end
+</div>
+
+        <aside class="notes">This is the dominant cost of microservices. Honest comparison:</aside>
+      </section>
+
+      <section>
+        <p>If your team can't operate this, microservices will deliver <em>worse</em> outcomes than the monolith you replaced. The complexity doesn't disappear — it moves from code complexity (big codebase) to operational complexity (many moving parts). You need automated deployment, infrastructure-as-code, centralized logging, distributed tracing, and on-call rotations that understand multi-service failure modes.</p>
+
+        <aside class="notes">If your team can't operate this, microservices will deliver worse outcomes than the monolith you replaced. The complexity doesn't disappear — it moves from code complexity (big codebase) to operational complexity (many moving parts). You need automated deployment, infrastructure-as-code, centralized logging, distributed tracing, and on-call rotations that understand multi-service failure modes.</aside>
+      </section>
+
+      <section>
+        <h2>When to Use</h2>
+        <p>✅ Many independent teams that need to ship independently. Conway's Law works in your favor — each team owns a service and deploys on its own cadence. ✅ Substantially different scalability per capability. If search needs 50 instances but user-profile needs 2, microservices let you scale them independently. ✅ Different tech-stack needs per capability. ML teams want Python; payment teams want Java; frontend teams want Node. Microservices let each team choose. ✅ Need true bounded-context isolation. When business domains have genuinely different models and shouldn't share assumptions about data shapes. ✅ The org has DevOps maturity to operate it. This is the prerequisite that most teams underestimate.</p>
+
+        <aside class="notes">✅ Many independent teams that need to ship independently. Conway's Law works in your favor — each team owns a service and deploys on its own cadence. ✅ Substantially different scalability per capability. If search needs 50 instances but user-profile needs 2, microservices let you scale them independently. ✅ Different tech-stack needs per capability. ML teams want Python; payment teams want Java; frontend teams want Node. Microservices let each team choose. ✅ Need true bounded-context isolation. When business domains have genuinely different models and shouldn't share assumptions about data shapes. ✅ The org has DevOps maturity to operate it. This is the prerequisite that most teams underestimate.</aside>
+      </section>
+
+      <section>
+        <h2>When **Not** to Use</h2>
+        <p>❌ Small teams (< 20 engineers). The operational overhead will consume more engineering time than the independence benefits save. ❌ Tight transactional consistency requirements across many capabilities. If your domain demands immediate consistency across what would be separate services, you'll fight the architecture constantly with sagas and compensations. ❌ No observability investment. Without distributed tracing and centralized logging, debugging production issues in microservices is essentially guessing. ❌ As a step <em>immediately</em> from a mainframe monolith — go service-based first. Jumping from a 2-million-line monolith to 50 microservices skips the learning curve and almost always produces a distributed monolith.</p>
+
+        <aside class="notes">❌ Small teams (&lt; 20 engineers). The operational overhead will consume more engineering time than the independence benefits save. ❌ Tight transactional consistency requirements across many capabilities. If your domain demands immediate consistency across what would be separate services, you'll fight the architecture constantly with sagas and compensations. ❌ No observability investment. Without distributed tracing and centralized logging, debugging production issues in microservices is essentially guessing. ❌ As a step immediately from a mainframe monolith — go service-based first. Jumping from a 2-million-line monolith to 50 microservices skips the learning curve and almost always produces a distributed monolith.</aside>
+      </section>
+
+      <section>
+        <h2>Star Ratings</h2>
+        <p>These scores reflect a mature microservices implementation with proper infrastructure. Without that maturity, the real-world scores would be much lower.</p>
+<table>
+<thead><tr><th>Characteristic</th><th>⭐</th></tr></thead>
+<tbody>
+<tr><td>Cost</td><td>⭐ (high)</td></tr>
+<tr><td>Simplicity</td><td>⭐</td></tr>
+<tr><td>Deployability</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Elasticity</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Evolutionary</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Fault tolerance</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Modularity</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Reliability</td><td>⭐⭐⭐⭐</td></tr>
+<tr><td>Performance</td><td>⭐⭐</td></tr>
+<tr><td>Scalability</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Testability</td><td>⭐⭐⭐</td></tr>
+</tbody></table>
+
+        <aside class="notes">These scores reflect a mature microservices implementation with proper infrastructure. Without that maturity, the real-world scores would be much lower.</aside>
+      </section>
+
+      <section>
+        <p><strong>Reads as:</strong> maxed out on the operational and evolutionary axes; expensive and operationally complex; not the fastest per-request. The two-star performance reflects network overhead — every cross-service call adds latency that an in-process monolith call wouldn't have. The three-star testability reflects the difficulty of integration testing across many services.</p>
+
+        <aside class="notes">Reads as: maxed out on the operational and evolutionary axes; expensive and operationally complex; not the fastest per-request. The two-star performance reflects network overhead — every cross-service call adds latency that an in-process monolith call wouldn't have. The three-star testability reflects the difficulty of integration testing across many services.</aside>
+      </section>
+
+      <section>
+        <h2>Anti-Pattern: Distributed Monolith</h2>
+        <p>The single most common failure mode. This happens when teams split code into separate deployables but don't actually decouple the services — they still share databases, require synchronized releases, or create long synchronous call chains.</p>
+<div class="mermaid">
+flowchart LR
+    A[Service A] -- sync --> B
+    B[Service B] -- sync --> C
+    C[Service C] -- shared DB --> DB[(Shared DB)]
+    A --> DB
+</div>
+<p>If you can't deploy any service without coordinating with another, or any service down breaks all of them — you have a monolith with extra steps and worse reliability. You've taken on all the operational cost of distributed systems (network failures, serialization, deployment pipelines) without gaining any of the benefits (independent deployment, independent scaling, fault isolation).</p>
+<p><strong>How to detect it:</strong> if your "microservices" require a release train, a shared integration environment, or a cross-team deploy meeting — you've built a distributed monolith.</p>
+
+        <aside class="notes">The single most common failure mode. This happens when teams split code into separate deployables but don't actually decouple the services — they still share databases, require synchronized releases, or create long synchronous call chains. If you can't deploy any service without coordinating with another, or any service down breaks all of them — you have a monolith with extra steps and worse reliability. You've taken on all the operational cost of distributed systems (network failures, serialization, deployment pipelines) without gaining any of the benefits (independent deployment, independent scaling, fault isolation). How to detect it: if your &quot;microservices&quot; require a release train, a shared integration environment, or a cross-team deploy meeting — you've built a distributed monolith.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/13-microservices-architecture-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

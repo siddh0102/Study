@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>15 - The C4 Model</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>15 - The C4 Model</h1>
+        <p style="font-size:0.7em;color:#8b949e;">c4model.com (Simon Brown)</p>
+        <aside class="notes">This lesson covers: 15 - The C4 Model. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> c4model.com (Simon Brown)</blockquote>
+
+        <aside class="notes">Source: c4model.com (Simon Brown)</aside>
+      </section>
+
+      <section>
+        <h2>The Big Idea</h2>
+        <p>Most architecture diagrams fail because they conflate <strong>levels of abstraction</strong>. C4 forces a hierarchy: <strong>System Context → Container → Component → Code</strong>, each a deliberate zoom-in.</p>
+<p>The problem C4 solves is the "box-and-line" diagram that means different things to different people. When someone draws a box, does it represent a class? A service? An entire system? Without agreed-upon levels, architectural communication breaks down. C4 provides four standardized zoom levels so everyone knows exactly what they're looking at.</p>
+<blockquote>Like Google Maps. Country → city → neighborhood → street. You don't show street-level detail on a country map, and you don't show country borders on a street map.</blockquote>
+<div class="mermaid">
+flowchart TD
+    L1[Level 1: System Context<br/>users, our system, external systems]
+    L2[Level 2: Container<br/>apps, services, DBs in our system]
+    L3[Level 3: Component<br/>major building blocks inside a container]
+    L4[Level 4: Code<br/>classes, optional, rarely needed]
+    L1 --> L2 --> L3 --> L4
+</div>
+
+        <aside class="notes">Most architecture diagrams fail because they conflate levels of abstraction. C4 forces a hierarchy: System Context → Container → Component → Code, each a deliberate zoom-in. The problem C4 solves is the &quot;box-and-line&quot; diagram that means different things to different people. When someone draws a box, does it represent a class? A service? An entire system? Without agreed-upon levels, architectural communication breaks down. C4 provides four standardized zoom levels so everyone knows exactly what they're looking at. Like Google Maps. Country → city → neighborhood → street. You don't show street-level detail on a country map, and you don't show country borders on a street map.</aside>
+      </section>
+
+      <section>
+        <h2>Level 1 — System Context</h2>
+        <p><strong>Audience:</strong> anyone, including non-technical. <strong>Shows:</strong> the system as one box, surrounded by users (people) and other systems it depends on or that depend on it.</p>
+<p>This is the "30,000 foot view." Your entire system is a single box — you don't care what's inside it. The value is showing <em>where your system sits</em> in the broader ecosystem: who uses it, what it depends on, and what depends on it. This is the diagram you show in stakeholder meetings to align on scope.</p>
+<div class="mermaid">
+flowchart LR
+    U[Customer] --> S[Insurance Platform<br/>OUR SYSTEM]
+    S --> Email[Email System]
+    S --> Bank[Banking Gateway]
+    S --> Reg[Regulatory Reporting]
+</div>
+<p><strong>Don't include:</strong> technologies, data flow internals, deploy info. At this level, nobody cares whether you use Kafka or RabbitMQ — they care about <em>what the system does</em> and <em>who it talks to</em>.</p>
+
+        <aside class="notes">Audience: anyone, including non-technical. Shows: the system as one box, surrounded by users (people) and other systems it depends on or that depend on it. This is the &quot;30,000 foot view.&quot; Your entire system is a single box — you don't care what's inside it. The value is showing where your system sits in the broader ecosystem: who uses it, what it depends on, and what depends on it. This is the diagram you show in stakeholder meetings to align on scope. Don't include: technologies, data flow internals, deploy info. At this level, nobody cares whether you use Kafka or RabbitMQ — they care about what the system does and who it talks to.</aside>
+      </section>
+
+      <section>
+        <h2>Level 2 — Container</h2>
+        <p><strong>Audience:</strong> technical staff inside or near the team. <strong>Shows:</strong> the major <strong>deployable / runnable units</strong> of OUR system — apps, APIs, databases, queues, mobile apps.</p>
+<p>This is where you zoom into your system box from Level 1 and show what's inside. Each container is something that runs independently — a web app, an API, a database, a message broker. The key insight is that containers communicate over the network (HTTP, messaging, etc.), which is what makes them separate containers rather than components.</p>
+<blockquote>"Container" here ≠ Docker container. It's any independently runnable piece. A Java WAR, a Python process, a PostgreSQL instance, a Redis cluster — all are "containers" in C4 terminology.</blockquote>
+<div class="mermaid">
+flowchart LR
+    U[Customer] --> Web[Web App<br/>React]
+    U --> Mob[Mobile App<br/>iOS/Android]
+    Web --> API[API<br/>FastAPI]
+    Mob --> API
+    API --> DB[(Postgres)]
+    API --> Q[(Kafka)]
+    Q --> Worker[Background Worker<br/>Python]
+    Worker --> DB
+</div>
+
+        <aside class="notes">Audience: technical staff inside or near the team. Shows: the major deployable / runnable units of OUR system — apps, APIs, databases, queues, mobile apps. This is where you zoom into your system box from Level 1 and show what's inside. Each container is something that runs independently — a web app, an API, a database, a message broker. The key insight is that containers communicate over the network (HTTP, messaging, etc.), which is what makes them separate containers rather than components. &quot;Container&quot; here ≠ Docker container. It's any independently runnable piece. A Java WAR, a Python process, a PostgreSQL instance, a Redis cluster — all are &quot;containers&quot; in C4 terminology.</aside>
+      </section>
+
+      <section>
+        <p><strong>Include:</strong> technology choices, communication style (HTTP, async, etc.). This is where you document the tech stack decisions so new engineers understand the runtime topology.</p>
+
+        <aside class="notes">Include: technology choices, communication style (HTTP, async, etc.). This is where you document the tech stack decisions so new engineers understand the runtime topology.</aside>
+      </section>
+
+      <section>
+        <h2>Level 3 — Component</h2>
+        <p><strong>Audience:</strong> the development team. <strong>Shows:</strong> the major building blocks <strong>inside one container</strong>. You pick one container from Level 2 and zoom into it to show its internal architecture.</p>
+<p>This level is useful during design discussions about a specific service. It reveals the internal organization — how responsibilities are divided within a single deployable. Components here are the major structural elements: controllers, services, repositories, engines — not individual classes.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph API[API Container]
+        Auth[Auth Component]
+        Pol[Policy Component]
+        Cl[Claims Component]
+        Repo[Repositories]
+    end
+    Auth --> Repo
+    Pol --> Repo
+    Cl --> Repo
+    Repo --> DB[(Postgres)]
+</div>
+
+        <aside class="notes">Audience: the development team. Shows: the major building blocks inside one container. You pick one container from Level 2 and zoom into it to show its internal architecture. This level is useful during design discussions about a specific service. It reveals the internal organization — how responsibilities are divided within a single deployable. Components here are the major structural elements: controllers, services, repositories, engines — not individual classes.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Component ≠ class.</strong> A component groups related classes / modules behind a clear interface. Think of it as a package, module, or namespace that has a coherent responsibility. "Auth Component" might contain 15 classes (token validator, session manager, permission checker, etc.) — it's a component because all those classes serve one concern.</blockquote>
+
+        <aside class="notes">Component ≠ class. A component groups related classes / modules behind a clear interface. Think of it as a package, module, or namespace that has a coherent responsibility. &quot;Auth Component&quot; might contain 15 classes (token validator, session manager, permission checker, etc.) — it's a component because all those classes serve one concern.</aside>
+      </section>
+
+      <section>
+        <h2>Level 4 — Code</h2>
+        <p>Class diagrams or sequence diagrams. Rarely needed; usually IDEs generate this. Skip unless absolutely required.</p>
+<p>The reason this level is almost always skipped is that code changes too fast for diagrams to stay current. By the time you've drawn all the classes, someone has refactored. IDEs generate this view on demand, making manual diagrams wasteful. Only draw Level 4 when you need to communicate a particularly complex or non-obvious code structure to another team.</p>
+
+        <aside class="notes">Class diagrams or sequence diagrams. Rarely needed; usually IDEs generate this. Skip unless absolutely required. The reason this level is almost always skipped is that code changes too fast for diagrams to stay current. By the time you've drawn all the classes, someone has refactored. IDEs generate this view on demand, making manual diagrams wasteful. Only draw Level 4 when you need to communicate a particularly complex or non-obvious code structure to another team.</aside>
+      </section>
+
+      <section>
+        <h2>Supplementary Diagrams</h2>
+        <p>C4 also defines additional diagram types for concerns that don't fit neatly into the four-level hierarchy:</p>
+<ul>
+  <li><strong>System Landscape</strong> — multiple systems together (zoom out from L1). Shows your system in the context of an entire enterprise — all the systems, their relationships, and organizational boundaries. Useful for enterprise architects.</li>
+  <li><strong>Dynamic</strong> — runtime behavior for a specific scenario. Like a sequence diagram but using C4 notation. Shows how containers/components interact for a specific use case (e.g., "what happens when a customer places an order?").</li>
+  <li><strong>Deployment</strong> — physical/cloud topology with regions, AZs, nodes. Maps containers to infrastructure: which container runs where, in what region, on what hardware/cloud service.</li>
+</ul>
+
+        <aside class="notes">C4 also defines additional diagram types for concerns that don't fit neatly into the four-level hierarchy: System Landscape — multiple systems together (zoom out from L1). Shows your system in the context of an entire enterprise — all the systems, their relationships, and organizational boundaries. Useful for enterprise architects. Dynamic — runtime behavior for a specific scenario. Like a sequence diagram but using C4 notation. Shows how containers/components interact for a specific use case (e.g., &quot;what happens when a customer places an order?&quot;). Deployment — physical/cloud topology with regions, AZs, nodes. Maps containers to infrastructure: which container runs where, in what region, on what hardware/cloud service.</aside>
+      </section>
+
+      <section>
+        <h2>Notation Rules</h2>
+        <p>C4 is <strong>notation-agnostic</strong>. You can draw it in:</p>
+<ul>
+  <li>Structurizr (DSL → diagrams) — the "official" tool, maintains diagrams as code</li>
+  <li>PlantUML — text-to-diagram with C4 extension library</li>
+  <li>Mermaid (works for L1 / L2 cleanly) — good for embedding in markdown/wiki</li>
+  <li>draw.io / Excalidraw — for quick whiteboard-style diagrams</li>
+</ul>
+<p>The only <strong>rules</strong> (these are what separate C4 from random box diagrams):</p>
+<ol>
+  <li>Every box has a clear <strong>name + type + description</strong>. Not just "API" but "Policy API [Container: FastAPI] — Handles policy CRUD and underwriting rules."</li>
+  <li>Every line has a <strong>direction + purpose</strong> (e.g. "reads from"). No unlabeled arrows — every relationship says what flows and why.</li>
+  <li>Every diagram has a <strong>legend / key</strong>. Even if you think it's obvious, add a key explaining what shapes/colors mean.</li>
+  <li><strong>Title each diagram with its level.</strong> "[System Context] Insurance Platform" so the reader immediately knows the zoom level.</li>
+</ol>
+<div class="mermaid">
+flowchart LR
+    box1["**Web App**<br/>[Container: React SPA]<br/>Customer-facing UI"]
+    box2["**API**<br/>[Container: FastAPI]<br/>Business logic"]
+    box1 -- "GET/POST [JSON over HTTPS]" --> box2
+</div>
+
+        <aside class="notes">C4 is notation-agnostic. You can draw it in: Structurizr (DSL → diagrams) — the &quot;official&quot; tool, maintains diagrams as code PlantUML — text-to-diagram with C4 extension library Mermaid (works for L1 / L2 cleanly) — good for embedding in markdown/wiki draw.io / Excalidraw — for quick whiteboard-style diagrams The only rules (these are what separate C4 from random box diagrams): Every box has a clear name + type + description. Not just &quot;API&quot; but &quot;Policy API [Container: FastAPI] — Handles policy CRUD and underwriting rules.&quot; Every line has a direction + purpose (e.g. &quot;reads from&quot;). No unlabeled arrows — every relationship says what flows and why. Every diagram has a legend / key. Even if you think it's obvious, add a key explaining what shapes/colors mean. Title each diagram with its level. &quot;...</aside>
+      </section>
+
+      <section>
+        <h2>What NOT to Put in Each Level</h2>
+        <p>This table helps you keep diagrams focused. The most common mistake is including detail from a lower level, which clutters the diagram and confuses the audience.</p>
+<table>
+<thead><tr><th>Level</th><th>Don't include</th></tr></thead>
+<tbody>
+<tr><td>Context</td><td>Internal containers, classes, technologies</td></tr>
+<tr><td>Container</td><td>Class-level details, deploy specifics</td></tr>
+<tr><td>Component</td><td>Method signatures, file paths</td></tr>
+<tr><td>Code</td><td>Anything you wouldn't show your IDE outline</td></tr>
+</tbody></table>
+
+        <aside class="notes">This table helps you keep diagrams focused. The most common mistake is including detail from a lower level, which clutters the diagram and confuses the audience.</aside>
+      </section>
+
+      <section>
+        <h2>When to Draw What</h2>
+        <p>Match the diagram level to your audience. A CTO doesn't need to see your component diagram; a junior developer doesn't need the system context for their daily work.</p>
+<table>
+<thead><tr><th>Audience</th><th>Best level</th></tr></thead>
+<tbody>
+<tr><td>Exec / business</td><td>Context</td></tr>
+<tr><td>New engineer onboarding</td><td>Container</td></tr>
+<tr><td>Team designing a feature</td><td>Component</td></tr>
+<tr><td>Specific pair on a tricky class</td><td>Code (often skip)</td></tr>
+</tbody></table>
+<blockquote><strong>Rule of thumb:</strong> maintain Context + Container diagrams in your repo as living documents. Component diagrams generated on demand. Code diagrams almost never. The first two levels change slowly (new systems, new containers are rare events) and provide outsized value for orientation.</blockquote>
+
+        <aside class="notes">Match the diagram level to your audience. A CTO doesn't need to see your component diagram; a junior developer doesn't need the system context for their daily work. Rule of thumb: maintain Context + Container diagrams in your repo as living documents. Component diagrams generated on demand. Code diagrams almost never. The first two levels change slowly (new systems, new containers are rare events) and provide outsized value for orientation.</aside>
+      </section>
+
+      <section>
+        <h2>Why It Wins</h2>
+        <p>C4 wins because it's:</p>
+<ul>
+  <li><strong>Hierarchical</strong> — never confuses two levels of abstraction. You always know whether a box represents a whole system or a class.</li>
+  <li><strong>Notation-free</strong> — works with any tool. You're not locked into Visio, Lucidchart, or any vendor. Even a whiteboard works.</li>
+  <li><strong>Audience-aware</strong> — match level to viewer. The framework tells you which diagram to show to which stakeholder.</li>
+  <li><strong>Diagrams-as-code-friendly</strong> — Structurizr DSL or PlantUML versionable in git. Your architecture diagrams get the same review process as your code.</li>
+</ul>
+
+        <aside class="notes">C4 wins because it's: Hierarchical — never confuses two levels of abstraction. You always know whether a box represents a whole system or a class. Notation-free — works with any tool. You're not locked into Visio, Lucidchart, or any vendor. Even a whiteboard works. Audience-aware — match level to viewer. The framework tells you which diagram to show to which stakeholder. Diagrams-as-code-friendly — Structurizr DSL or PlantUML versionable in git. Your architecture diagrams get the same review process as your code.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/15-c4-model-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

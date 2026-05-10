@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>03 - Splitting the Monolith</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>03 - Splitting the Monolith</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Monolith to Microservices</em>, Sam Newman, Ch. 3</p>
+        <aside class="notes">This lesson covers: 03 - Splitting the Monolith. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <p>← Prev: Planning a Migration · Index · Next: Decomposing the Database →</p>
+<blockquote><strong>Source:</strong> <em>Monolith to Microservices</em>, Sam Newman, Ch. 3</blockquote>
+
+        <aside class="notes">← Prev: Planning a Migration · Index · Next: Decomposing the Database → Source: Monolith to Microservices, Sam Newman, Ch. 3</aside>
+      </section>
+
+      <section>
+        <h2>Migration Patterns Overview</h2>
+        <p>Chapter 3 is the tactical toolbox. Five primary patterns for incrementally extracting functionality from a monolith into microservices, without a big-bang rewrite. Each pattern addresses a different set of constraints — whether you can modify the monolith, whether the functionality is reachable from the perimeter, and how critical correctness is.</p>
+<div class="mermaid">
+flowchart TB
+    M[Monolith] --> SF[Strangler Fig]
+    M --> BA[Branch by Abstraction]
+    M --> PR[Parallel Run]
+    M --> DC[Decorating Collaborator]
+    M --> CDC[Change Data Capture]
+
+    SF --> MS1[New Microservice]
+    BA --> MS2[New Microservice]
+    PR --> MS3[New Microservice]
+    DC --> MS4[New Microservice]
+    CDC --> MS5[New Microservice]
+</div>
+
+        <aside class="notes">Chapter 3 is the tactical toolbox. Five primary patterns for incrementally extracting functionality from a monolith into microservices, without a big-bang rewrite. Each pattern addresses a different set of constraints — whether you can modify the monolith, whether the functionality is reachable from the perimeter, and how critical correctness is.</aside>
+      </section>
+
+      <section>
+        <h2>The &quot;Seam&quot; Concept</h2>
+        <p>From Michael Feathers (<em>Working Effectively with Legacy Code</em>): a <strong>seam</strong> is a place where you can change the behavior of a program without editing the existing behavior. You define it, implement a new version behind it, and swap when ready.</p>
+<p>Think of a seam like a zipper in a garment — the fabric is intact, but you have a controlled point where you can open it up and insert something new. In code, a seam might be an interface, a configuration switch, or a routing rule that lets you redirect behavior without rewriting the code that surrounds it.</p>
+<p>Bounded contexts are natural seams. Identify them in the code, even if the current codebase is organized by technical layer (Model/View/Controller packages) rather than business domain.</p>
+<p>Before splitting:</p>
+<ul>
+  <li>Can you <strong>copy</strong> well-factored code to the new service? (Prefer this.) If the existing code is clean and well-tested, you can transplant it with confidence.</li>
+  <li>Or must you <strong>reimplement</strong> from scratch? (Acceptable if scope is days/weeks, not months.) Sometimes the legacy code is so tangled that copying it would bring along all the coupling you are trying to escape.</li>
+  <li>Leave the original code in the monolith as a rollback option until migration is confirmed. Never delete the monolith's implementation until the new service has proven itself in production under real load.</li>
+</ul>
+
+        <aside class="notes">From Michael Feathers (Working Effectively with Legacy Code): a seam is a place where you can change the behavior of a program without editing the existing behavior. You define it, implement a new version behind it, and swap when ready. Think of a seam like a zipper in a garment — the fabric is intact, but you have a controlled point where you can open it up and insert something new. In code, a seam might be an interface, a configuration switch, or a routing rule that lets you redirect behavior without rewriting the code that surrounds it. Bounded contexts are natural seams. Identify them in the code, even if the current codebase is organized by technical layer (Model/View/Controller packages) rather than business domain. Before splitting: Can you copy well-factored code to the new service...</aside>
+      </section>
+
+      <section>
+        <h2>Pattern: Strangler Fig</h2>
+        <p>Named after a fig that seeds in tree branches, descends to take root, and eventually replaces the host tree. This is the default pattern for most migrations because it requires no changes to the monolith and provides trivial rollback.</p>
+
+        <aside class="notes">Named after a fig that seeds in tree branches, descends to take root, and eventually replaces the host tree. This is the default pattern for most migrations because it requires no changes to the monolith and provides trivial rollback.</aside>
+      </section>
+
+      <section>
+        <h3>How It Works</h3>
+        <div class="mermaid">
+sequenceDiagram
+    participant Client
+    participant Proxy
+    participant Monolith
+    participant NewService as New Service
+
+    Note over Proxy: Step 1 - Insert proxy (pass-through)
+    Client->>Proxy: request
+    Proxy->>Monolith: forward
+    Monolith-->>Proxy: response
+    Proxy-->>Client: response
+
+    Note over Proxy: Step 2 - Build new service (dark deploy)
+    Note over Proxy: Step 3 - Redirect calls
+    Client->>Proxy: request
+    Proxy->>NewService: redirect
+    NewService-->>Proxy: response
+    Proxy-->>Client: response
+</div>
+
+        <aside class="notes">This slide covers: Pattern: Strangler Fig - How It Works</aside>
+      </section>
+
+      <section>
+        <h3>How It Works (cont.)</h3>
+        <p><strong>Three steps:</strong></p>
+<ol>
+  <li><strong>Insert proxy</strong> — transparent pass-through; assess latency impact of the extra hop. At this point nothing changes functionally; you are just establishing the routing layer that will enable future traffic shifts.</li>
+  <li><strong>Migrate functionality</strong> — build the new service, deploy dark (not yet receiving traffic). "Dark deploy" means the service is running in production but not serving real users — you can test it with synthetic traffic or shadow requests.</li>
+  <li><strong>Redirect calls</strong> — reconfigure proxy to route to new service. Rollback = flip the route back. This is a configuration change, not a code change — it takes seconds, not hours.</li>
+</ol>
+
+        <aside class="notes">Three steps: Insert proxy — transparent pass-through; assess latency impact of the extra hop. At this point nothing changes functionally; you are just establishing the routing layer that will enable future traffic shifts. Migrate functionality — build the new service, deploy dark (not yet receiving traffic). &quot;Dark deploy&quot; means the service is running in production but not serving real users — you can test it with synthetic traffic or shadow requests. Redirect calls — reconfigure proxy to route to new service. Rollback = flip the route back. This is a configuration change, not a code change — it takes seconds, not hours.</aside>
+      </section>
+
+      <section>
+        <h3>Key Properties</h3>
+        <ul>
+  <li>No changes to monolith required (works with black-box systems)</li>
+  <li>Incremental: move one resource/endpoint at a time</li>
+  <li>Easy rollback via proxy reconfiguration</li>
+  <li>Separates <strong>deployment</strong> (service exists in prod) from <strong>release</strong> (service receives traffic)</li>
+</ul>
+
+        <aside class="notes">No changes to monolith required (works with black-box systems) Incremental: move one resource/endpoint at a time Easy rollback via proxy reconfiguration Separates deployment (service exists in prod) from release (service receives traffic)</aside>
+      </section>
+
+      <section>
+        <h3>Proxy Options</h3>
+        <table>
+<thead><tr><th>Protocol</th><th>Proxy Choice</th></tr></thead>
+<tbody>
+<tr><td>HTTP</td><td>NGINX, Envoy, HAProxy, CDN (e.g., Fastly), API Gateway</td></tr>
+<tr><td>Messaging</td><td>Content-based router or selective consumption</td></tr>
+<tr><td>FTP</td><td>Intercept upload log, adapter to new REST API</td></tr>
+<tr><td>RPC</td><td>Service mesh sidecar (e.g., Envoy + control plane)</td></tr>
+</tbody></table>
+<blockquote>Avoid building smart custom proxies. Keep pipes dumb, endpoints smart. If protocol translation is needed, push it into the service (support both old + new protocols), not the proxy. A proxy that accumulates business logic becomes a new monolith at the edge.</blockquote>
+
+        <aside class="notes">Avoid building smart custom proxies. Keep pipes dumb, endpoints smart. If protocol translation is needed, push it into the service (support both old + new protocols), not the proxy. A proxy that accumulates business logic becomes a new monolith at the edge.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern: Branch by Abstraction</h2>
+        <p>Use when the functionality to extract is <strong>deep inside</strong> the monolith (not reachable by perimeter interception). For example, a billing calculation library that is called from 20 different places throughout the codebase — you cannot intercept it at the HTTP layer because it never touches HTTP.</p>
+
+        <aside class="notes">Use when the functionality to extract is deep inside the monolith (not reachable by perimeter interception). For example, a billing calculation library that is called from 20 different places throughout the codebase — you cannot intercept it at the HTTP layer because it never touches HTTP.</aside>
+      </section>
+
+      <section>
+        <h3>How It Works</h3>
+        <div class="mermaid">
+flowchart TB
+    subgraph Step1["1. Create Abstraction"]
+        Callers1[Callers] --> IF1[Interface]
+        IF1 --> Old1[Old Implementation]
+    end
+
+    subgraph Step2["2. Clients use abstraction"]
+        Callers2[All Callers] --> IF2[Interface]
+        IF2 --> Old2[Old Implementation]
+    end
+
+    subgraph Step3["3. New implementation (dormant)"]
+        Callers3[All Callers] --> IF3[Interface]
+        IF3 --> Old3[Old Impl]
+        IF3 -.-> New3[New Impl → calls microservice]
+    end
+
+    subgraph Step4["4. Switch (toggle)"]
+        Callers4[All Callers] --> IF4[Interface]
+        IF4 --> New4[New Impl → microservice]
+    end
+
+    subgraph Step5["5. Clean up"]
+        Callers5[All Callers] --> IF5[Interface]
+        IF5 --> New5[New Impl]
+    end
+</div>
+
+        <aside class="notes">This slide covers: Pattern: Branch by Abstraction - How It Works</aside>
+      </section>
+
+      <section>
+        <h3>How It Works (cont.)</h3>
+        <p><strong>Five steps:</strong></p>
+<ol>
+  <li>Create an abstraction (interface/seam) for the functionality. This is an internal refactoring — no behavior change, just introducing a clean boundary.</li>
+  <li>Refactor all callers to use the abstraction. Now the callers depend on the interface, not the implementation — this is the seam.</li>
+  <li>Create a new implementation that calls the external microservice (dormant behind a feature toggle). The new implementation translates the interface contract into network calls to the extracted service.</li>
+  <li>Flip the toggle — new implementation goes live. Because it is behind a toggle, you can flip it back instantly if something goes wrong.</li>
+  <li>Remove old implementation and (optionally) the abstraction layer. Once you are confident the new service works, delete the dead code.</li>
+</ol>
+
+        <aside class="notes">Five steps: Create an abstraction (interface/seam) for the functionality. This is an internal refactoring — no behavior change, just introducing a clean boundary. Refactor all callers to use the abstraction. Now the callers depend on the interface, not the implementation — this is the seam. Create a new implementation that calls the external microservice (dormant behind a feature toggle). The new implementation translates the interface contract into network calls to the extracted service. Flip the toggle — new implementation goes live. Because it is behind a toggle, you can flip it back instantly if something goes wrong. Remove old implementation and (optionally) the abstraction layer. Once you are confident the new service works, delete the dead code.</aside>
+      </section>
+
+      <section>
+        <h3>Variant: Verify Branch by Abstraction</h3>
+        <p>If calls to the new implementation fail, automatically fall back to the old implementation. Useful for gradual confidence-building, but adds complexity around stateful consistency. Use this when the migration is high-risk and you need a safety net, but be aware that if the old and new implementations have diverged in state, fallback can produce inconsistent results.</p>
+
+        <aside class="notes">If calls to the new implementation fail, automatically fall back to the old implementation. Useful for gradual confidence-building, but adds complexity around stateful consistency. Use this when the migration is high-risk and you need a safety net, but be aware that if the old and new implementations have diverged in state, fallback can produce inconsistent results.</aside>
+      </section>
+
+      <section>
+        <h3>Key Properties</h3>
+        <ul>
+  <li>Requires ability to modify the monolith's source code</li>
+  <li>Supports trunk-based development (no long-lived branches)</li>
+  <li>Feature toggles enable instant rollback</li>
+  <li>Migration can span weeks/months while code ships continuously. The rest of the team keeps delivering features because the interface hides the migration in progress.</li>
+</ul>
+
+        <aside class="notes">Requires ability to modify the monolith's source code Supports trunk-based development (no long-lived branches) Feature toggles enable instant rollback Migration can span weeks/months while code ships continuously. The rest of the team keeps delivering features because the interface hides the migration in progress.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern: Parallel Run</h2>
+        <p>Run <strong>both</strong> old and new implementations simultaneously; compare results. Only one is the source of truth at any time. This pattern is for situations where being wrong is unacceptable — financial calculations, medical systems, regulatory reporting — and you need mathematical proof that the new implementation behaves identically before trusting it.</p>
+
+        <aside class="notes">Run both old and new implementations simultaneously; compare results. Only one is the source of truth at any time. This pattern is for situations where being wrong is unacceptable — financial calculations, medical systems, regulatory reporting — and you need mathematical proof that the new implementation behaves identically before trusting it.</aside>
+      </section>
+
+      <section>
+        <h3>How It Works</h3>
+        <div class="mermaid">
+flowchart LR
+    Trigger[Request / Event] --> Old[Old Implementation]
+    Trigger --> New[New Microservice]
+    Old --> Compare{Compare Results}
+    New --> Compare
+    Compare --> Decision[Switch source of truth when confident]
+</div>
+<p>Verification covers:</p>
+<ul>
+  <li><strong>Functional equivalence</strong> — same inputs produce same outputs</li>
+  <li><strong>Non-functional</strong> — acceptable latency, error rates, timeouts</li>
+</ul>
+
+        <aside class="notes">Verification covers: Functional equivalence — same inputs produce same outputs Non-functional — acceptable latency, error rates, timeouts</aside>
+      </section>
+
+      <section>
+        <h3>When Side Effects Exist</h3>
+        <p>Use a <strong>Spy</strong> (from unit testing) to stub out irreversible side effects (e.g., sending emails). The Spy records what <em>would</em> have happened without actually performing the action. Verify offline. For example, instead of actually sending a payment to a bank, the new implementation logs "would have sent $500 to account X" — and you compare that against what the old implementation actually did.</p>
+
+        <aside class="notes">Use a Spy (from unit testing) to stub out irreversible side effects (e.g., sending emails). The Spy records what would have happened without actually performing the action. Verify offline. For example, instead of actually sending a payment to a bank, the new implementation logs &quot;would have sent $500 to account X&quot; — and you compare that against what the old implementation actually did.</aside>
+      </section>
+
+      <section>
+        <h3>Related Techniques</h3>
+        <table>
+<thead><tr><th>Technique</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><strong>Parallel Run</strong></td><td>Both implementations called; results compared</td></tr>
+<tr><td><strong>Canary Release</strong></td><td>Subset of users sent to new; rest stay on old</td></tr>
+<tr><td><strong>Dark Launching</strong></td><td>New functionality deployed + exercised but invisible to users</td></tr>
+</tbody></table>
+<p>All fall under <strong>progressive delivery</strong> — the idea that you can separate "deploying code" from "exposing it to users" and use gradual rollout to manage risk.</p>
+
+        <aside class="notes">All fall under progressive delivery — the idea that you can separate &quot;deploying code&quot; from &quot;exposing it to users&quot; and use gradual rollout to manage risk.</aside>
+      </section>
+
+      <section>
+        <h3>Key Properties</h3>
+        <ul>
+  <li>High confidence for high-risk migrations (financial calculations, medical records)</li>
+  <li>Non-trivial implementation effort — reserve for critical paths</li>
+  <li>GitHub's <strong>Scientist</strong> library automates the comparison harness. It handles timing, comparison, and reporting so you do not build this infrastructure from scratch.</li>
+</ul>
+
+        <aside class="notes">High confidence for high-risk migrations (financial calculations, medical records) Non-trivial implementation effort — reserve for critical paths GitHub's Scientist library automates the comparison harness. It handles timing, comparison, and reporting so you do not build this infrastructure from scratch.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern: Decorating Collaborator</h2>
+        <p>Trigger new behavior based on monolith responses <strong>without modifying the monolith</strong>. A proxy wraps the monolith and adds behavior after the fact. This is like a decorator pattern in OOP — you wrap the original with additional behavior while leaving the original untouched.</p>
+
+        <aside class="notes">Trigger new behavior based on monolith responses without modifying the monolith. A proxy wraps the monolith and adds behavior after the fact. This is like a decorator pattern in OOP — you wrap the original with additional behavior while leaving the original untouched.</aside>
+      </section>
+
+      <section>
+        <h3>How It Works</h3>
+        <div class="mermaid">
+sequenceDiagram
+    participant Client
+    participant Proxy as Decorator Proxy
+    participant Monolith
+    participant Loyalty as Loyalty Service
+
+    Client->>Proxy: Place Order
+    Proxy->>Monolith: Place Order
+    Monolith-->>Proxy: Order Confirmed
+    Proxy->>Loyalty: Award Points (based on response)
+    Proxy-->>Client: Order Confirmed
+</div>
+<p>The proxy inspects the response from the monolith and triggers additional behavior. In this example, the monolith knows nothing about loyalty points — that is a new capability bolted on externally.</p>
+
+        <aside class="notes">The proxy inspects the response from the monolith and triggers additional behavior. In this example, the monolith knows nothing about loyalty points — that is a new capability bolted on externally.</aside>
+      </section>
+
+      <section>
+        <h3>Key Properties</h3>
+        <ul>
+  <li>No monolith code changes required</li>
+  <li>Works best when request/response contains enough info for the new service call. If the Order Confirmed response includes the order total and customer ID, the proxy has everything it needs to award loyalty points.</li>
+  <li>If additional data is needed, either call back into the monolith (adds coupling) or switch to Change Data Capture</li>
+  <li>Keep proxy logic thin — if it grows complex, it becomes its own microservice. A proxy that accumulates business logic is no longer a decorator; it is an unacknowledged service that needs its own ownership, testing, and deployment story.</li>
+</ul>
+
+        <aside class="notes">No monolith code changes required Works best when request/response contains enough info for the new service call. If the Order Confirmed response includes the order total and customer ID, the proxy has everything it needs to award loyalty points. If additional data is needed, either call back into the monolith (adds coupling) or switch to Change Data Capture Keep proxy logic thin — if it grows complex, it becomes its own microservice. A proxy that accumulates business logic is no longer a decorator; it is an unacknowledged service that needs its own ownership, testing, and deployment story.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern: Change Data Capture (CDC)</h2>
+        <p>React to <strong>data changes</strong> in the monolith's database rather than intercepting application calls. This pattern is useful when you cannot intercept the monolith at the application level (no HTTP calls to hook, no source code to modify) but you can read its database transaction log.</p>
+
+        <aside class="notes">React to data changes in the monolith's database rather than intercepting application calls. This pattern is useful when you cannot intercept the monolith at the application level (no HTTP calls to hook, no source code to modify) but you can read its database transaction log.</aside>
+      </section>
+
+      <section>
+        <h3>How It Works</h3>
+        <div class="mermaid">
+flowchart LR
+    Monolith[Monolith] --> DB[(Database)]
+    DB --> CDC[CDC System]
+    CDC --> Event[Event / Message]
+    Event --> NewService[New Microservice]
+</div>
+<p>The CDC system watches the database for changes and emits them as events. The new microservice subscribes to these events and reacts accordingly. The monolith does not know this is happening.</p>
+
+        <aside class="notes">The CDC system watches the database for changes and emits them as events. The new microservice subscribes to these events and reacts accordingly. The monolith does not know this is happening.</aside>
+      </section>
+
+      <section>
+        <h3>Implementation Options</h3>
+        <table>
+<thead><tr><th>Technique</th><th>Pros</th><th>Cons</th></tr></thead>
+<tbody>
+<tr><td><strong>Transaction log polling</strong> (Debezium, Oracle GoldenGate)</td><td>Least invasive; reads committed changes only; runs off replica</td><td>Requires understanding of DB-specific log format</td></tr>
+<tr><td><strong>Database triggers</strong></td><td>Simple setup; no extra software</td><td>Slippery slope; hard to manage at scale; "1-2 triggers fine, system of triggers terrible"</td></tr>
+<tr><td><strong>Batch delta copier</strong></td><td>Simplest to write</td><td>Determining "what changed" is hard; latency = batch interval</td></tr>
+</tbody></table>
+<p>Transaction log polling (using tools like Debezium) is the preferred approach because it reads from the write-ahead log that every database already maintains for crash recovery. It adds zero load to the database and captures every committed change in order.</p>
+
+        <aside class="notes">Transaction log polling (using tools like Debezium) is the preferred approach because it reads from the write-ahead log that every database already maintains for crash recovery. It adds zero load to the database and captures every committed change in order.</aside>
+      </section>
+
+      <section>
+        <h3>Key Properties</h3>
+        <ul>
+  <li>Coupled to the monolith's datastore (unavoidable trade-off). If the monolith changes its schema, your CDC pipeline breaks. This is the cost of not being able to modify the monolith code.</li>
+  <li>Excellent for event-driven decoupling — DB writes become domain events</li>
+  <li>Sweet spot: need to react to a change in data without modifying monolith code</li>
+  <li>Often combined with a message broker for async consumption</li>
+</ul>
+
+        <aside class="notes">Coupled to the monolith's datastore (unavoidable trade-off). If the monolith changes its schema, your CDC pipeline breaks. This is the cost of not being able to modify the monolith code. Excellent for event-driven decoupling — DB writes become domain events Sweet spot: need to react to a change in data without modifying monolith code Often combined with a message broker for async consumption</aside>
+      </section>
+
+      <section>
+        <h2>Pattern Selection: When to Use Each</h2>
+        <p>This summary table is the decision aid. Start from your constraints (can you change the monolith? can you intercept calls?) and the table points you to the right pattern.</p>
+<table>
+<thead><tr><th>Pattern</th><th>Change Monolith?</th><th>Best For</th><th>Key Risk</th></tr></thead>
+<tbody>
+<tr><td><strong>Strangler Fig</strong></td><td>No</td><td>Perimeter functionality reachable by request routing (HTTP, messaging)</td><td>Proxy complexity if protocols are exotic</td></tr>
+<tr><td><strong>Branch by Abstraction</strong></td><td>Yes</td><td>Deep internal functionality not reachable from perimeter</td><td>Requires well-factored seam; long migration window</td></tr>
+<tr><td><strong>Parallel Run</strong></td><td>Varies</td><td>High-risk functionality where correctness is critical (finance, medical)</td><td>Implementation cost; handling side effects</td></tr>
+<tr><td><strong>Decorating Collaborator</strong></td><td>No</td><td>Adding <em>new</em> behavior triggered by existing operations</td><td>Breaks down when request/response lacks needed data</td></tr>
+<tr><td><strong>Change Data Capture</strong></td><td>No</td><td>Reacting to data changes; event-driven decoupling</td><td>Coupled to DB schema; eventual consistency</td></tr>
+</tbody></table>
+
+        <aside class="notes">This summary table is the decision aid. Start from your constraints (can you change the monolith? can you intercept calls?) and the table points you to the right pattern.</aside>
+      </section>
+
+      <section>
+        <h3>Decision Flow</h3>
+        <div class="mermaid">
+flowchart TD
+    Start[Need to extract functionality] --> Q1{Can you intercept<br/>calls at perimeter?}
+    Q1 -- Yes --> SF[Strangler Fig]
+    Q1 -- No --> Q2{Can you modify<br/>the monolith code?}
+    Q2 -- Yes --> BA[Branch by Abstraction]
+    Q2 -- No --> Q3{Need new behavior<br/>based on existing operations?}
+    Q3 -- Yes --> Q4{Enough info in<br/>request/response?}
+    Q4 -- Yes --> DC[Decorating Collaborator]
+    Q4 -- No --> CDC[Change Data Capture]
+    Q3 -- No --> CDC
+
+    SF --> Q5{High-risk migration?}
+    BA --> Q5
+    Q5 -- Yes --> PR[Add Parallel Run<br/>for verification]
+    Q5 -- No --> Done[Proceed with migration]
+    PR --> Done
+</div>
+
+        <aside class="notes">This slide covers: Pattern Selection: When to Use Each - Decision Flow</aside>
+      </section>
+
+      <section>
+        <h3>Decision Flow (cont.)</h3>
+        <p>Follow this flowchart from top to bottom. Note that Parallel Run is an overlay — you can combine it with Strangler Fig or Branch by Abstraction when the stakes are high enough to justify running both implementations simultaneously.</p>
+
+        <aside class="notes">Follow this flowchart from top to bottom. Note that Parallel Run is an overlay — you can combine it with Strangler Fig or Branch by Abstraction when the stakes are high enough to justify running both implementations simultaneously.</aside>
+      </section>
+
+      <section>
+        <h2>Modernization Relevance</h2>
+        <p>For legacy mainframe decomposition:</p>
+<ul>
+  <li><strong>COBOL/CICS systems</strong> are typically black-box — Strangler Fig and CDC are your primary tools. You cannot introduce an interface inside 30-year-old COBOL, but you can place a proxy in front of CICS Transaction Gateway or read DB2 journal entries.</li>
+  <li>HTTP reverse proxy maps to placing an <strong>API gateway</strong> in front of mainframe-exposed services (e.g., CICS Transaction Gateway wraps 3270 calls as REST).</li>
+  <li><strong>Transaction log polling</strong> (CDC) maps to reading DB2 journal entries or VSAM change records — modern tools like Debezium have connectors for DB2. This lets you build event-driven microservices that react to mainframe data changes without touching mainframe code.</li>
+  <li><strong>Decorating Collaborator</strong> is useful when you cannot touch mainframe code but can intercept MQ messages or API responses. A proxy sitting on an MQ queue can add new behavior (like publishing events to Kafka) based on messages the mainframe emits.</li>
+  <li>Branch by Abstraction applies when you <em>can</em> modify the application (e.g., Java/Spring monolith sitting in front of mainframe calls).</li>
+  <li>Always pair any pattern with <strong>incremental rollout</strong>: migrate one transaction type or screen at a time, validate in production, then proceed.</li>
+</ul>
+
+        <aside class="notes">For legacy mainframe decomposition: COBOL/CICS systems are typically black-box — Strangler Fig and CDC are your primary tools. You cannot introduce an interface inside 30-year-old COBOL, but you can place a proxy in front of CICS Transaction Gateway or read DB2 journal entries. HTTP reverse proxy maps to placing an API gateway in front of mainframe-exposed services (e.g., CICS Transaction Gateway wraps 3270 calls as REST). Transaction log polling (CDC) maps to reading DB2 journal entries or VSAM change records — modern tools like Debezium have connectors for DB2. This lets you build event-driven microservices that react to mainframe data changes without touching mainframe code. Decorating Collaborator is useful when you cannot touch mainframe code but can intercept MQ messages or API respo...</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Five patterns; none is universally correct. Match pattern to constraints (can you change code? can you intercept calls? how critical is correctness?).</li>
+  <li>Strangler Fig is the default first choice — simplest, no monolith changes, easy rollback.</li>
+  <li>Branch by Abstraction enables extraction of deep internal functionality under live traffic.</li>
+  <li>Parallel Run provides maximum confidence for high-stakes migrations.</li>
+  <li>Decorating Collaborator adds behavior without touching monolith code, but breaks down when data is insufficient.</li>
+  <li>Change Data Capture decouples via data events — ideal for event-driven architectures.</li>
+  <li>Separate deployment from release. Dark-deploy services; validate; then route traffic.</li>
+  <li>Feature toggles are critical for safe switchover and instant rollback.</li>
+  <li>When migrating functionality, freeze feature changes in the scope being moved — or accept that rollback gets harder.</li>
+  <li>The seam (bounded context boundary) is where you cut. Find it before you cut.</li>
+</ul>
+<p>← Prev: Planning a Migration · Index · Next: Decomposing the Database →</p>
+
+        <aside class="notes">Five patterns; none is universally correct. Match pattern to constraints (can you change code? can you intercept calls? how critical is correctness?). Strangler Fig is the default first choice — simplest, no monolith changes, easy rollback. Branch by Abstraction enables extraction of deep internal functionality under live traffic. Parallel Run provides maximum confidence for high-stakes migrations. Decorating Collaborator adds behavior without touching monolith code, but breaks down when data is insufficient. Change Data Capture decouples via data events — ideal for event-driven architectures. Separate deployment from release. Dark-deploy services; validate; then route traffic. Feature toggles are critical for safe switchover and instant rollback. When migrating functionality, freeze featu...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/03-splitting-the-monolith-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

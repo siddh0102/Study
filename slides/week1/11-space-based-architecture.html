@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>11 - Space-Based Architecture</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>11 - Space-Based Architecture</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 15</p>
+        <aside class="notes">This lesson covers: 11 - Space-Based Architecture. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 15</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 15</aside>
+      </section>
+
+      <section>
+        <h2>The Problem It Solves</h2>
+        <p>When traffic spikes, the <strong>database becomes the bottleneck</strong> — even if you scale app servers infinitely. Space-based eliminates the synchronous DB dependency from the request path.</p>
+<p>Traditional web architectures follow: request -> app server -> database. You can add app servers easily, but they all funnel through one database. Under extreme load (think 100,000 concurrent users buying concert tickets), the database connection pool saturates and the whole system fails. Space-based architecture removes the database from the hot path entirely by keeping data in memory across replicated processing units.</p>
+<blockquote>Origin: Tuple Spaces (Linda, JavaSpaces, Apache Ignite, GigaSpaces). The "space" in the name refers to the shared memory space (tuple space) where data is replicated across nodes.</blockquote>
+
+        <aside class="notes">When traffic spikes, the database becomes the bottleneck — even if you scale app servers infinitely. Space-based eliminates the synchronous DB dependency from the request path. Traditional web architectures follow: request -&gt; app server -&gt; database. You can add app servers easily, but they all funnel through one database. Under extreme load (think 100,000 concurrent users buying concert tickets), the database connection pool saturates and the whole system fails. Space-based architecture removes the database from the hot path entirely by keeping data in memory across replicated processing units. Origin: Tuple Spaces (Linda, JavaSpaces, Apache Ignite, GigaSpaces). The &quot;space&quot; in the name refers to the shared memory space (tuple space) where data is replicated across nodes.</aside>
+      </section>
+
+      <section>
+        <h2>Topology</h2>
+        <p>The following diagram shows how clients interact directly with processing units, which replicate data through virtualized middleware. The database is only written to asynchronously — it is never in the request path.</p>
+<div class="mermaid">
+flowchart TD
+    Client[Clients]
+    PU1[Processing Unit<br/>app + in-memory data grid]
+    PU2[Processing Unit<br/>app + in-memory data grid]
+    PU3[Processing Unit<br/>app + in-memory data grid]
+    VM[Virtualized Middleware<br/>messaging / replication / discovery]
+    DW[Data Writer]
+    DR[Data Reader]
+    DB[(Database)]
+
+    Client --> PU1 & PU2 & PU3
+    PU1 <-->|replicate| VM
+    PU2 <-->|replicate| VM
+    PU3 <-->|replicate| VM
+    VM --> DW
+    DW --> DB
+    DB --> DR
+    DR --> VM
+</div>
+
+        <aside class="notes">The following diagram shows how clients interact directly with processing units, which replicate data through virtualized middleware. The database is only written to asynchronously — it is never in the request path.</aside>
+      </section>
+
+      <section>
+        <h3>Key parts</h3>
+        <ul>
+  <li><strong>Processing Unit (PU):</strong> the app + an in-memory data grid replica. Many of them, identical. Each PU contains the full application logic plus a local copy of all (or part of) the operational data in RAM. This means each PU can satisfy any user request without needing to call out to a database or another service.</li>
+  <li><strong>Virtualized Middleware:</strong> the "space" — handles replication, messaging, discovery. When one PU updates data, the middleware propagates that change to all other PUs so they stay consistent. This is the glue that makes multiple PUs act like one system.</li>
+  <li><strong>Data Writer:</strong> asynchronously persists changes to the DB. It batches updates and flushes them in the background, so if all PUs crash simultaneously the data is recoverable (with some acceptable staleness).</li>
+  <li><strong>Data Reader:</strong> loads data into the grid on startup or eviction. When a PU starts cold or needs data it doesn't have cached, the reader populates its in-memory grid from the database.</li>
+  <li><strong>Database:</strong> no longer in the request path. It serves only as a durable backup and the source of truth for recovery. During normal operation, no request ever waits on the database.</li>
+</ul>
+
+        <aside class="notes">Processing Unit (PU): the app + an in-memory data grid replica. Many of them, identical. Each PU contains the full application logic plus a local copy of all (or part of) the operational data in RAM. This means each PU can satisfy any user request without needing to call out to a database or another service. Virtualized Middleware: the &quot;space&quot; — handles replication, messaging, discovery. When one PU updates data, the middleware propagates that change to all other PUs so they stay consistent. This is the glue that makes multiple PUs act like one system. Data Writer: asynchronously persists changes to the DB. It batches updates and flushes them in the background, so if all PUs crash simultaneously the data is recoverable (with some acceptable staleness). Data Reader: loads data into the grid...</aside>
+      </section>
+
+      <section>
+        <h2>Why It Scales</h2>
+        <div class="mermaid">
+flowchart LR
+    Req[Request] --> PU
+    PU -- read/write --> Grid[In-memory grid]
+    Grid -. async, eventually .-> DB[(DB)]
+</div>
+<ul>
+  <li>Reads and writes hit RAM, not the DB. In-memory operations complete in microseconds rather than the milliseconds a database roundtrip takes, giving orders-of-magnitude better latency under load.</li>
+  <li>PUs are stateless from the user's perspective — any PU can serve any request. A load balancer can route to whichever PU is least busy, and if one dies the others continue serving without interruption.</li>
+  <li>Add capacity by adding PUs — linear elasticity. Spinning up a new PU is as simple as deploying another instance; it joins the grid, receives replicated data, and starts handling requests within seconds.</li>
+  <li>DB is updated <strong>eventually</strong>. This is the core trade-off: you sacrifice strong consistency for extreme throughput and availability.</li>
+</ul>
+
+        <aside class="notes">Reads and writes hit RAM, not the DB. In-memory operations complete in microseconds rather than the milliseconds a database roundtrip takes, giving orders-of-magnitude better latency under load. PUs are stateless from the user's perspective — any PU can serve any request. A load balancer can route to whichever PU is least busy, and if one dies the others continue serving without interruption. Add capacity by adding PUs — linear elasticity. Spinning up a new PU is as simple as deploying another instance; it joins the grid, receives replicated data, and starts handling requests within seconds. DB is updated eventually. This is the core trade-off: you sacrifice strong consistency for extreme throughput and availability.</aside>
+      </section>
+
+      <section>
+        <h2>Replication Schemes</h2>
+        <p>The choice between replicated and distributed cache determines the system's behavior under different read/write ratios.</p>
+<table>
+<thead><tr><th></th><th>What's replicated</th></tr></thead>
+<tbody>
+<tr><td><strong>Replicated cache</strong></td><td>Every PU has full data. Fast reads, expensive writes.</td></tr>
+<tr><td><strong>Distributed cache</strong></td><td>Data sharded across PUs. Cheap writes, lookup overhead.</td></tr>
+</tbody></table>
+<p>Replicated cache means every PU has every piece of data in RAM — reads never cross the network, but every write must be broadcast to all PUs. This works well when your dataset fits in memory and reads vastly outnumber writes. Distributed cache partitions data so each PU holds a subset — writes only update one partition, but reads for data not on the local PU require a network hop to the owning PU.</p>
+
+        <aside class="notes">The choice between replicated and distributed cache determines the system's behavior under different read/write ratios. Replicated cache means every PU has every piece of data in RAM — reads never cross the network, but every write must be broadcast to all PUs. This works well when your dataset fits in memory and reads vastly outnumber writes. Distributed cache partitions data so each PU holds a subset — writes only update one partition, but reads for data not on the local PU require a network hop to the owning PU.</aside>
+      </section>
+
+      <section>
+        <h2>When to Use</h2>
+        <p>✅ Extreme load spikes (concert ticket sales, flash promotions, betting). These scenarios have sudden 100x traffic surges that would overwhelm any database-backed system. ✅ Read-heavy workloads with relaxed-write semantics. If your system can tolerate data being a few seconds stale, space-based gives exceptional performance. ✅ Reservation systems where DB latency under load is unacceptable. Users expect sub-second responses even when millions are competing for the same inventory.</p>
+
+        <aside class="notes">✅ Extreme load spikes (concert ticket sales, flash promotions, betting). These scenarios have sudden 100x traffic surges that would overwhelm any database-backed system. ✅ Read-heavy workloads with relaxed-write semantics. If your system can tolerate data being a few seconds stale, space-based gives exceptional performance. ✅ Reservation systems where DB latency under load is unacceptable. Users expect sub-second responses even when millions are competing for the same inventory.</aside>
+      </section>
+
+      <section>
+        <h2>When **Not** to Use</h2>
+        <p>❌ Strong consistency required. Because writes propagate asynchronously, two PUs might briefly disagree about the same data. If your domain cannot tolerate this (e.g., financial ledger), space-based is wrong. ❌ Complex, multi-step transactions. Sagas and compensating transactions are difficult to implement in an eventually-consistent in-memory grid. ❌ Team has no in-memory grid expertise — operationally non-trivial. Debugging replication lag, split-brain scenarios, and eviction policies requires specialized knowledge that most teams don't have.</p>
+
+        <aside class="notes">❌ Strong consistency required. Because writes propagate asynchronously, two PUs might briefly disagree about the same data. If your domain cannot tolerate this (e.g., financial ledger), space-based is wrong. ❌ Complex, multi-step transactions. Sagas and compensating transactions are difficult to implement in an eventually-consistent in-memory grid. ❌ Team has no in-memory grid expertise — operationally non-trivial. Debugging replication lag, split-brain scenarios, and eviction policies requires specialized knowledge that most teams don't have.</aside>
+      </section>
+
+      <section>
+        <h2>Star Ratings</h2>
+        <p>This table summarizes how the architecture scores across key quality attributes. Five stars is best; one star means the architecture is weak in that area.</p>
+<table>
+<thead><tr><th>Characteristic</th><th>⭐</th></tr></thead>
+<tbody>
+<tr><td>Cost</td><td>⭐ (high — middleware is expensive)</td></tr>
+<tr><td>Simplicity</td><td>⭐⭐</td></tr>
+<tr><td>Deployability</td><td>⭐⭐⭐⭐</td></tr>
+<tr><td>Elasticity</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Evolutionary</td><td>⭐⭐⭐</td></tr>
+<tr><td>Fault tolerance</td><td>⭐⭐⭐</td></tr>
+<tr><td>Modularity</td><td>⭐⭐⭐</td></tr>
+<tr><td>Reliability</td><td>⭐⭐⭐</td></tr>
+<tr><td>Performance</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Scalability</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Testability</td><td>⭐⭐</td></tr>
+</tbody></table>
+
+        <aside class="notes">This table summarizes how the architecture scores across key quality attributes. Five stars is best; one star means the architecture is weak in that area.</aside>
+      </section>
+
+      <section>
+        <p><strong>Reads as:</strong> wins big on perf, scalability, and elasticity; loses on cost and simplicity. Niche but powerful. The low testability score comes from the difficulty of simulating a multi-node replicated grid in a test environment.</p>
+
+        <aside class="notes">Reads as: wins big on perf, scalability, and elasticity; loses on cost and simplicity. Niche but powerful. The low testability score comes from the difficulty of simulating a multi-node replicated grid in a test environment.</aside>
+      </section>
+
+      <section>
+        <h2>Modernization Note</h2>
+        <p>Sometimes a partial space-based pattern (in-memory cache layer with async write-behind) is added in front of a legacy DB to absorb load without re-architecting the whole system. Useful intermediate state during migration. For example, adding Redis with write-behind to an existing PostgreSQL-backed service gives you many of the performance benefits without committing to a full space-based topology. This "cache tier" approach is how most real-world systems adopt space-based ideas incrementally.</p>
+
+        <aside class="notes">Sometimes a partial space-based pattern (in-memory cache layer with async write-behind) is added in front of a legacy DB to absorb load without re-architecting the whole system. Useful intermediate state during migration. For example, adding Redis with write-behind to an existing PostgreSQL-backed service gives you many of the performance benefits without committing to a full space-based topology. This &quot;cache tier&quot; approach is how most real-world systems adopt space-based ideas incrementally.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/11-space-based-architecture-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

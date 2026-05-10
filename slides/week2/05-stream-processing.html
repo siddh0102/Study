@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>05 - Stream Processing</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>05 - Stream Processing</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Designing Data-Intensive Applications</em>, Ch. 11</p>
+        <aside class="notes">This lesson covers: 05 - Stream Processing. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Designing Data-Intensive Applications</em>, Ch. 11</blockquote>
+
+        <aside class="notes">Source: Designing Data-Intensive Applications, Ch. 11</aside>
+      </section>
+
+      <section>
+        <h2>Why Streams</h2>
+        <p>Batch processing = bounded data, run once. Stream processing = unbounded data, run forever. The key difference is that batch jobs have a clear start and end (process yesterday's logs, generate a report), while streams process data as it arrives with no defined end point.</p>
+<div class="mermaid">
+flowchart LR
+    B[Batch<br/>finite input → finite output] -- yesterday --> Job
+    S[Stream<br/>unbounded input → unbounded output] --> Live[Continuously updating views]
+</div>
+<p>Use cases: real-time analytics, fraud detection, change-data-capture pipelines, materialized views, IoT, observability. Anywhere you need results in seconds rather than hours, or where data never stops arriving, stream processing is the right model.</p>
+
+        <aside class="notes">Batch processing = bounded data, run once. Stream processing = unbounded data, run forever. The key difference is that batch jobs have a clear start and end (process yesterday's logs, generate a report), while streams process data as it arrives with no defined end point. Use cases: real-time analytics, fraud detection, change-data-capture pipelines, materialized views, IoT, observability. Anywhere you need results in seconds rather than hours, or where data never stops arriving, stream processing is the right model.</aside>
+      </section>
+
+      <section>
+        <h3>1. Traditional Messaging (AMQP / JMS)</h3>
+        <div class="mermaid">
+flowchart LR
+    P[Producer] --> B[(Broker / Queue)]
+    B --> C1[Consumer 1]
+    B --> C2[Consumer 2]
+</div>
+<ul>
+  <li>Each message delivered to <strong>one</strong> consumer (load balanced) or <strong>all</strong> (fanout). In the load-balanced mode, the broker acts like a work queue distributing tasks. In fanout mode, every subscriber gets a copy.</li>
+  <li>Consumed messages are deleted. Once a consumer acknowledges a message, it's gone from the broker. This means no replay.</li>
+  <li>No replay. If a new consumer joins, it only sees future messages — the history is lost.</li>
+  <li><strong>RabbitMQ, ActiveMQ, SQS, Azure Service Bus.</strong></li>
+</ul>
+<p>This model works well for task distribution (each task processed by exactly one worker) but poorly for event streaming (where multiple consumers need the full history).</p>
+
+        <aside class="notes">Each message delivered to one consumer (load balanced) or all (fanout). In the load-balanced mode, the broker acts like a work queue distributing tasks. In fanout mode, every subscriber gets a copy. Consumed messages are deleted. Once a consumer acknowledges a message, it's gone from the broker. This means no replay. No replay. If a new consumer joins, it only sees future messages — the history is lost. RabbitMQ, ActiveMQ, SQS, Azure Service Bus. This model works well for task distribution (each task processed by exactly one worker) but poorly for event streaming (where multiple consumers need the full history).</aside>
+      </section>
+
+      <section>
+        <h3>2. Log-Based (Kafka)</h3>
+        <div class="mermaid">
+flowchart LR
+    P[Producer] --> L[(Append-only log<br/>per partition)]
+    L --> C1[Consumer A<br/>offset 100]
+    L --> C2[Consumer B<br/>offset 50]
+</div>
+<ul>
+  <li>Messages <strong>persist</strong> (until retention or compaction). The broker stores messages on disk, so they survive consumer crashes and can be re-read.</li>
+  <li>Each consumer has its own <strong>offset</strong> — can rewind, replay, fan out arbitrarily. The offset is like a bookmark — each consumer tracks where it left off independently, and can choose to reprocess old messages by resetting its offset.</li>
+  <li>Ordering preserved within a partition. Messages within a single partition are strictly ordered. Across partitions, there is no global order.</li>
+  <li><strong>Kafka, Pulsar, AWS Kinesis.</strong></li>
+</ul>
+<p><strong>Log compaction:</strong> Instead of deleting old segments by time, Kafka can retain only the <em>latest value per key</em>. This turns a log into a table — consumers can rebuild full state by reading from offset 0. Enables stream-table joins and allows new CDC consumers to bootstrap without a full DB snapshot. Think of it like keeping only the most recent version of each record, similar to how a database stores the current state.</p>
+<blockquote>Log-based brokers are the dominant model for modern stream processing. The log itself becomes a source of truth. The paradigm shift is treating the log — not the database — as the primary store, with databases as derived views.</blockquote>
+
+        <aside class="notes">Messages persist (until retention or compaction). The broker stores messages on disk, so they survive consumer crashes and can be re-read. Each consumer has its own offset — can rewind, replay, fan out arbitrarily. The offset is like a bookmark — each consumer tracks where it left off independently, and can choose to reprocess old messages by resetting its offset. Ordering preserved within a partition. Messages within a single partition are strictly ordered. Across partitions, there is no global order. Kafka, Pulsar, AWS Kinesis. Log compaction: Instead of deleting old segments by time, Kafka can retain only the latest value per key. This turns a log into a table — consumers can rebuild full state by reading from offset 0. Enables stream-table joins and allows new CDC consumers to bootstra...</aside>
+      </section>
+
+      <section>
+        <h2>Change Data Capture (CDC)</h2>
+        <p>Treat the database's transaction log as a <strong>stream</strong>. Every committed change (insert, update, delete) in the source database becomes an event that downstream systems can consume. This lets you keep secondary systems in sync without the source database knowing or caring about them.</p>
+<div class="mermaid">
+flowchart LR
+    DB[(Database)] -- transaction log --> CDC[CDC tool<br/>Debezium / DMS]
+    CDC --> K[(Kafka)]
+    K --> S1[Search Index]
+    K --> S2[Cache]
+    K --> S3[Data Warehouse]
+    K --> S4[Other Service DB]
+</div>
+<p><strong>Use cases:</strong></p>
+<ul>
+  <li>Sync DB to search index, cache, warehouse. Keep Elasticsearch, Redis, or Snowflake in sync without dual-writes.</li>
+  <li>Build read models / materialized views. Create denormalized views of data optimized for specific query patterns.</li>
+  <li>Decouple legacy DB from new services. The legacy database doesn't need any code changes — you just read its transaction log.</li>
+</ul>
+
+        <aside class="notes">Treat the database's transaction log as a stream. Every committed change (insert, update, delete) in the source database becomes an event that downstream systems can consume. This lets you keep secondary systems in sync without the source database knowing or caring about them. Use cases: Sync DB to search index, cache, warehouse. Keep Elasticsearch, Redis, or Snowflake in sync without dual-writes. Build read models / materialized views. Create denormalized views of data optimized for specific query patterns. Decouple legacy DB from new services. The legacy database doesn't need any code changes — you just read its transaction log.</aside>
+      </section>
+
+      <section>
+        <blockquote>CDC is the foundation of most "monolith → microservices" data-replication strategies. It's non-invasive (the source application doesn't need modification), reliable (it reads from the database's own durability mechanism), and ordered (events arrive in commit order).</blockquote>
+
+        <aside class="notes">CDC is the foundation of most &quot;monolith → microservices&quot; data-replication strategies. It's non-invasive (the source application doesn't need modification), reliable (it reads from the database's own durability mechanism), and ordered (events arrive in commit order).</aside>
+      </section>
+
+      <section>
+        <h2>Event Sourcing</h2>
+        <p>Don't store the <em>state</em>; store the <strong>sequence of events</strong> that produced it. State is a function of replaying events. Instead of storing "account balance = $500," you store every deposit and withdrawal that led to $500. The current state is always derivable by replaying the event history.</p>
+<div class="mermaid">
+flowchart LR
+    E1[OrderPlaced] --> E2[ItemAdded]
+    E2 --> E3[CouponApplied]
+    E3 --> E4[OrderConfirmed]
+    E4 -. fold .-> S[Order state]
+</div>
+<p><strong>Pros:</strong></p>
+<ul>
+  <li>Complete audit trail by construction. You never lose information — the full history is the database.</li>
+  <li>Time travel — reconstruct state at any point. Want to know what the account looked like last Tuesday? Replay events up to that timestamp.</li>
+  <li>Easy to add new read models from the same events. A new reporting requirement just means writing a new projector that reads the same events differently.</li>
+</ul>
+<p><strong>Cons:</strong></p>
+<ul>
+  <li>Querying current state requires either replay or a materialized view. You can't just SELECT the current state — you need to fold all events or maintain a snapshot.</li>
+  <li>Schema evolution of events is hard (must replay or upcast). Old events are immutable, so if you change the event format, you need a strategy to handle both old and new shapes.</li>
+  <li>Operational complexity. Event stores need compaction/snapshotting, projectors need monitoring, and debugging requires event replay tooling.</li>
+</ul>
+
+        <aside class="notes">Don't store the state; store the sequence of events that produced it. State is a function of replaying events. Instead of storing &quot;account balance = $500,&quot; you store every deposit and withdrawal that led to $500. The current state is always derivable by replaying the event history. Pros: Complete audit trail by construction. You never lose information — the full history is the database. Time travel — reconstruct state at any point. Want to know what the account looked like last Tuesday? Replay events up to that timestamp. Easy to add new read models from the same events. A new reporting requirement just means writing a new projector that reads the same events differently. Cons: Querying current state requires either replay or a materialized view. You can't just SELECT the current state — y...</aside>
+      </section>
+
+      <section>
+        <blockquote>Use event sourcing where audit / history is genuinely a first-class business requirement (banking, claims, healthcare). Don't use it as a default — the operational overhead is significant and most CRUD applications don't need full historical replay.</blockquote>
+
+        <aside class="notes">Use event sourcing where audit / history is genuinely a first-class business requirement (banking, claims, healthcare). Don't use it as a default — the operational overhead is significant and most CRUD applications don't need full historical replay.</aside>
+      </section>
+
+      <section>
+        <h2>Stream Processing Operations</h2>
+        <div class="mermaid">
+flowchart LR
+    F[Filter] --> M[Map]
+    M --> A[Aggregate / window]
+    A --> J[Join]
+    J --> O[Output / sink]
+</div>
+<p>These are the core transformations you apply to a stream. Filter removes unwanted events, map transforms each event, aggregate groups events together (often within a time window), join combines data from multiple streams, and the output sends results to a sink (database, another topic, an alert).</p>
+<p><strong>Frameworks:</strong> Kafka Streams, Apache Flink, Apache Spark Streaming, AWS Kinesis Data Analytics.</p>
+
+        <aside class="notes">These are the core transformations you apply to a stream. Filter removes unwanted events, map transforms each event, aggregate groups events together (often within a time window), join combines data from multiple streams, and the output sends results to a sink (database, another topic, an alert). Frameworks: Kafka Streams, Apache Flink, Apache Spark Streaming, AWS Kinesis Data Analytics.</aside>
+      </section>
+
+      <section>
+        <h3>Time</h3>
+        <p>Distinguish carefully:</p>
+<table>
+<thead><tr><th>Time</th><th>Definition</th></tr></thead>
+<tbody>
+<tr><td><strong>Event time</strong></td><td>When the event happened</td></tr>
+<tr><td><strong>Processing time</strong></td><td>When the system saw it</td></tr>
+</tbody></table>
+<p>These can be very different (mobile devices offline, log buffering, retries). An event might happen at 3:00 PM but arrive at the processor at 3:05 PM due to network delays or batching. If you use processing time, your time-windowed aggregations will be wrong — events land in the wrong window. Watermarks tell processors "no more events older than X are coming." A watermark is essentially the processor's estimate of how far behind real-time the latest events are.</p>
+
+        <aside class="notes">Distinguish carefully: These can be very different (mobile devices offline, log buffering, retries). An event might happen at 3:00 PM but arrive at the processor at 3:05 PM due to network delays or batching. If you use processing time, your time-windowed aggregations will be wrong — events land in the wrong window. Watermarks tell processors &quot;no more events older than X are coming.&quot; A watermark is essentially the processor's estimate of how far behind real-time the latest events are.</aside>
+      </section>
+
+      <section>
+        <h3>Windowing</h3>
+        <p>Windowing defines how you group unbounded stream data into finite chunks for aggregation. Without windows, you'd need to aggregate over the infinite history of the stream.</p>
+<div class="mermaid">
+flowchart LR
+    Stream --> W
+    W --> TW[Tumbling: fixed, non-overlap<br/>e.g. 5-min buckets]
+    W --> HW[Hopping: fixed, overlap<br/>e.g. 5-min every 1 min]
+    W --> SW[Sliding: ends with each event]
+    W --> Sess[Session: gaps separate sessions]
+</div>
+<p>Tumbling windows are the simplest — non-overlapping fixed intervals (e.g., count clicks per 5-minute bucket). Hopping windows overlap (e.g., a 5-minute window every 1 minute gives you a rolling average). Session windows group events by user activity — a session ends after a gap of inactivity.</p>
+
+        <aside class="notes">Windowing defines how you group unbounded stream data into finite chunks for aggregation. Without windows, you'd need to aggregate over the infinite history of the stream. Tumbling windows are the simplest — non-overlapping fixed intervals (e.g., count clicks per 5-minute bucket). Hopping windows overlap (e.g., a 5-minute window every 1 minute gives you a rolling average). Session windows group events by user activity — a session ends after a gap of inactivity.</aside>
+      </section>
+
+      <section>
+        <h2>Stream Joins</h2>
+        <p>Joining data in a streaming context is harder than in a batch context because both sides may be unbounded and arriving at different rates.</p>
+<table>
+<thead><tr><th>Join</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><strong>Stream-stream</strong></td><td>Join two event streams within a time window. Need state for unmatched events. Example: match ad impressions with ad clicks within a 1-hour window.</td></tr>
+<tr><td><strong>Stream-table</strong></td><td>Enrich each event with current table state (e.g. user info). Each order event is joined with the customer table to add the customer's name and address.</td></tr>
+<tr><td><strong>Table-table</strong></td><td>Both sides changing — join two materialized views (changelogs). Both inputs are CDC streams, producing a continuously-updated join result.</td></tr>
+</tbody></table>
+<p>Stream-table is the most common in practice — enriching events with reference data. The "table" side is usually a compacted topic or a local state store that represents the current state of a slowly-changing dimension.</p>
+
+        <aside class="notes">Joining data in a streaming context is harder than in a batch context because both sides may be unbounded and arriving at different rates. Stream-table is the most common in practice — enriching events with reference data. The &quot;table&quot; side is usually a compacted topic or a local state store that represents the current state of a slowly-changing dimension.</aside>
+      </section>
+
+      <section>
+        <h2>Backpressure</h2>
+        <p>When a consumer can't keep up with a producer, you have three choices. If you ignore the problem, the system eventually crashes (OOM or disk-full). Backpressure is the mechanism by which a system handles speed mismatches between producers and consumers.</p>
+<table>
+<thead><tr><th>Strategy</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><strong>Drop</strong></td><td>Discard messages (acceptable for metrics, not for orders). You lose data but the system stays alive.</td></tr>
+<tr><td><strong>Buffer</strong></td><td>Broker absorbs the lag (Kafka partitions do this naturally via offset lag). The consumer falls behind but will eventually catch up.</td></tr>
+<tr><td><strong>Flow control</strong></td><td>Consumer signals producer to slow down (TCP-style, or reactive streams <code>request(n)</code>). The producer throttles itself to match the consumer's processing speed.</td></tr>
+</tbody></table>
+<p>Monitor consumer lag as a key operational metric. Unbounded buffering eventually becomes an OOM or disk-full incident. In Kafka, consumer lag (the difference between the latest offset and the consumer's current offset) tells you exactly how far behind a consumer is in seconds of real time.</p>
+
+        <aside class="notes">When a consumer can't keep up with a producer, you have three choices. If you ignore the problem, the system eventually crashes (OOM or disk-full). Backpressure is the mechanism by which a system handles speed mismatches between producers and consumers. Monitor consumer lag as a key operational metric. Unbounded buffering eventually becomes an OOM or disk-full incident. In Kafka, consumer lag (the difference between the latest offset and the consumer's current offset) tells you exactly how far behind a consumer is in seconds of real time.</aside>
+      </section>
+
+      <section>
+        <h2>Fault Tolerance in Streaming</h2>
+        <p>Streams run forever; failures are inevitable. Unlike batch jobs (which can simply restart from the beginning), stream processors must recover without reprocessing the entire history.</p>
+<table>
+<thead><tr><th>Mechanism</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><strong>Checkpointing</strong></td><td>Periodically save processor state + offset. On recovery, resume from the last checkpoint instead of the beginning. Flink uses distributed snapshots (Chandy-Lamport algorithm).</td></tr>
+<tr><td><strong>Microbatching</strong></td><td>Process in small batches, restart batch on failure. Spark Streaming treats each small time interval as a mini batch job — if it fails, replay just that batch.</td></tr>
+<tr><td><strong>Idempotent operations</strong></td><td>Replay-safe processing. Even if an event is processed twice, the result is the same — no duplicate side effects.</td></tr>
+<tr><td><strong>Exactly-once</strong></td><td>The holy grail; requires transactional offset commits + idempotent sinks. The processor atomically updates its state AND advances its offset in one transaction.</td></tr>
+</tbody></table>
+<blockquote>"Exactly-once" really means <strong>effectively once</strong> end-to-end — the sink sees each event's <em>effect</em> exactly once, even if the message is delivered multiple times. The mechanism is "at-least-once delivery + idempotent processing" — duplicates may arrive, but their effects are de-duplicated.</blockquote>
+
+        <aside class="notes">Streams run forever; failures are inevitable. Unlike batch jobs (which can simply restart from the beginning), stream processors must recover without reprocessing the entire history. &quot;Exactly-once&quot; really means effectively once end-to-end — the sink sees each event's effect exactly once, even if the message is delivered multiple times. The mechanism is &quot;at-least-once delivery + idempotent processing&quot; — duplicates may arrive, but their effects are de-duplicated.</aside>
+      </section>
+
+      <section>
+        <h2>Streams as the System of Record</h2>
+        <div class="mermaid">
+flowchart LR
+    K[(Kafka log)] --> RDB[(SQL DB)]
+    K --> ES[Search]
+    K --> Cache[(Cache)]
+    K --> DW[(Warehouse)]
+    K --> ML[ML feature store]
+</div>
+<p>Treat the <strong>log</strong> as the source of truth, and downstream stores as derived materialized views. If a view is corrupted, rebuild it by replaying the log. This is sometimes called the <strong>Kappa architecture</strong> (vs Lambda, which has separate batch + stream paths). The insight: a database is just a cache of the log. If you have the log, you can reconstruct any database from it. This gives you the freedom to change your database schema, swap database engines, or add entirely new derived stores — just replay the log into the new system.</p>
+
+        <aside class="notes">Treat the log as the source of truth, and downstream stores as derived materialized views. If a view is corrupted, rebuild it by replaying the log. This is sometimes called the Kappa architecture (vs Lambda, which has separate batch + stream paths). The insight: a database is just a cache of the log. If you have the log, you can reconstruct any database from it. This gives you the freedom to change your database schema, swap database engines, or add entirely new derived stores — just replay the log into the new system.</aside>
+      </section>
+
+      <section>
+        <h2>When to Reach for Streams in Modernization</h2>
+        <table>
+<thead><tr><th>Need</th><th>Streaming pattern</th></tr></thead>
+<tbody>
+<tr><td>Replicate mainframe → cloud DB</td><td>CDC + Kafka topic</td></tr>
+<tr><td>Real-time fraud / claim alerts</td><td>Stream processor on Kafka</td></tr>
+<tr><td>Audit trail without new mainframe code</td><td>CDC the existing DB</td></tr>
+<tr><td>Sync to read-only analytics</td><td>CDC + warehouse sink</td></tr>
+<tr><td>Event-sourced new service alongside mainframe</td><td>Outbox + log</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: When to Reach for Streams in Modernization</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Log-based brokers (Kafka) dominate modern stream processing. They provide replay, multiple consumers, and durable ordered storage — the foundation for reliable event-driven architectures.</li>
+  <li>CDC is the workhorse of legacy modernization. It's non-invasive, reliable, and lets you replicate data from systems you can't or don't want to modify.</li>
+  <li>Event time ≠ processing time. Most bugs live in this gap. Always ask "what time does this event refer to?" and handle late-arriving events explicitly.</li>
+  <li>Exactly-once is achievable, but it's a <strong>system property</strong>, not just a producer setting. It requires coordination between the processor, its state store, and the output — a single configuration flag won't give it to you.</li>
+  <li>Kappa: replay the log to rebuild state. Streams as system of record. This mindset unlocks powerful capabilities: schema migration, new read models, and disaster recovery all become "replay the log."</li>
+</ul>
+
+        <aside class="notes">Log-based brokers (Kafka) dominate modern stream processing. They provide replay, multiple consumers, and durable ordered storage — the foundation for reliable event-driven architectures. CDC is the workhorse of legacy modernization. It's non-invasive, reliable, and lets you replicate data from systems you can't or don't want to modify. Event time ≠ processing time. Most bugs live in this gap. Always ask &quot;what time does this event refer to?&quot; and handle late-arriving events explicitly. Exactly-once is achievable, but it's a system property, not just a producer setting. It requires coordination between the processor, its state store, and the output — a single configuration flag won't give it to you. Kappa: replay the log to rebuild state. Streams as system of record. This mindset unlocks pow...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/05-stream-processing-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

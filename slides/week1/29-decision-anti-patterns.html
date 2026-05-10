@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>29 - Architecture Decision Anti-Patterns</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>29 - Architecture Decision Anti-Patterns</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 19 — "Architecture Decisions"</p>
+        <aside class="notes">This lesson covers: 29 - Architecture Decision Anti-Patterns. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 19 — "Architecture Decisions"</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 19 — &quot;Architecture Decisions&quot;</aside>
+      </section>
+
+      <section>
+        <h2>Why Decision-Making Matters</h2>
+        <p>Architecture is fundamentally about <em>decisions</em>. Bad decision-making processes produce bad architectures regardless of how talented the team is. This note covers <strong>how</strong> to make decisions well and the anti-patterns that derail them.</p>
+<p>The insight here is that architecture quality is downstream of decision-making quality. A mediocre team with an excellent decision process will produce a better architecture than a brilliant team with a chaotic process — because the process ensures decisions are timely, documented, and revisitable. Talent without process produces inconsistent results.</p>
+<blockquote>See 16-adrs.md for the ADR <em>format</em>. This file covers the <em>process</em> around making and communicating decisions.</blockquote>
+
+        <aside class="notes">Architecture is fundamentally about decisions. Bad decision-making processes produce bad architectures regardless of how talented the team is. This note covers how to make decisions well and the anti-patterns that derail them. The insight here is that architecture quality is downstream of decision-making quality. A mediocre team with an excellent decision process will produce a better architecture than a brilliant team with a chaotic process — because the process ensures decisions are timely, documented, and revisitable. Talent without process produces inconsistent results. See 16-adrs.md for the ADR format. This file covers the process around making and communicating decisions.</aside>
+      </section>
+
+      <section>
+        <h3>1. Covering Your Assets</h3>
+        <p><strong>Symptom:</strong> The architect refuses to commit to a decision, endlessly gathering more information, requesting more POCs, scheduling more meetings.</p>
+<p><strong>Root cause:</strong> Fear of being wrong. Fear of accountability. Organizational culture that punishes mistakes more than it punishes inaction. In many organizations, nobody gets fired for "still researching," but they do get blamed for a bad decision — so the rational individual response is to never decide.</p>
+<p><strong>Looks like:</strong></p>
+<ul>
+  <li>"Let's research this more before deciding."</li>
+  <li>"We need another spike."</li>
+  <li>"Can we get a consultant's opinion?"</li>
+  <li>Weeks pass. No decision. Teams are blocked.</li>
+</ul>
+<p><strong>Damage:</strong></p>
+<ul>
+  <li>Teams can't move forward — paralysis propagates. Developers waiting on an architecture decision are not idle; they are either blocked (expensive) or making their own ad-hoc decisions (dangerous).</li>
+  <li>The decision gets made implicitly by developers who can't wait any longer (worst outcome: unintentional architecture). Without an explicit decision, the codebase accumulates implicit decisions that nobody consciously chose.</li>
+  <li>Opportunity cost compounds. Every week of delay is a week of value not delivered. In competitive markets, the cost of lateness often exceeds the cost of a suboptimal decision.</li>
+</ul>
+<p><strong>Fix:</strong></p>
+<ul>
+  <li>Accept that imperfect decisions made at the right time beat perfect decisions made too late. A 70%-confident decision today is better than a 95%-confident decision three months from now if teams are blocked.</li>
+  <li>Use the "last responsible moment" principle (see below).</li>
+  <li>Define decision criteria <em>upfront</em> so you know when you have enough information. "We will decide when we have answers to questions A, B, and C" prevents open-ended research.</li>
+</ul>
+
+        <aside class="notes">Symptom: The architect refuses to commit to a decision, endlessly gathering more information, requesting more POCs, scheduling more meetings. Root cause: Fear of being wrong. Fear of accountability. Organizational culture that punishes mistakes more than it punishes inaction. In many organizations, nobody gets fired for &quot;still researching,&quot; but they do get blamed for a bad decision — so the rational individual response is to never decide. Looks like: &quot;Let's research this more before deciding.&quot; &quot;We need another spike.&quot; &quot;Can we get a consultant's opinion?&quot; Weeks pass. No decision. Teams are blocked. Damage: Teams can't move forward — paralysis propagates. Developers waiting on an architecture decision are not idle; they are either blocked (expensive) or making their own ad-hoc decisions (dan...</aside>
+      </section>
+
+      <section>
+        <h3>2. Groundhog Day</h3>
+        <p><strong>Symptom:</strong> The same architectural decision gets revisited repeatedly. Each new meeting rehashes the same debate. People forget what was decided and why.</p>
+<p><strong>Root cause:</strong> Decisions aren't documented, or documentation isn't accessible, or decisions aren't communicated broadly enough. The organizational memory is stored in people's heads — when they are absent, on vacation, or have left the company, the decision effectively vanishes.</p>
+<p><strong>Looks like:</strong></p>
+<ul>
+  <li>"Wait, didn't we already decide this?" (yes, three times)</li>
+  <li>New team members re-open settled decisions because they don't know the context.</li>
+  <li>Leadership asks "why did we pick X?" and nobody can articulate the reasoning anymore.</li>
+</ul>
+<p><strong>Damage:</strong></p>
+<ul>
+  <li>Wasted time re-debating. If a 5-person meeting debates a settled decision for 30 minutes, that is 2.5 person-hours destroyed.</li>
+  <li>Decision fatigue — teams stop trusting that any decision is final. This erodes confidence in the architecture and leads to "just do whatever" attitudes.</li>
+  <li>Architecture erodes as different people act on different understandings. Team A implements based on the original decision; Team B implements based on the most recent re-debate. The system becomes internally contradictory.</li>
+</ul>
+<p><strong>Fix:</strong></p>
+<ul>
+  <li>Write ADRs for every architecturally significant decision (see 16-adrs.md).</li>
+  <li>Store ADRs in the repo, discoverable via search. If they are in a wiki nobody reads or a SharePoint nobody can find, they are useless.</li>
+  <li>Reference the ADR when the decision comes up again: "This was decided in ADR-014. Here's the context. Has the context changed? If not, the decision stands." This reframes the conversation from "let's re-debate" to "let's check if circumstances have changed."</li>
+</ul>
+
+        <aside class="notes">Symptom: The same architectural decision gets revisited repeatedly. Each new meeting rehashes the same debate. People forget what was decided and why. Root cause: Decisions aren't documented, or documentation isn't accessible, or decisions aren't communicated broadly enough. The organizational memory is stored in people's heads — when they are absent, on vacation, or have left the company, the decision effectively vanishes. Looks like: &quot;Wait, didn't we already decide this?&quot; (yes, three times) New team members re-open settled decisions because they don't know the context. Leadership asks &quot;why did we pick X?&quot; and nobody can articulate the reasoning anymore. Damage: Wasted time re-debating. If a 5-person meeting debates a settled decision for 30 minutes, that is 2.5 person-hours destroyed. De...</aside>
+      </section>
+
+      <section>
+        <h3>3. Email-Driven Architecture</h3>
+        <p><strong>Symptom:</strong> Architectural decisions are made in email threads, Slack DMs, or hallway conversations — never formalized, never recorded in a canonical location.</p>
+<p><strong>Root cause:</strong> Informality. Speed over durability. No established decision-recording process. Teams optimize for speed of discussion without realizing that the decision's value degrades to zero once the participants forget the context.</p>
+<p><strong>Looks like:</strong></p>
+<ul>
+  <li>"I think we agreed in that email from March..."</li>
+  <li>"Check the Slack thread in #architecture from 6 months ago."</li>
+  <li>Critical decisions exist only in the memories of people who may leave.</li>
+</ul>
+<p><strong>Damage:</strong></p>
+<ul>
+  <li>Decisions are effectively invisible to anyone not in the original thread. If you were not in the room (or the channel) when it happened, the decision does not exist for you.</li>
+  <li>Impossible to audit decisions later. When something goes wrong and you need to understand "why did we build it this way?", there is no answer.</li>
+  <li>No basis for evaluating whether a decision should be revisited (you can't revisit what you can't find). Context that would justify revisiting a decision is lost alongside the decision itself.</li>
+</ul>
+<p><strong>Fix:</strong></p>
+<ul>
+  <li>Establish a rule: <strong>decisions made in any medium must be formalized in an ADR within 48 hours</strong>. The 48-hour window allows informal discussion to happen naturally while ensuring nothing is lost.</li>
+  <li>Email/Slack can be the <em>discussion</em> medium, but the <em>decision</em> lives in the repo. Separate the discussion venue from the record-of-decision venue.</li>
+  <li>Assign a rotating "decision scribe" role if needed. This lowers the activation energy — one designated person is responsible for capturing decisions that emerge from group discussions.</li>
+</ul>
+
+        <aside class="notes">Symptom: Architectural decisions are made in email threads, Slack DMs, or hallway conversations — never formalized, never recorded in a canonical location. Root cause: Informality. Speed over durability. No established decision-recording process. Teams optimize for speed of discussion without realizing that the decision's value degrades to zero once the participants forget the context. Looks like: &quot;I think we agreed in that email from March...&quot; &quot;Check the Slack thread in #architecture from 6 months ago.&quot; Critical decisions exist only in the memories of people who may leave. Damage: Decisions are effectively invisible to anyone not in the original thread. If you were not in the room (or the channel) when it happened, the decision does not exist for you. Impossible to audit decisions later. ...</aside>
+      </section>
+
+      <section>
+        <h2>Summary of Anti-Patterns</h2>
+        <p>The three anti-patterns form a progression: first you must actually make the decision (avoid CYA), then you must not re-make it (avoid Groundhog Day), then you must record it durably (avoid Email-Driven Architecture). All three fixes converge on the same solution: ADRs stored in the repo.</p>
+<div class="mermaid">
+flowchart TD
+    AP[Decision Anti-Patterns]
+    AP --> CYA[Covering Your Assets<br/>Won't decide]
+    AP --> GHD[Groundhog Day<br/>Keeps re-deciding]
+    AP --> EDA[Email-Driven Architecture<br/>Decides but doesn't record]
+
+    CYA --> Fix1[Last responsible moment<br/>+ explicit decision criteria]
+    GHD --> Fix2[ADRs in repo<br/>+ broad communication]
+    EDA --> Fix3[Formalize within 48h<br/>+ canonical location]
+</div>
+
+        <aside class="notes">The three anti-patterns form a progression: first you must actually make the decision (avoid CYA), then you must not re-make it (avoid Groundhog Day), then you must record it durably (avoid Email-Driven Architecture). All three fixes converge on the same solution: ADRs stored in the repo.</aside>
+      </section>
+
+      <section>
+        <h2>Architecturally Significant Decisions</h2>
+        <p>Not every decision warrants a formal ADR. A decision is <strong>architecturally significant</strong> when it meets any of these criteria:</p>
+<p>The threshold matters: too low and you drown in ceremony; too high and important decisions go unrecorded. Use these criteria as a filter — if a decision meets none of them, it is a team convention (decide informally). If it meets one or more, it deserves an ADR.</p>
+<table>
+<thead><tr><th>Criterion</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td>Hard to reverse</td><td>Choosing a database engine — migrating later costs months</td></tr>
+<tr><td>Affects structure</td><td>Adding a new service boundary — changes deployment topology</td></tr>
+<tr><td>Crosses team boundaries</td><td>Shared API contract — multiple teams must implement against it</td></tr>
+<tr><td>Has non-obvious trade-offs</td><td>Choosing eventual consistency over strong — implications are subtle</td></tr>
+<tr><td>Constrains future choices</td><td>Picking a cloud provider — creates vendor lock-in</td></tr>
+<tr><td>Expensive to get wrong</td><td>Data partitioning strategy — re-partitioning at scale is a multi-quarter effort</td></tr>
+</tbody></table>
+<p><strong>Not architecturally significant:</strong> choice of logging library, code formatting rules, variable naming — these are team conventions, not architecture. They can be changed in an afternoon without affecting system structure.</p>
+
+        <aside class="notes">Not every decision warrants a formal ADR. A decision is architecturally significant when it meets any of these criteria: The threshold matters: too low and you drown in ceremony; too high and important decisions go unrecorded. Use these criteria as a filter — if a decision meets none of them, it is a team convention (decide informally). If it meets one or more, it deserves an ADR. Not architecturally significant: choice of logging library, code formatting rules, variable naming — these are team conventions, not architecture. They can be changed in an afternoon without affecting system structure.</aside>
+      </section>
+
+      <section>
+        <h2>The Last Responsible Moment</h2>
+        <p>The optimal time to make a decision is the <strong>last moment</strong> at which <em>not</em> deciding becomes costlier than deciding with imperfect information.</p>
+<p>This concept is borrowed from lean manufacturing. The idea is that information arrives over time — waiting longer means you know more. But waiting also has a cost (blocked teams, missed opportunities). The last responsible moment is the sweet spot where marginal information gain no longer justifies marginal delay cost.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph TooEarly[Too Early]
+        E1[Insufficient information]
+        E2[High rework risk]
+        E3[Premature optimization]
+    end
+    subgraph LRM[Last Responsible Moment ✓]
+        L1[Enough info to be directionally correct]
+        L2[Further delay would block teams]
+        L3[Cost of reversal is still manageable]
+    end
+    subgraph TooLate[Too Late]
+        T1[Teams already blocked]
+        T2[Implicit decisions made for you]
+        T3[Technical debt accumulating]
+    end
+    TooEarly --> LRM --> TooLate
+</div>
+
+        <aside class="notes">The optimal time to make a decision is the last moment at which not deciding becomes costlier than deciding with imperfect information. This concept is borrowed from lean manufacturing. The idea is that information arrives over time — waiting longer means you know more. But waiting also has a cost (blocked teams, missed opportunities). The last responsible moment is the sweet spot where marginal information gain no longer justifies marginal delay cost.</aside>
+      </section>
+
+      <section>
+        <p><strong>Signals that the last responsible moment has arrived:</strong></p>
+<ul>
+  <li>Teams are waiting on this decision to proceed. Developer time is expensive — blocking 5 developers for a week while you research costs more than a suboptimal decision.</li>
+  <li>The decision is on the critical path for an upcoming milestone.</li>
+  <li>You have enough information to be >70% confident (you'll never reach 100%). Waiting for 100% confidence is the CYA anti-pattern in disguise.</li>
+  <li>The cost of further delay exceeds the cost of a wrong decision that you could correct.</li>
+</ul>
+<p><strong>Signals you're deciding too early:</strong></p>
+<ul>
+  <li>Major unknowns remain that will resolve naturally with time (e.g., a POC that is in progress will provide critical data next week).</li>
+  <li>No one is blocked yet.</li>
+  <li>The decision could easily be deferred to a later phase without cost.</li>
+</ul>
+
+        <aside class="notes">Signals that the last responsible moment has arrived: Teams are waiting on this decision to proceed. Developer time is expensive — blocking 5 developers for a week while you research costs more than a suboptimal decision. The decision is on the critical path for an upcoming milestone. You have enough information to be &gt;70% confident (you'll never reach 100%). Waiting for 100% confidence is the CYA anti-pattern in disguise. The cost of further delay exceeds the cost of a wrong decision that you could correct. Signals you're deciding too early: Major unknowns remain that will resolve naturally with time (e.g., a POC that is in progress will provide critical data next week). No one is blocked yet. The decision could easily be deferred to a later phase without cost.</aside>
+      </section>
+
+      <section>
+        <h2>Gathering Context Without Analysis Paralysis</h2>
+        <p>How to know "enough" without falling into Covering Your Assets:</p>
+
+        <aside class="notes">How to know &quot;enough&quot; without falling into Covering Your Assets:</aside>
+      </section>
+
+      <section>
+        <h3>The 3-Option Rule</h3>
+        <p>For every significant decision, identify <strong>at least 3</strong> viable options. If you can only see 1 or 2, you haven't explored enough — you may be anchored on the first idea that came to mind. If you've found 5+ and can't decide, you've explored too much — consolidate overlapping options and force a choice.</p>
+<p>The power of 3 is that it forces genuine exploration without creating decision paralysis. Two options feels like a binary (A vs B); three options introduces real trade-off thinking.</p>
+
+        <aside class="notes">For every significant decision, identify at least 3 viable options. If you can only see 1 or 2, you haven't explored enough — you may be anchored on the first idea that came to mind. If you've found 5+ and can't decide, you've explored too much — consolidate overlapping options and force a choice. The power of 3 is that it forces genuine exploration without creating decision paralysis. Two options feels like a binary (A vs B); three options introduces real trade-off thinking.</aside>
+      </section>
+
+      <section>
+        <h3>Time-Boxing</h3>
+        <p>Set a deadline for the decision <em>before</em> you start researching:</p>
+<ul>
+  <li>Low-risk decisions: 1–2 days.</li>
+  <li>Medium-risk: 1 week.</li>
+  <li>High-risk: 2 weeks max.</li>
+</ul>
+<p>After the timebox, decide with what you have. Document what you didn't know and plan to revisit if assumptions prove wrong. The timebox converts an open-ended research problem into a bounded one — you cannot endlessly defer.</p>
+
+        <aside class="notes">Set a deadline for the decision before you start researching: Low-risk decisions: 1–2 days. Medium-risk: 1 week. High-risk: 2 weeks max. After the timebox, decide with what you have. Document what you didn't know and plan to revisit if assumptions prove wrong. The timebox converts an open-ended research problem into a bounded one — you cannot endlessly defer.</aside>
+      </section>
+
+      <section>
+        <h3>Reversibility Test</h3>
+        <p>Ask: "If this decision is wrong, how hard is it to reverse?"</p>
+<ul>
+  <li>Easily reversible (e.g., library choice) → decide quickly, low ceremony. If you can swap it out in a day, the cost of being wrong is negligible.</li>
+  <li>Hard to reverse (e.g., database engine, service boundaries) → invest more time, higher ceremony (full ADR with alternatives analysis). If being wrong means a 6-month migration, spend 2 weeks being sure.</li>
+</ul>
+<p>This test calibrates your effort to the stakes. Applying maximum ceremony to every decision wastes time; applying minimum ceremony to high-stakes decisions creates risk.</p>
+
+        <aside class="notes">Ask: &quot;If this decision is wrong, how hard is it to reverse?&quot; Easily reversible (e.g., library choice) → decide quickly, low ceremony. If you can swap it out in a day, the cost of being wrong is negligible. Hard to reverse (e.g., database engine, service boundaries) → invest more time, higher ceremony (full ADR with alternatives analysis). If being wrong means a 6-month migration, spend 2 weeks being sure. This test calibrates your effort to the stakes. Applying maximum ceremony to every decision wastes time; applying minimum ceremony to high-stakes decisions creates risk.</aside>
+      </section>
+
+      <section>
+        <h2>Communicating Decisions Effectively</h2>
+        <p>Different audiences need different things from the same decision. A common failure is communicating a decision once, in one format, to all audiences — and wondering why leadership does not understand the urgency and developers do not understand the rationale.</p>
+<table>
+<thead><tr><th>Audience</th><th>They care about</th><th>Communication style</th></tr></thead>
+<tbody>
+<tr><td><strong>Developers</strong></td><td>The <em>what</em> and <em>how</em>. Implementation implications. What changes in their workflow.</td><td>ADR in the repo. Tech talk or architecture review.</td></tr>
+<tr><td><strong>Tech leads / staff engineers</strong></td><td>The <em>why</em> and alternatives rejected. How it fits the broader system.</td><td>ADR + architecture review meeting.</td></tr>
+<tr><td><strong>Leadership</strong></td><td>Business impact. Risk. Cost. Timeline.</td><td>1-paragraph summary: decision, rationale, impact, timeline. No jargon.</td></tr>
+<tr><td><strong>Adjacent teams</strong></td><td>How it affects <em>them</em>. New contracts, new dependencies.</td><td>Targeted communication: "Here's what changes for you."</td></tr>
+</tbody></table>
+
+        <aside class="notes">Different audiences need different things from the same decision. A common failure is communicating a decision once, in one format, to all audiences — and wondering why leadership does not understand the urgency and developers do not understand the rationale.</aside>
+      </section>
+
+      <section>
+        <h3>The One-Paragraph Leadership Summary</h3>
+        <p>This is a learnable skill: distill a complex technical decision into 3-4 sentences that a non-technical executive can act on. Practice writing these — if you cannot explain the business impact in one paragraph, you may not fully understand the decision yourself.</p>
+<blockquote>"We've decided to adopt event-driven communication between the Order and Fulfillment services (ADR-023). This enables us to process 3x more orders during peak without scaling the Fulfillment team's infrastructure proportionally, supporting our Q3 growth target. Trade-off: order status updates will have a 2–5 second delay instead of being instant. Implementation: 4 sprints, no customer-visible changes during rollout."</blockquote>
+
+        <aside class="notes">This is a learnable skill: distill a complex technical decision into 3-4 sentences that a non-technical executive can act on. Practice writing these — if you cannot explain the business impact in one paragraph, you may not fully understand the decision yourself. &quot;We've decided to adopt event-driven communication between the Order and Fulfillment services (ADR-023). This enables us to process 3x more orders during peak without scaling the Fulfillment team's infrastructure proportionally, supporting our Q3 growth target. Trade-off: order status updates will have a 2–5 second delay instead of being instant. Implementation: 4 sprints, no customer-visible changes during rollout.&quot;</aside>
+      </section>
+
+      <section>
+        <h2>Connection to the ADR Workflow</h2>
+        <p>This decision process feeds directly into the ADR format from 16-adrs.md:</p>
+<div class="mermaid">
+flowchart LR
+    Process[Decision Process<br/>this file]
+    Format[ADR Format<br/>16-adrs.md]
+
+    Process --> |"Context section"| Format
+    Process --> |"Alternatives considered"| Format
+    Process --> |"Decision statement"| Format
+    Process --> |"Consequences"| Format
+</div>
+<ul>
+  <li><strong>Avoiding CYA</strong> → ensures the ADR gets <em>written</em> in a timely manner.</li>
+  <li><strong>Avoiding Groundhog Day</strong> → ensures the ADR gets <em>found</em> when the topic resurfaces.</li>
+  <li><strong>Avoiding Email-Driven Architecture</strong> → ensures the ADR <em>exists</em> as the canonical record.</li>
+</ul>
+
+        <aside class="notes">This decision process feeds directly into the ADR format from 16-adrs.md: Avoiding CYA → ensures the ADR gets written in a timely manner. Avoiding Groundhog Day → ensures the ADR gets found when the topic resurfaces. Avoiding Email-Driven Architecture → ensures the ADR exists as the canonical record.</aside>
+      </section>
+
+      <section>
+        <p>The three anti-patterns and the ADR format are two sides of the same coin: the anti-patterns describe what goes wrong without ADRs, and the ADR format is the mechanism that prevents all three.</p>
+
+        <aside class="notes">The three anti-patterns and the ADR format are two sides of the same coin: the anti-patterns describe what goes wrong without ADRs, and the ADR format is the mechanism that prevents all three.</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Three anti-patterns derail architectural decision-making: refusing to decide (CYA), re-deciding (Groundhog Day), and deciding without recording (Email-Driven Architecture). Most teams suffer from at least one; many suffer from all three simultaneously.</li>
+  <li>A decision is architecturally significant if it's hard to reverse, crosses boundaries, or constrains future choices. Use these criteria as a filter for when to write an ADR vs. when to decide informally.</li>
+  <li>Decide at the last responsible moment — not too early (premature), not too late (blocking). The optimal moment is when further delay costs more than the risk of being wrong.</li>
+  <li>Use the 3-option rule and time-boxing to avoid analysis paralysis. Three options ensure genuine exploration; time-boxing prevents unbounded research.</li>
+  <li>Apply the reversibility test to calibrate ceremony: easy-to-reverse decisions need less process. Match your investment in analysis to the cost of being wrong.</li>
+  <li>Tailor communication to audience: developers need the how, leadership needs the business impact. The same decision requires different explanations for different people.</li>
+  <li>Every decision process should culminate in an ADR stored in the repo. The ADR is the artifact that prevents all three anti-patterns.</li>
+</ul>
+
+        <aside class="notes">Three anti-patterns derail architectural decision-making: refusing to decide (CYA), re-deciding (Groundhog Day), and deciding without recording (Email-Driven Architecture). Most teams suffer from at least one; many suffer from all three simultaneously. A decision is architecturally significant if it's hard to reverse, crosses boundaries, or constrains future choices. Use these criteria as a filter for when to write an ADR vs. when to decide informally. Decide at the last responsible moment — not too early (premature), not too late (blocking). The optimal moment is when further delay costs more than the risk of being wrong. Use the 3-option rule and time-boxing to avoid analysis paralysis. Three options ensure genuine exploration; time-boxing prevents unbounded research. Apply the reversibi...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/29-decision-anti-patterns-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

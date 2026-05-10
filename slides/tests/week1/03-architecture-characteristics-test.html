@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Architecture Characteristics (&quot;-ilities&quot;)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Architecture Characteristics (&quot;-ilities&quot;)</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>A stakeholder says "The system needs to be fast." As an architect, why is this statement insufficient, and how do you turn it into something actionable?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>"Fast" is not measurable — it fails the fitness function test</li>
+  <li>Must define: which operation, under what load, measured how (p50? p95? p99?), and what threshold</li>
+  <li>"Highest is not a strategy" — need concrete targets tied to business impact</li>
+  <li>Example conversion: "checkout flow must respond in < 200ms at p95 under 10x normal traffic during Black Friday"</li>
+  <li>Discuss how to discover the real target: competitor benchmarks, user tolerance research, business SLA requirements</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting "fast" as a valid requirement without pushing for specifics</li>
+  <li>Defining performance without specifying the measurement conditions (load, percentile)</li>
+  <li>Not connecting the performance target to business impact</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>"Fast" is aspirational, not architectural. I'd push back with: "Fast for whom, doing what, under what conditions?" Then define it concretely: "The checkout flow must complete in under 200ms at p95 under peak load (10x normal during promotional events)." This is now measurable, testable via fitness functions, and directly tied to a business outcome (cart abandonment rate). Without this specificity, we can't make structural decisions — the architecture for "200ms p95 under 10x load" is fundamentally different from "2s average under normal load."</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>You're designing a new insurance claims processing system. The business hasn't mentioned any non-functional requirements. How do you identify the implicit architecture characteristics this system must have?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Use the three sources: domain concerns, explicit requirements, implicit/holistic industry context</li>
+  <li>Insurance domain implies: auditability, compliance, recoverability, data integrity</li>
+  <li>Claims processing implies: availability during business hours, performance for batch processing, security for PII</li>
+  <li>Engage domain experts to surface implicit expectations ("we can't lose a claim," "auditors need full history")</li>
+  <li>Apply the Top 7 rule: prioritize and force-rank rather than listing everything</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting "no non-functional requirements" at face value</li>
+  <li>Not knowing industry-standard characteristics for financial/insurance systems</li>
+  <li>Listing 15+ characteristics without prioritizing</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>"No non-functional requirements" means nobody wrote them down, not that they don't exist. For insurance claims: auditability is mandated by regulation, recoverability is critical because claims represent money, security is required for PII/PHI, and availability must be high during business hours. I'd surface these through: (1) domain expert interviews — "What happens if a claim is lost?" reveals recoverability needs; (2) regulatory review — what does the compliance team require?; (3) incident history — what has gone wrong before? Then I'd force-rank to a top 3 (likely auditability, recoverability, security) that drive structural decisions.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>Your team has identified 15 architecture characteristics they want to optimize for. A junior architect asks why you insist on cutting to 3 primary and 4 secondary. Explain the reasoning.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Characteristics inherently conflict (performance vs. security, availability vs. cost, configurability vs. simplicity)</li>
+  <li>Optimizing for all simultaneously results in optimizing for none — analysis paralysis</li>
+  <li>Top 3 gives clear decision criteria: when options conflict, the one serving your top 3 wins</li>
+  <li>The "top 7" is the maximum you can meaningfully reason about; beyond that, dilution occurs</li>
+  <li>Force-ranking reveals what you're willing to sacrifice — the cuts are as important as the picks</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not being able to articulate why characteristics conflict</li>
+  <li>Suggesting you can have "all of them" if you're clever enough</li>
+  <li>Not explaining how the ranking is used as a decision-making tool</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Architecture characteristics fight each other — high security adds latency (hurting performance), high availability requires redundancy (increasing cost), high configurability adds complexity (reducing simplicity). If you optimize for 15 things simultaneously, every decision becomes a debate with no clear winner. By picking 3 primary drivers, you get unambiguous decision criteria: when two options conflict, the one that better serves your top 3 wins. The remaining 4 in your top 7 are "accommodate where possible." Everything else is explicitly deprioritized. The power is in what you cut — it tells you what pain you're willing to accept.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>A system has 99.99% availability as a requirement. The business stakeholder says "everything must be this available." You suspect this is over-specified. How do you challenge it productively?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>99.99% = 52 minutes of downtime per year — extremely expensive to achieve (requires redundancy, multi-region, etc.)</li>
+  <li>Ask: "What's the business cost per minute of downtime for each component?" — likely varies dramatically</li>
+  <li>Reference the architecture quantum concept: different parts can have different characteristics</li>
+  <li>Propose tiered availability: checkout at 99.99%, admin reports at 99.5%</li>
+  <li>Quantify the cost difference between 99.9% and 99.99% to make the trade-off visible</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting the requirement without questioning whether every component needs it equally</li>
+  <li>Not knowing the cost implications of different availability tiers (9s of availability)</li>
+  <li>Challenging the requirement without proposing an alternative approach</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd ask: "If the admin reporting dashboard is down for an hour on Sunday morning, does the business lose revenue?" Almost certainly not. But checkout being down for a minute during peak costs real money. This is where the architecture quantum concept is powerful — each independently deployable unit can have its own availability target. I'd propose: checkout flow at 99.99% (4 nines — expensive but justified by revenue impact), core policy management at 99.9%, and internal reporting at 99.5%. Then I'd show the cost difference: 99.99% might require multi-region active-active deployment, while 99.5% can run on a single instance with a standby. The conversation shifts from "is it available enough?" to "is the investment proportional to the business value?"</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>You need to implement a fitness function for "deployability." What would you measure, and how would you implement it as an automated check?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Define deployability concretely: lead time from commit to production, deployment frequency, rollback rate, deployment duration</li>
+  <li>Implement as CI/CD pipeline metrics: track deploy duration, measure time from merge to production</li>
+  <li>Set thresholds as fitness functions: "deployment must complete in < 15 minutes" fails the build if exceeded</li>
+  <li>Include rollback rate: "< 1% of deployments require rollback within 1 hour"</li>
+  <li>Distinguish atomic (single-metric) vs. holistic (composite) fitness functions</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Defining deployability vaguely without concrete metrics</li>
+  <li>Not understanding how a fitness function differs from a regular test</li>
+  <li>Suggesting manual checks rather than automated, continuous verification</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Deployability fitness functions would include: (1) Atomic: deployment duration must be < 15 minutes — measured by timing the CI/CD pipeline and failing if exceeded. (2) Atomic: zero-downtime deployment verification — an integration test that confirms the service remains responsive during deploy. (3) Holistic: rollback rate < 1% over rolling 30-day window — tracked via deployment metadata, alerting when approaching threshold. (4) Lead time from commit to production < 4 hours — measured via git commit timestamp vs. production deploy timestamp. Each runs automatically: the first two in CI, the latter two as scheduled checks against deployment metrics. The key is that they run continuously, not just during audits.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>A monolithic insurance application handles both real-time policy quotes (needs low latency) and batch regulatory reporting (needs high throughput). The team says "we can't have both." What architectural concept explains their dilemma, and what's the solution?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>This is the architecture quantum problem: a monolith forces all components to share the same characteristics</li>
+  <li>Performance (low latency) and throughput (batch processing) are different and can conflict in resource allocation</li>
+  <li>Solution: separate into different quanta — each with its own characteristics</li>
+  <li>The monolith is one quantum; splitting into at least two services (quotes + reporting) gives each its own profile</li>
+  <li>This is a primary justification for distributed architecture — not "microservices for the sake of it" but "different characteristics demand different quanta"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not connecting this to the architecture quantum concept</li>
+  <li>Suggesting you can tune a single monolith to serve both needs equally</li>
+  <li>Proposing microservices without articulating the specific characteristic conflict driving the split</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The team is experiencing the monolith's fundamental constraint: it's a single architecture quantum, so every characteristic applies uniformly. Low-latency quoting and high-throughput batch reporting have conflicting resource needs — the quote engine wants fast response times and small payloads, while reporting wants to process millions of records and maximize throughput. The solution is splitting into separate quanta: a Quote service optimized for p99 < 100ms (lightweight, auto-scaling, cached), and a Reporting service optimized for throughput (batch-processing, large memory, runs during off-hours). Each gets its own scaling profile, hardware allocation, and SLA. This is the legitimate case for service decomposition — not organizational convenience, but genuinely conflicting characteristics.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>Your team is building a system where security and usability are both "top priority." A designer proposes single-click purchasing; the security team demands multi-factor authentication for every transaction. How do you resolve this as an architect?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Recognize that security and usability inherently conflict — optimizing one degrades the other</li>
+  <li>This is why force-ranking matters: you can't maximize both simultaneously</li>
+  <li>Look for architectural patterns that mitigate the conflict: risk-based authentication (MFA only for high-value transactions)</li>
+  <li>Quantify the trade-off: what's the cost of fraud vs. the cost of cart abandonment from friction?</li>
+  <li>The architect's role is making the trade-off visible and helping stakeholders make an informed decision</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Claiming you can fully satisfy both without trade-off</li>
+  <li>Siding with one team without analyzing the business impact of both positions</li>
+  <li>Not proposing creative architectural solutions that partially satisfy both</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a classic characteristic conflict — security and usability are inherently in tension. My role is to make the trade-off visible and propose architectural patterns that mitigate it. I'd propose risk-based authentication: low-value purchases get single-click (optimizing usability), high-value purchases trigger MFA (optimizing security). The threshold is a business decision based on fraud cost vs. abandonment cost. Architecturally, this means a risk-scoring component that evaluates each transaction and dynamically selects the auth flow. Neither team gets everything they want, but both get what matters most: security where the risk is high, usability where the friction costs revenue.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>How would you explain the difference between an "architecture characteristic" and a "feature" to a product manager who keeps saying "availability isn't a feature — our users don't ask for it"?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Features describe what the system does for users; characteristics describe how well it does it under various conditions</li>
+  <li>Users don't ask for availability — they assume it. They notice its absence (as outage complaints)</li>
+  <li>Characteristics influence structural decisions (redundancy, failover) that features don't</li>
+  <li>The three criteria: non-domain, influences structure, critical to success</li>
+  <li>Use an analogy: features are the rooms in a house; characteristics are the foundation, plumbing, and electrical</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Being unable to clearly distinguish features from characteristics in business terms</li>
+  <li>Using only technical jargon to explain</li>
+  <li>Agreeing with the PM that characteristics don't need architectural attention</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd say: "Your users don't request availability — they demand it by their behavior. The moment the system is down, they leave and don't come back. Availability isn't a feature you ship; it's a property your architecture must guarantee." Features describe what the system does (process claims, send quotes). Characteristics describe the conditions under which it does them reliably (available 99.9% of the time, responds in < 200ms, survives a server failure). Characteristics require structural investment (redundancy, failover, caching) that features don't automatically provide. Ignoring them means building features on sand — they work in demos but fail in production.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>You're reviewing an architecture proposal that claims to achieve high performance, high security, high availability, high configurability, and high simplicity simultaneously. What's your reaction?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Immediate skepticism: these characteristics conflict (performance vs. security, configurability vs. simplicity, availability vs. cost)</li>
+  <li>The proposal likely hasn't confronted real trade-offs — it's aspirational, not architectural</li>
+  <li>Ask: "Where are the cuts? What are you willing to sacrifice?"</li>
+  <li>A credible architecture proposal acknowledges its weaknesses as explicitly as its strengths</li>
+  <li>Reference the conflict table: performance vs. security, availability vs. cost, configurability vs. simplicity</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting the proposal without questioning the feasibility of maximizing conflicting characteristics</li>
+  <li>Not being able to articulate specific conflicts between the listed characteristics</li>
+  <li>Treating the proposal as credible because it sounds impressive</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd be immediately skeptical. Performance and security conflict (encryption adds latency). Configurability and simplicity conflict (abstraction layers add complexity). High availability and everything else conflicts (redundancy adds cost and operational complexity). A proposal that claims all five without acknowledging trade-offs hasn't done real architecture — it's written a wish list. I'd ask: "Show me where you've made hard choices. What's your priority order? What degrades gracefully when you can't have all five?" A credible proposal says "we prioritize availability and security, accepting that configurability will be limited and simplicity will suffer in the security layer."</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>You're migrating a monolith to services. The monolith needs 99.99% availability because the payment processing module demands it. But the user profile module only needs 99.5%. How does the concept of architecture quantum inform your decomposition strategy?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>The monolith is one quantum — the strictest characteristic (99.99%) applies to everything</li>
+  <li>This means you're paying for 99.99% on user profiles that only need 99.5% — waste of money and complexity</li>
+  <li>Decomposition into separate quanta (Payment service, Profile service) lets each have independent characteristics</li>
+  <li>Each quantum must be independently deployable, scalable, and fail-able — verify this with the litmus test</li>
+  <li>Ensure the separation is real: if they share a synchronous database, they're still one quantum regardless of the diagram</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not connecting availability requirements to decomposition decisions</li>
+  <li>Proposing to split without verifying true independence (shared DB = same quantum)</li>
+  <li>Not quantifying the cost benefit of differentiated availability tiers</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The monolith forces the most demanding characteristic onto everything — you're buying 99.99% availability for user profiles that would be fine at 99.5%. The architecture quantum concept says: split them into separate quanta so each gets its own availability target, scaling profile, and cost allocation. The Payment quantum gets multi-region active-active, automated failover, the expensive infrastructure. The Profile quantum gets simpler, cheaper hosting. But critically: verify they're truly separate quanta. If the Payment service synchronously queries the Profile database, Profile's downtime kills Payment — making them one quantum in practice. The split must include data independence.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

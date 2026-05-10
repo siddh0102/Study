@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Saga Pattern</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Saga Pattern</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>Your team is decomposing a monolithic order processing system into microservices (Order, Inventory, Payment, Shipping). The current system uses a single database transaction to process an order atomically. How do you maintain consistency across these services without distributed transactions?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Use the saga pattern: a sequence of local transactions, each updating its own database and triggering the next</li>
+  <li>Define compensating transactions for each step: release inventory, refund payment, cancel shipment</li>
+  <li>Choose between choreography (event-driven, decentralized) and orchestration (central coordinator)</li>
+  <li>Acknowledge that sagas provide eventual consistency, not ACID — intermediate states are visible</li>
+  <li>The saga replaces ACID atomicity with explicit compensation logic written by engineers</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Proposing 2PC/XA transactions across microservices (doesn't scale, most cloud DBs don't support it)</li>
+  <li>Not mentioning compensating transactions as the mechanism for handling failures</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd implement a saga — a sequence of local transactions connected by events or commands. The order flow becomes: (1) Order Service creates the order, (2) Inventory Service reserves items, (3) Payment Service charges the card, (4) Shipping Service schedules delivery. Each step commits to its own database and triggers the next. If Payment fails, compensating transactions fire in reverse: release the inventory reservation. I'd use orchestration (Step Functions or Temporal) rather than choreography because this is a 4-step workflow where visibility and centralized error handling matter. The key trade-off: we lose ACID atomicity — intermediate states are visible (order exists but payment hasn't been charged yet), so we must handle those states in the UI and in queries. Semantic locks (order status = "PENDING") communicate this to other operations.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>You've implemented a choreography-based saga for order processing. Six months later, the team complains that understanding the end-to-end flow requires reading code across 5 services. How would you evaluate whether to switch to orchestration, and what are the migration trade-offs?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Choreography scatters workflow logic across services — no single place shows the full flow</li>
+  <li>Orchestration centralizes the workflow in one readable component — better visibility and monitoring</li>
+  <li>Migration risk: changing from event-driven (reactive) to command-driven (imperative) requires refactoring each service's trigger mechanism</li>
+  <li>Evaluate: number of steps (>4 favors orchestration), need for visibility, frequency of workflow changes</li>
+  <li>Orchestration risk: the orchestrator can become a god-component if business logic leaks into it</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Dismissing the visibility concern without offering a solution</li>
+  <li>Not acknowledging that switching coordination style is a significant refactoring effort</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The complaint is a known weakness of choreography: as sagas grow beyond 3-4 steps, the end-to-end flow becomes invisible — scattered across event handlers in multiple services. I'd evaluate switching to orchestration if: the saga has 5+ steps, you need workflow dashboards for operations, or the flow changes frequently. The migration involves: (1) introducing an orchestrator service (Temporal, Step Functions) that explicitly defines the step sequence; (2) refactoring each service from "react to events" to "expose a command API" (ReserveInventory, ChargePayment); (3) removing the implicit event chains. Trade-offs: you gain visibility and centralized error handling, but add an infrastructure dependency (the orchestration platform) and risk the orchestrator becoming a god-component. Guard against this by keeping business logic in the services — the orchestrator only sequences and handles compensation.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>In your saga, the Payment Service successfully charges a customer's credit card (step 3 of 4). Then the Shipping Service (step 4) fails because the item is too large for the selected carrier. Design the compensation flow and explain why "compensation is not rollback."</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Compensation for the payment step is "issue a refund" — not a database rollback but a new business transaction</li>
+  <li>The refund has real-world effects: the charge appeared on the customer's statement, a refund takes days, fees may be non-recoverable</li>
+  <li>Each compensation must be idempotent — the compensation message might be delivered twice</li>
+  <li>Order of compensation: unwind in reverse (refund card, then release inventory)</li>
+  <li>Some compensations are imperfect: "unsend a notification email" is impossible — you send an apology instead</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Describing compensation as "just rolling back the transaction"</li>
+  <li>Not acknowledging that compensation has real-world side effects that can't be perfectly undone</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>When Shipping fails, compensation fires in reverse: (1) Payment compensation: issue a refund for the charged amount. This is NOT a database rollback — the charge already hit the customer's card, the payment processor recorded it, and fees were assessed. The refund is a new financial transaction with its own audit trail. (2) Inventory compensation: release the reserved items back to available stock. Key insight: "compensation is not rollback" because the side effects are real and can't be perfectly erased. The charge appeared on the customer's statement (even if briefly), a notification email was already sent (can't unsend it), and the customer's experience includes seeing "order confirmed" then "order cancelled." Each compensating action must be idempotent (the refund message might be delivered twice — processing it twice must not double-refund) and must be designed explicitly by engineers who understand the business implications.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>Two sagas are running concurrently: Saga A is processing an order that reserves the last 5 items of a product, and Saga B is processing another order for the same product. Because sagas lack ACID isolation, Saga B reads the inventory as available (Saga A hasn't committed yet). How do you prevent this anomaly?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>This is a "dirty read" anomaly in sagas — Saga B sees Saga A's uncommitted intermediate state</li>
+  <li>Countermeasure 1: Semantic locks — set item status to "RESERVED" (not just decrement count), so Saga B sees it's in-flight</li>
+  <li>Countermeasure 2: Commutative updates — design inventory as <code>available - reserved = sellable</code>, allowing concurrent reservations to compose safely</li>
+  <li>Countermeasure 3: Reread value before final commit — Saga B re-checks inventory just before committing its reservation</li>
+  <li>The broader lesson: sagas push isolation concerns from the DB into application code — you must handle them explicitly</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Ignoring the isolation problem entirely ("sagas handle this automatically")</li>
+  <li>Not being able to name specific countermeasures for saga isolation anomalies</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a dirty-read anomaly — sagas lack ACID isolation, so concurrent sagas see each other's intermediate states. I'd apply the semantic lock countermeasure: when Saga A reserves inventory, it doesn't just decrement the count — it marks those specific items as "RESERVED-by-SagaA" with the saga's correlation ID. Saga B, when checking availability, sees the items are in a "RESERVED" state and knows they're part of an in-flight saga. Saga B can either wait (poll until the saga completes) or proceed with only genuinely-available items. Additionally, I'd use commutative updates: model inventory as <code>total - sum(reservations) = available</code> rather than a single counter that gets decremented. This way, concurrent reservations don't overwrite each other — they add reservation records that compose. The key discipline: every saga design session must explicitly discuss which isolation anomalies can occur and which countermeasures to apply.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>Your orchestration-based saga uses AWS Step Functions. During a failure scenario, the compensating transaction for the Inventory Service fails repeatedly (the service is down). What happens to the saga, and how do you design for this "compensation failure" scenario?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>If compensation fails, the saga is stuck in a "partially compensated" state — business inconsistency persists</li>
+  <li>Compensating actions MUST eventually succeed — design them to be retriable with exponential backoff</li>
+  <li>Step Functions provides built-in retry with backoff + max attempts; after exhaustion, route to a dead-letter/human intervention</li>
+  <li>Compensating actions should be idempotent so unlimited retries are safe</li>
+  <li>Have a "stuck saga" alert and manual resolution process for cases where automated compensation can't succeed</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Assuming compensation always succeeds on the first try</li>
+  <li>Not having a plan for when compensations are permanently unresolvable</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>If the Inventory Service is down and compensation (releasing reserved items) fails, the saga enters a "compensation-pending" state — the customer has been refunded but inventory is still incorrectly reserved. My design: (1) All compensating actions are idempotent and retriable — Step Functions retries with exponential backoff (e.g., 5 attempts over 10 minutes). (2) If retries exhaust, route the failed compensation to a dead-letter queue for operations review. (3) Alert on "stuck sagas" — any saga that hasn't completed (forward or compensated) within the expected time window triggers a page. (4) Provide a manual resolution console where an operator can see the saga state, the failed compensation, and either retry it manually or mark it resolved after manual DB correction. The underlying principle: compensations must be designed to eventually succeed — they should only depend on their own service's database, not on external services, to minimize failure chains.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>A colleague argues that sagas are unnecessary overhead — "we can just use eventual consistency without all this compensation logic. Things will sort themselves out." How do you counter this argument?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>"Eventual consistency" without compensation means there's no defined mechanism to correct inconsistencies</li>
+  <li>What happens when Payment succeeds but Shipping fails? Without compensation, the customer is charged but never receives their order</li>
+  <li>Sagas provide STRUCTURED eventual consistency — a defined protocol for reaching a consistent end state (either all forward or all compensated)</li>
+  <li>"Things sort themselves out" is not an architecture — it's hope. Production systems need deterministic recovery paths.</li>
+  <li>Sagas are the minimal structure needed to ensure the system converges to a valid business state after failures</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing that "eventual consistency" without a recovery mechanism is adequate for business-critical flows</li>
+  <li>Not distinguishing between "eventually consistent reads" (acceptable) and "eventually consistent state transitions" (needs sagas)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>"Eventual consistency without compensation" means when something fails mid-way, you have no defined mechanism to fix it. Consider: Payment charges $100 successfully, then Shipping fails. Without a saga, the customer is charged $100 and never receives their order — and your system has no automated path to resolve this. "Things will sort themselves out" is not an architecture; it's a customer-support queue that grows indefinitely. Sagas provide STRUCTURED eventual consistency: a defined protocol that guarantees the system reaches one of two valid end states — either all steps succeed (happy path) or all successful steps are compensated (failure recovery). The compensation logic is the engineering cost of not having distributed transactions. It's not optional overhead — it's the mechanism that replaces ACID's automatic rollback in a distributed world.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>You're advising a team that's designing a saga for an insurance claim processing workflow. One step involves sending a physical check to the claimant. The check has already been mailed when a subsequent step fails. How do you handle compensation for an irreversible action?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Some actions are genuinely irreversible — you cannot "un-mail" a physical check</li>
+  <li>Design the saga so irreversible steps are placed LAST (after all fallible steps have completed)</li>
+  <li>If impossible to reorder, the compensation is a business-level mitigation: stop-payment on the check, send a follow-up letter, issue a debit</li>
+  <li>"Pessimistic view" countermeasure: order steps so consumers see only safe intermediate states — risky steps go last</li>
+  <li>This scenario may indicate the saga boundary is wrong — perhaps the check mailing should be a separate, triggered process that only fires after the saga completes</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Claiming all operations can be compensated (they can't — physical-world actions are often irreversible)</li>
+  <li>Not suggesting reordering the saga to put irreversible steps last</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is the hardest saga design problem: irreversible actions. You cannot un-mail a check. Two architectural responses: (1) Reorder the saga so the physical check mailing is the LAST step — after all fallible operations (approval, fraud check, bank verification) have succeeded. Only trigger the irreversible action when failure probability is minimal. (2) If reordering is impossible, design a "business compensation" that's imperfect but acceptable: issue a stop-payment on the check, send a letter explaining the error, and record a debit against the claimant's account. (3) Consider extracting the check mailing from the saga entirely — make it a separate process triggered only by a "ClaimFullyApproved" event that fires after the saga completes successfully. The broader principle: sagas should be designed so irreversible external side effects happen only when all preceding validations have passed. If a step can't be compensated, it must be the last thing that happens.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>Your team is replacing a CICS transaction that atomically updates customer, policy, and billing records on the mainframe. The new microservices architecture has separate services for each. Why did the mainframe "get this for free" and what does the migration cost you?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>On the mainframe, all three records are in VSAM files or DB2 tables within the same LPAR — single-DB ACID is free</li>
+  <li>CICS provides automatic transaction coordination within the LPAR at nanosecond overhead</li>
+  <li>In microservices, each service owns its own database — no shared transaction boundary exists</li>
+  <li>Migration cost: you must implement explicit saga orchestration, compensating transactions, and handle isolation anomalies</li>
+  <li>The trade-off: you lose free ACID but gain independent scaling, modern deployment, and decoupled evolution</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not understanding why the mainframe had "free" ACID (single-database, shared-memory transactions)</li>
+  <li>Underestimating the engineering cost of replacing ACID with sagas</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The mainframe got atomicity "for free" because all three records lived within the same LPAR and shared a single transaction manager. A CICS transaction updating customer, policy, and billing records is a local multi-row database transaction — ACID is guaranteed by the transaction manager at essentially zero overhead beyond the writes themselves. In the decomposed architecture, these are three independent databases in three services — no shared transaction boundary exists. The migration costs you: (1) explicit saga orchestration (Step Functions/Temporal) to coordinate the three-step flow; (2) compensating transactions for each step (reverse customer update, reverse policy change, reverse billing charge); (3) handling isolation anomalies (semantic locks, commutative updates); (4) UI that handles intermediate states gracefully. You will write significantly more code than the mainframe COBOL program. What you gain: independent scaling, deployability, observability, and the ability to evolve each service separately — but ACID replacement is not free.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>Your saga orchestrator (Temporal) shows that 3% of sagas are timing out on the Payment Service step. The Payment Service is healthy but slow under load. Should you increase the saga step timeout, add retries, or redesign? Walk through your decision framework.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>First diagnose: is the Payment Service legitimately slow (capacity issue) or occasionally timing out (network jitter)?</li>
+  <li>If capacity: scaling the Payment Service is better than extending timeouts (which holds saga state longer)</li>
+  <li>If transient: limited retries (1-2) with idempotency keys are appropriate — the operation may succeed on retry</li>
+  <li>Longer timeouts mean longer lock-holding (semantic locks on inventory, etc.) which increases isolation anomaly risk</li>
+  <li>Decision framework: Is the operation idempotent? → retry. Is it consistently slow? → scale downstream. Is 3% acceptable? → evaluate business impact</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Blindly increasing timeouts without investigating root cause</li>
+  <li>Retrying without ensuring the payment operation is idempotent (risk of double-charging)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>3% timeout rate requires investigation before any fix. My framework: (1) Diagnose — is the Payment Service's p99 latency near the timeout threshold (capacity issue) or is latency bimodal (occasional hangs)? Check metrics. (2) If consistently slow under load: scale the Payment Service (more instances, optimize DB queries). Extending the timeout just makes sagas hold state longer, increasing lock contention and anomaly windows. (3) If transient: add 1-2 retries with idempotency keys (the payment request must carry a unique key so retries never double-charge). (4) Evaluate business impact: is 3% failing sagas causing 3% of customers to see errors? If so, this is urgent. If the retries succeed and customers are unaffected, it's an optimization. (5) Never retry without idempotency — a "timed out" payment might have succeeded (charge went through, ack was lost). A naive retry would charge twice.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>You're presenting the saga pattern to a team of mainframe developers who've always had ACID transactions. They ask: "Isn't this just making things worse? We had atomicity. Now we have this complex compensation logic AND eventual consistency. What do we actually gain?" How do you answer?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>Acknowledge their concern is valid — sagas ARE more complex than local ACID transactions</li>
+  <li>Gain 1: Independent scaling — each service scales based on its own load, not the whole transaction</li>
+  <li>Gain 2: Independent deployment — update the payment service without redeploying the entire system</li>
+  <li>Gain 3: Technology diversity — each service can use the best database for its needs</li>
+  <li>Gain 4: Fault isolation — a payment service outage doesn't take down the entire system (saga retries/compensates)</li>
+  <li>The honest framing: sagas are the cost of decoupling. If you don't need decoupling, you don't need sagas.</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Dismissing their concern — the complexity IS real</li>
+  <li>Not providing concrete, tangible benefits that justify the increased complexity</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Your concern is completely valid — sagas are objectively more complex than CICS ACID transactions. You're paying a real engineering cost. Here's what you get in return: (1) Independent scaling: when Black Friday triples payment load, you scale the Payment Service alone — not the entire system. On the mainframe, you scale the whole LPAR. (2) Independent deployment: fix a billing bug and deploy in minutes without touching customer or policy services. On the mainframe, a single change requires a full regression cycle. (3) Fault isolation: if the Shipping Service is down, orders still get created and paid — the saga pauses and resumes when Shipping recovers. On the mainframe, any component failure typically stops everything. (4) Technology choice: use DynamoDB for orders, PostgreSQL for billing — each optimized for its workload. The honest answer: if you don't need these benefits (you're fine with a monolithic deployment and single-system scaling), keep the mainframe. Sagas are the cost of decoupling — only pay it if decoupling delivers business value.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

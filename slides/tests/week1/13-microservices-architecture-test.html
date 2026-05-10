@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Microservices Architecture</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Microservices Architecture</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>Your company has 8 engineers on one team, and the CTO wants to adopt microservices because "Netflix does it." How do you counsel the CTO?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Directly states that microservices are not recommended for small teams (< 20 engineers)</li>
+  <li>Explains the operational overhead: N deploys, N pipelines, distributed tracing, service mesh, saga orchestration</li>
+  <li>Cites Conway's Law — one team will produce a coupled architecture regardless of the diagram</li>
+  <li>Recommends modular monolith or service-based as better fits for team size</li>
+  <li>Frames the advice in terms of outcomes, not ideology: "we'll ship slower, not faster"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing with the CTO because microservices are "modern"</li>
+  <li>Not quantifying the operational tax relative to team size</li>
+  <li>Failing to offer a concrete alternative architecture</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd respectfully push back. Microservices impose significant operational overhead — each service needs its own CI/CD pipeline, monitoring, on-call rotation, and deployment infrastructure. For 8 engineers, that overhead will consume more engineering time than the independence benefits save. Conway's Law also applies: one team communicating freely will naturally produce a coupled system regardless of service boundaries. I'd recommend a modular monolith with well-defined internal boundaries, which gives us the modularity benefits without the distributed systems tax. We can always extract services later if we grow to multiple independent teams.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>You've inherited a system labeled "microservices" but teams can't deploy independently — every release requires a cross-team coordination meeting. What's wrong and how do you fix it?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Diagnoses this as a distributed monolith — the classic microservices anti-pattern</li>
+  <li>Identifies probable causes: shared database, synchronous call chains, shared libraries with forced upgrades, or coupled schemas</li>
+  <li>Explains the detection heuristic: if you need a release train or shared integration environment, you have a distributed monolith</li>
+  <li>Proposes investigation: map the coupling points (shared DBs, sync call chains, shared deploys)</li>
+  <li>Outlines fix strategy: database-per-service, async communication where possible, contract testing to decouple releases</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting the "microservices" label at face value and trying to fix with more services</li>
+  <li>Not looking for shared databases as the most common cause</li>
+  <li>Proposing to "just deploy independently" without fixing the underlying coupling</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a distributed monolith — you have all the operational cost of distributed systems (network failures, serialization, multiple deploy pipelines) with none of the benefits (independent deployment, independent scaling, fault isolation). The root causes are likely: services sharing a database, long synchronous call chains where one service's downtime breaks others, or tightly-coupled schemas requiring coordinated changes. I'd start by mapping every shared database, every synchronous dependency, and every library that forces synchronized upgrades. Then systematically fix each: split shared databases, replace synchronous chains with async events where the caller doesn't need immediate results, and adopt contract testing so each service validates its own contracts independently.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>Your order service makes synchronous HTTP calls to the customer service, inventory service, and payment service to process an order. During peak traffic, the inventory service slows down and causes cascading timeouts across the entire system. How do you redesign this?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Identifies the problem: synchronous call chains create runtime coupling — one slow service blocks everything upstream</li>
+  <li>Proposes async communication for operations that don't need immediate responses (inventory reservation, payment confirmation)</li>
+  <li>Discusses circuit breakers to prevent cascading failures when a downstream service degrades</li>
+  <li>Distinguishes between what needs sync (immediate user-facing queries) vs. async (commands and side effects)</li>
+  <li>Mentions bulkhead pattern to isolate the impact of one slow dependency</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Only suggesting "increase timeouts" (makes the problem worse, not better)</li>
+  <li>Not distinguishing between sync-appropriate and async-appropriate interactions</li>
+  <li>Ignoring resilience patterns (circuit breakers, bulkheads)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Synchronous call chains are a coupling anti-pattern — Service A blocks on B, which blocks on C, so C's latency becomes A's latency. I'd redesign by separating the interaction types. For order placement: publish an "OrderRequested" event and return immediately with "Order Pending." Inventory reservation and payment processing happen asynchronously, each in their own service with local transactions. The order service listens for "InventoryReserved" and "PaymentCompleted" events to advance the order state. For the synchronous path that remains (e.g., customer data lookup), add circuit breakers so that if customer service degrades, we fail fast with cached data rather than blocking the entire chain. Bulkheads isolate the connection pools so one slow dependency can't exhaust resources needed for other calls.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>A new engineer asks you: "If microservices need database-per-service, how do I generate a report that joins customer data with order data with inventory data?" What's your answer?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Acknowledges this is a genuine challenge — the cost of database-per-service isolation</li>
+  <li>Presents multiple solutions: API composition, CQRS with read-side materialized views, data lake/warehouse for analytics</li>
+  <li>Explains CQRS: services publish events, a read-side service consumes them and builds denormalized views optimized for queries</li>
+  <li>Distinguishes operational queries (real-time, low latency) from analytical queries (batch, can be delayed)</li>
+  <li>Notes that column replication (denormalizing key fields) is valid for simple cases</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying "just use a shared database for reporting" (defeats the purpose)</li>
+  <li>Only knowing one solution pattern</li>
+  <li>Not distinguishing between real-time operational reporting and analytical reporting</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Great question — this is the read-side cost of database-per-service. The solution depends on the query's requirements. For real-time operational queries (e.g., customer dashboard): use CQRS — each service publishes domain events, and a dedicated read service consumes them to build denormalized materialized views optimized for the specific query patterns you need. For analytical reporting (e.g., monthly revenue by region): stream events into a data warehouse (Snowflake, BigQuery) where analysts can JOIN freely without touching operational databases. For simple cases (order list showing customer name): column replication — copy <code>customer_name</code> into the order record at write time so the order service can display it without calling the customer service.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>You're building a new microservices system. A teammate says "we don't need Kubernetes — we can just run services on EC2." Another says "microservices without K8s is impossible." Who's right?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>States clearly that Kubernetes is NOT required for microservices</li>
+  <li>Lists alternatives: ECS, Nomad, bare EC2 with systemd, serverless functions</li>
+  <li>Explains what K8s provides (service discovery, scaling, deployment automation) and that these can be achieved other ways</li>
+  <li>Discusses the trade-off: K8s adds operational complexity but solves many microservices challenges natively</li>
+  <li>Recommends based on team expertise and scale — K8s has a steep learning curve</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Dogmatically requiring Kubernetes</li>
+  <li>Dismissing the real operational challenges that K8s solves without offering alternatives</li>
+  <li>Not considering team expertise as a factor</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Neither extreme is right. Kubernetes is typical but not required — many successful microservice systems run on ECS, Nomad, or even bare EC2 with proper automation. What you actually need is: automated deployment per service, service discovery, health checking, and scaling. K8s bundles these elegantly but at the cost of significant operational complexity (cluster management, networking, storage, RBAC). If the team already knows K8s, great. If not, starting with ECS or even serverless (Lambda) for simpler services lets you focus on the microservices design challenges without simultaneously learning container orchestration. The architecture principles are the same regardless of the runtime platform.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>Your organization is migrating from a mainframe monolith directly to microservices. After 6 months, teams are struggling with distributed tracing, deployment coordination, and cascading failures. What went wrong?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Identifies the skipped intermediate step — jumping from monolith to microservices directly is an anti-pattern</li>
+  <li>Recommends service-based architecture as the intermediate step (4-12 coarse services)</li>
+  <li>Explains the operational maturity gap: mainframe teams don't have CI/CD, observability, or distributed systems experience</li>
+  <li>Notes the study material's guidance: "don't go from mainframe to microservices — go service-based first"</li>
+  <li>Proposes a recovery plan: consolidate struggling services into coarser services while building operational maturity</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Blaming the teams rather than the architecture decision</li>
+  <li>Proposing more tooling/training without addressing the fundamental granularity problem</li>
+  <li>Not recognizing that service-based is a valid permanent destination</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The mistake was skipping the intermediate step. Going from a mainframe monolith to microservices is like going from a bicycle to a Formula 1 car — the operational requirements are completely different. The team needs to build muscle for distributed systems operations (CI/CD per service, distributed tracing, circuit breakers, independent deployment) and that's best learned with 4-8 coarse-grained services, not 40 fine-grained ones. I'd recommend consolidating the most troubled services back into larger service-based boundaries while investing in observability and deployment automation. Once the team is operating those 6-8 services smoothly with independent deploys and good monitoring, we can evaluate whether further decomposition is warranted.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>Two teams each own a microservice, but both frequently need the other's data. Team A's service calls Team B's API 200 times per second, and vice versa. Latency is climbing and both teams are frustrated. What's your diagnosis?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Diagnoses a likely boundary error — the services are too coupled to be separate</li>
+  <li>Considers whether the bounded contexts were drawn correctly (maybe these are one context)</li>
+  <li>Evaluates solutions: merge the services, introduce async events with local caches, or redraw the boundary</li>
+  <li>Mentions the performance cost of microservices (2-star rating) — network calls add latency that in-process calls don't</li>
+  <li>Applies the integrator force: "tightly coupled data with frequent joins" suggests consolidation</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Only suggesting "add caching" without questioning the boundary</li>
+  <li>Defaulting to "services should never be merged" (granularity is reversible)</li>
+  <li>Not considering that the bounded context boundary might be wrong</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>200 calls/second between two services in both directions is a strong signal that the boundary is wrong. These aren't independent bounded contexts — they're one context that was incorrectly split. I'd evaluate two options: first, merge them into one service (the simplest fix if the domain is actually one cohesive concept). Second, if there are legitimate reasons to keep them separate (different scaling needs, different teams), introduce async events with local read caches — each service publishes changes, the other caches what it needs locally, eliminating the synchronous round-trips. The key question for the teams: "Can you describe what each service does in one sentence without the other?" If not, they're one service.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>Your microservices system has 25 services. Each one implements its own auth token validation, logging format, retry logic, and metrics collection. Teams are implementing these differently, creating inconsistency and duplicated effort. What's your solution?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Identifies this as the "microservices tax" — cross-cutting concerns must be solved per-service</li>
+  <li>Proposes sidecar pattern or service mesh (Istio, Linkerd) for infrastructure concerns</li>
+  <li>Distinguishes between concerns suited for a sidecar (auth, retries, metrics, mTLS) and those needing shared libraries (logging format, domain validation)</li>
+  <li>Explains the service mesh model: each service gets a proxy that handles cross-cutting infra without code changes</li>
+  <li>Mentions OpenTelemetry for observability standardization across polyglot services</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Proposing a centralized ESB-like component to handle all cross-cutting concerns (recreating the old problem)</li>
+  <li>Saying "each team should just do it right" without providing shared tooling</li>
+  <li>Not distinguishing between infra concerns (sidecar) and domain concerns (library)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is the operational tax of microservices — every cross-cutting concern must be solved, and without coordination you get 25 inconsistent implementations. I'd address this in layers. For infrastructure concerns (auth validation, retries, circuit breakers, mTLS, metrics collection): deploy a service mesh like Linkerd or Istio — each service gets a sidecar proxy that handles these consistently without any code changes to the service. For application-level concerns (logging format, request tracing context propagation): provide a shared library per language with clear versioning, making adoption easy but not forced. For observability specifically: standardize on OpenTelemetry, which gives consistent tracing and metrics across all languages. The principle is: centralize the policy, distribute the enforcement.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>You need to decide whether communication between your Order service and Notification service should be synchronous or asynchronous. The notification sends an email confirmation after order placement. Walk me through your decision process.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Identifies this as clearly async-appropriate: the caller (Order) doesn't need Notification's result</li>
+  <li>Applies the heuristic: "use sync for user-facing queries, async for commands and side effects"</li>
+  <li>Email sending is a side effect — the user doesn't wait for the email to be sent before seeing their order confirmation</li>
+  <li>Discusses benefits of async: Notification can be down without affecting order placement, can retry independently, can scale independently</li>
+  <li>Notes that making this synchronous would couple order placement availability to the email system</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Choosing synchronous because "it's simpler"</li>
+  <li>Not considering what happens if the notification service is down during sync call</li>
+  <li>Treating all inter-service communication the same way</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a textbook case for async communication. The order placement workflow shouldn't block on email sending — the user cares that their order was placed, not that the email was sent in the same millisecond. I'd have the Order service publish an "OrderPlaced" event to a message queue. The Notification service subscribes and sends the email when it's ready. Benefits: if Notification is temporarily down, orders still work (the events queue up and process when it recovers). If email sending is slow, it doesn't affect order latency. If we need to scale — say during a promotion with 10x orders — we scale the notification consumers independently. The principle is: async for side effects where the caller doesn't need the result to proceed.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>Your platform has 40 microservices and a production incident occurs. The user reports that "checkout is slow." How do you diagnose which service is the bottleneck?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>Emphasizes distributed tracing as the primary diagnostic tool (OpenTelemetry, Jaeger, Zipkin)</li>
+  <li>Explains how a trace ID propagates through all service calls for a single request, showing latency at each hop</li>
+  <li>Mentions the prerequisite: you must have invested in observability infrastructure before incidents</li>
+  <li>Discusses the three pillars: traces (request flow), metrics (per-service latency/error rates), logs (correlated by trace ID)</li>
+  <li>Notes that without this infrastructure, debugging 40-service systems is "essentially guessing"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting "check each service's logs one by one" (doesn't scale to 40 services)</li>
+  <li>Not mentioning distributed tracing</li>
+  <li>Not acknowledging that observability must be built proactively, not reactively</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>With 40 services, you need distributed tracing — it's non-negotiable for microservices at this scale. I'd pull up the trace for a slow checkout request in Jaeger or Tempo, which shows the full call graph with latency at each hop. The waterfall view immediately reveals which service is the bottleneck (e.g., payment service taking 4 seconds instead of 200ms). I'd then drill into that service's metrics: is it CPU-bound, waiting on a downstream dependency, or saturating its database connection pool? Critically, this only works if we've invested in observability infrastructure proactively — OpenTelemetry instrumentation across all services, centralized trace storage, and metrics dashboards. Without it, debugging 40 services is guessing.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02 - Planning a Migration</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>02 - Planning a Migration</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Monolith to Microservices</em>, Sam Newman, Ch. 2</p>
+        <aside class="notes">This lesson covers: 02 - Planning a Migration. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <p>← Prev: Just Enough Microservices · Index · Next: Splitting the Monolith →</p>
+<blockquote><strong>Source:</strong> <em>Monolith to Microservices</em>, Sam Newman, Ch. 2</blockquote>
+
+        <aside class="notes">← Prev: Just Enough Microservices · Index · Next: Splitting the Monolith → Source: Monolith to Microservices, Sam Newman, Ch. 2</aside>
+      </section>
+
+      <section>
+        <h2>Why Migrate? (The Goal Question)</h2>
+        <blockquote>"Microservices are not the goal. You don't 'win' by having microservices."</blockquote>
+<p>Before any migration, answer three questions:</p>
+<ol>
+  <li><strong>What are you hoping to achieve?</strong> — Articulate outcomes in business terms. "Improve developer velocity" or "reduce time-to-market for new features" are goals. "Use Kubernetes" is not a goal — it is a technology choice that might support a goal.</li>
+  <li><strong>Have you considered alternatives?</strong> — Horizontal scaling, modular monolith, better CI/CD, etc. Microservices are expensive in operational complexity. If your problem is slow deployments, maybe the fix is better CI/CD pipelines, not architectural decomposition.</li>
+  <li><strong>How will you know if the transition is working?</strong> — Define quantitative + qualitative measures. Without measurable outcomes, you cannot tell if the migration is delivering value or just consuming budget.</li>
+</ol>
+<p>Without clear answers, you risk cargo-cult adoption and sunk cost fallacy. Teams that cannot articulate their goal tend to migrate "because Netflix does it" and end up with distributed-system complexity that solves no actual business problem.</p>
+
+        <aside class="notes">&quot;Microservices are not the goal. You don't 'win' by having microservices.&quot; Before any migration, answer three questions: What are you hoping to achieve? — Articulate outcomes in business terms. &quot;Improve developer velocity&quot; or &quot;reduce time-to-market for new features&quot; are goals. &quot;Use Kubernetes&quot; is not a goal — it is a technology choice that might support a goal. Have you considered alternatives? — Horizontal scaling, modular monolith, better CI/CD, etc. Microservices are expensive in operational complexity. If your problem is slow deployments, maybe the fix is better CI/CD pipelines, not architectural decomposition. How will you know if the transition is working? — Define quantitative + qualitative measures. Without measurable outcomes, you cannot tell if the migration is delivering value o...</aside>
+      </section>
+
+      <section>
+        <h2>Valid Reasons to Adopt Microservices</h2>
+        <p>Each row below shows both how microservices help AND a simpler alternative that might achieve the same outcome with less cost. Always ask "is there a cheaper way?" before committing to decomposition.</p>
+<table>
+<thead><tr><th>Goal</th><th>How Microservices Help</th><th>Simpler Alternatives</th></tr></thead>
+<tbody>
+<tr><td><strong>Improve team autonomy</strong></td><td>Clear ownership boundaries per service</td><td>Modular monolith with team-owned modules; self-service infra</td></tr>
+<tr><td><strong>Reduce time to market</strong></td><td>Independent deploy cycles; no release trains</td><td>Path-to-production mapping; remove process bottlenecks</td></tr>
+<tr><td><strong>Scale cost-effectively</strong></td><td>Scale only the hot service, not the whole app</td><td>Vertical scaling; horizontal copies behind a load balancer</td></tr>
+<tr><td><strong>Improve robustness</strong></td><td>Failure isolation; independent redundancy</td><td>Multiple monolith instances across failure planes</td></tr>
+<tr><td><strong>Scale number of developers</strong></td><td>Reduced delivery contention; parallel team work</td><td>Modular monolith with stable interfaces between modules</td></tr>
+<tr><td><strong>Embrace new technology</strong></td><td>Try new stack in one service boundary safely</td><td>New language on same runtime (e.g., JVM polyglot)</td></tr>
+</tbody></table>
+<blockquote><strong>Reuse is a poor goal.</strong> It's a proxy for other benefits (speed, cost). Track those directly instead. "We want to reuse the customer service across products" sounds reasonable, but the real goal is "reduce duplicated effort" — measure that directly.</blockquote>
+
+        <aside class="notes">Each row below shows both how microservices help AND a simpler alternative that might achieve the same outcome with less cost. Always ask &quot;is there a cheaper way?&quot; before committing to decomposition. Reuse is a poor goal. It's a proxy for other benefits (speed, cost). Track those directly instead. &quot;We want to reuse the customer service across products&quot; sounds reasonable, but the real goal is &quot;reduce duplicated effort&quot; — measure that directly.</aside>
+      </section>
+
+      <section>
+        <h2>When Microservices Are a Bad Idea</h2>
+        <p>These are situations where the costs of microservices reliably outweigh the benefits:</p>
+<table>
+<thead><tr><th>Situation</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td><strong>Unclear domain</strong></td><td>Wrong boundaries are expensive; you'll end up merging services back. Premature decomposition > monolith + model first. If you do not deeply understand the domain, you will draw boundaries in the wrong places, creating services that need to be constantly coordinated — defeating the purpose.</td></tr>
+<tr><td><strong>Startups (pre product-market fit)</strong></td><td>Domain pivots constantly. Microservices solve scale-up problems, not search problems. Start monolith, split later. A startup that spent 6 months on microservice infrastructure before finding product-market fit is 6 months behind a competitor who shipped a monolith and iterated.</td></tr>
+<tr><td><strong>Customer-installed software</strong></td><td>Customers lack operational skills for distributed systems. Shipping 20 services vs. 1 installer is hostile to users. If your software runs in customer data centers, every additional process you add multiplies their operational burden.</td></tr>
+<tr><td><strong>No good reason</strong></td><td>"Netflix does it" is not a reason. Without a clear goal, you cannot prioritize or measure success.</td></tr>
+</tbody></table>
+
+        <aside class="notes">These are situations where the costs of microservices reliably outweigh the benefits:</aside>
+      </section>
+
+      <section>
+        <h2>The Three Pillars</h2>
+        <p>Migration success rests on three foundations that must all be addressed. Neglecting any one of them creates a failure mode: great domain modeling with misaligned teams leads to Conway's Law fighting you; perfect team alignment without technical enablement leads to teams blocked by infrastructure.</p>
+<div class="mermaid">
+flowchart LR
+    DM[Domain Modeling] --> SB[Service Boundaries]
+    OA[Organizational Alignment] --> SB
+    TE[Technical Enablement] --> SB
+</div>
+<ol>
+  <li><strong>Domain modeling</strong> — Identify bounded contexts, map relationships, find seams. This tells you <em>where</em> to cut. Without it, you are guessing at boundaries.</li>
+  <li><strong>Organizational alignment</strong> — Conway's Law works for you or against you. Align teams to services. If your team structure does not match your desired architecture, the communication overhead will pull the system back toward the org chart shape.</li>
+  <li><strong>Technical enablement</strong> — CI/CD, observability, self-service infra. Remove roadblocks. Teams cannot deploy independently if they share a manual deployment pipeline or lack monitoring for their services.</li>
+</ol>
+
+        <aside class="notes">Migration success rests on three foundations that must all be addressed. Neglecting any one of them creates a failure mode: great domain modeling with misaligned teams leads to Conway's Law fighting you; perfect team alignment without technical enablement leads to teams blocked by infrastructure. Domain modeling — Identify bounded contexts, map relationships, find seams. This tells you where to cut. Without it, you are guessing at boundaries. Organizational alignment — Conway's Law works for you or against you. Align teams to services. If your team structure does not match your desired architecture, the communication overhead will pull the system back toward the org chart shape. Technical enablement — CI/CD, observability, self-service infra. Remove roadblocks. Teams cannot deploy independ...</aside>
+      </section>
+
+      <section>
+        <h2>Incremental Migration</h2>
+        <blockquote>"If you do a big-bang rewrite, the only thing you're guaranteed of is a big bang." — Martin Fowler</blockquote>
+<p>The big-bang rewrite fails because you spend months (or years) building a replacement system without user feedback, accumulating risk the entire time. When you finally flip the switch, everything breaks at once and there is no partial rollback. Incremental migration avoids this by delivering value continuously.</p>
+<p>Principles:</p>
+<ul>
+  <li>Chip away; extract one service at a time</li>
+  <li>Each step is small enough to learn from and roll back. If extracting the "Notifications" service goes wrong, you revert one routing rule and users are unaffected.</li>
+  <li><strong>It's not done until it's in production and being used</strong> — most lessons come from real traffic. Local testing and staging environments cannot replicate production load patterns, data volumes, or failure modes.</li>
+  <li>Separate deployment from release (deploy dark, validate, then release). This means the new service is running in production and processing shadow traffic before any user depends on it.</li>
+  <li>Mix migration work with feature delivery; don't create separate "migration" backlogs. If you isolate migration into a separate stream, it competes for priority and eventually gets deprioritized when business features demand attention.</li>
+</ul>
+
+        <aside class="notes">&quot;If you do a big-bang rewrite, the only thing you're guaranteed of is a big bang.&quot; — Martin Fowler The big-bang rewrite fails because you spend months (or years) building a replacement system without user feedback, accumulating risk the entire time. When you finally flip the switch, everything breaks at once and there is no partial rollback. Incremental migration avoids this by delivering value continuously. Principles: Chip away; extract one service at a time Each step is small enough to learn from and roll back. If extracting the &quot;Notifications&quot; service goes wrong, you revert one routing rule and users are unaffected. It's not done until it's in production and being used — most lessons come from real traffic. Local testing and staging environments cannot replicate production load pattern...</aside>
+      </section>
+
+      <section>
+        <h2>Where to Start: Domain Model First</h2>
+        <ol>
+  <li>Develop a high-level domain model (Event Storming is excellent for this).</li>
+  <li>Map bounded contexts and their relationships.</li>
+  <li>Assess each context on two axes:</li>
+</ol>
+<div class="mermaid">
+quadrantChart
+    title Prioritization Quadrant
+    x-axis "Low Benefit" --> "High Benefit"
+    y-axis "Hard to Extract" --> "Easy to Extract"
+    quadrant-1 "Start here"
+    quadrant-2 "Easy but low value"
+    quadrant-3 "Hard and low value"
+    quadrant-4 "Valuable but hard"
+</div>
+
+        <aside class="notes">Develop a high-level domain model (Event Storming is excellent for this). Map bounded contexts and their relationships. Assess each context on two axes:</aside>
+      </section>
+
+      <section>
+        <p>The quadrant helps you avoid two traps: (1) picking the hardest thing first and failing publicly, which kills organizational momentum, and (2) picking easy things that deliver no business value, which causes leadership to question the investment.</p>
+<ul>
+  <li><strong>Ease of extraction</strong>: few inbound dependencies = easier; lots of upstream consumers = harder. A bounded context that five other systems call into has a large "blast radius" if you get it wrong.</li>
+  <li><strong>Benefit of extraction</strong>: aligns with your stated goal (e.g., time-to-market improvement). If your goal is "faster deployment of pricing features," the Pricing context is high-benefit even if it is moderately hard.</li>
+</ul>
+<p>Pick 1-2 candidates from the "easy + high-benefit" quadrant. Revisit as you learn.</p>
+
+        <aside class="notes">The quadrant helps you avoid two traps: (1) picking the hardest thing first and failing publicly, which kills organizational momentum, and (2) picking easy things that deliver no business value, which causes leadership to question the investment. Ease of extraction: few inbound dependencies = easier; lots of upstream consumers = harder. A bounded context that five other systems call into has a large &quot;blast radius&quot; if you get it wrong. Benefit of extraction: aligns with your stated goal (e.g., time-to-market improvement). If your goal is &quot;faster deployment of pricing features,&quot; the Pricing context is high-benefit even if it is moderately hard. Pick 1-2 candidates from the &quot;easy + high-benefit&quot; quadrant. Revisit as you learn.</aside>
+      </section>
+
+      <section>
+        <h2>Team Structures and Conway's Law</h2>
+        <blockquote>"Any organization that designs a system will inevitably produce a design whose structure is a copy of the organization's communication structure." — Melvin Conway</blockquote>
+<p>This is not just an observation — it is a force. If your UI team, backend team, and DBA team must coordinate to deliver a feature, your architecture will have a UI layer, a backend layer, and a database layer. Microservices work best when teams own full vertical slices (from user interface to database) of a business capability.</p>
+<p>Traditional layered architectures (UI team / backend team / DBA team) reflect skill-based silos. Microservices work best with <strong>cross-functional, product-aligned teams</strong> that own vertical slices.</p>
+<p>Steps to realign:</p>
+<ol>
+  <li>List all delivery activities/responsibilities.</li>
+  <li>Map them to current teams (the "as-is" picture).</li>
+  <li>Define desired future state (6-12 months out). Do not try to reorganize overnight; that creates chaos and resentment.</li>
+  <li>Identify skill gaps — use self-assessment, not mandates. A backend developer who wants to learn infrastructure is more likely to succeed than one who is told they must.</li>
+  <li>Shift responsibilities incrementally (not overnight "you build it, you run it"). Gradually move operations responsibility to the owning team as they build confidence and tooling.</li>
+</ol>
+<blockquote>Kotter's 8-step change model applies: urgency, coalition, vision, communication, empowerment, quick wins, consolidation, anchoring. Organizational change fails when you skip steps — particularly urgency (people must understand why the current state is unsustainable) and quick wins (people need proof that the new approach works before fully committing).</blockquote>
+
+        <aside class="notes">&quot;Any organization that designs a system will inevitably produce a design whose structure is a copy of the organization's communication structure.&quot; — Melvin Conway This is not just an observation — it is a force. If your UI team, backend team, and DBA team must coordinate to deliver a feature, your architecture will have a UI layer, a backend layer, and a database layer. Microservices work best when teams own full vertical slices (from user interface to database) of a business capability. Traditional layered architectures (UI team / backend team / DBA team) reflect skill-based silos. Microservices work best with cross-functional, product-aligned teams that own vertical slices. Steps to realign: List all delivery activities/responsibilities. Map them to current teams (the &quot;as-is&quot; picture). D...</aside>
+      </section>
+
+      <section>
+        <h3>Reversible vs. Irreversible Decisions</h3>
+        <p>This distinction (from Jeff Bezos's "two-way door" mental model) prevents analysis paralysis. Most decisions in a migration can be undone cheaply, so spending weeks debating them wastes time that could be spent learning by doing.</p>
+<table>
+<thead><tr><th></th><th>Irreversible (Type 1)</th><th>Reversible (Type 2)</th></tr></thead>
+<tbody>
+<tr><td><strong>Examples</strong></td><td>Choosing a primary language; splitting a database permanently</td><td>Picking a proxy; internal API shape; deployment tooling</td></tr>
+<tr><td><strong>Approach</strong></td><td>Deliberate, consultative, slow</td><td>Fast, delegated, trust the team closest to the problem</td></tr>
+<tr><td><strong>Cost of being wrong</strong></td><td>High</td><td>Low — roll back cheaply</td></tr>
+</tbody></table>
+<p>Most decisions during migration are <strong>Type 2</strong>. Don't treat them all like Type 1 or progress stalls. Teams that require architecture review boards for every decision move at the speed of their slowest reviewer.</p>
+<blockquote>"Make mistakes where the cost is lowest: on the whiteboard." Sketch service boundaries, trace use cases across them, look for chatty coupling or circular dependencies. A 30-minute whiteboard session revealing that two proposed services would call each other 50 times per request saves months of refactoring.</blockquote>
+
+        <aside class="notes">This distinction (from Jeff Bezos's &quot;two-way door&quot; mental model) prevents analysis paralysis. Most decisions in a migration can be undone cheaply, so spending weeks debating them wastes time that could be spent learning by doing. Most decisions during migration are Type 2. Don't treat them all like Type 1 or progress stalls. Teams that require architecture review boards for every decision move at the speed of their slowest reviewer. &quot;Make mistakes where the cost is lowest: on the whiteboard.&quot; Sketch service boundaries, trace use cases across them, look for chatty coupling or circular dependencies. A 30-minute whiteboard session revealing that two proposed services would call each other 50 times per request saves months of refactoring.</aside>
+      </section>
+
+      <section>
+        <h2>Measuring Success</h2>
+        <p><strong>Quantitative</strong> (depends on goal):</p>
+<ul>
+  <li>Cycle time, deployment frequency, failure rate (if goal = time-to-market)</li>
+  <li>Latency percentiles, throughput, cost-per-request (if goal = scale)</li>
+  <li>MTTR, incident count (if goal = robustness)</li>
+</ul>
+<p><strong>Qualitative</strong>:</p>
+<ul>
+  <li>Developer happiness, sense of empowerment</li>
+  <li>Qualitative retro feedback — "Are people overwhelmed or energized?"</li>
+</ul>
+<p>Both kinds matter. Numbers without context mislead (deployment frequency went up, but so did incident count). Feelings without numbers are not actionable ("it feels faster" does not justify continued investment to a CFO).</p>
+<p>Build regular checkpoints:</p>
+<ol>
+  <li>Restate the goal.</li>
+  <li>Review metrics.</li>
+  <li>Gather qualitative feedback.</li>
+  <li>Decide whether to continue, pivot, or stop. The option to stop is real and healthy — if the migration is not delivering on its promise, the courageous choice is to pause and reassess.</li>
+</ol>
+
+        <aside class="notes">Quantitative (depends on goal): Cycle time, deployment frequency, failure rate (if goal = time-to-market) Latency percentiles, throughput, cost-per-request (if goal = scale) MTTR, incident count (if goal = robustness) Qualitative: Developer happiness, sense of empowerment Qualitative retro feedback — &quot;Are people overwhelmed or energized?&quot; Both kinds matter. Numbers without context mislead (deployment frequency went up, but so did incident count). Feelings without numbers are not actionable (&quot;it feels faster&quot; does not justify continued investment to a CFO). Build regular checkpoints: Restate the goal. Review metrics. Gather qualitative feedback. Decide whether to continue, pivot, or stop. The option to stop is real and healthy — if the migration is not delivering on its promise, the courage...</aside>
+      </section>
+
+      <section>
+        <h2>Modernization Relevance</h2>
+        <p>For legacy mainframe-to-cloud migrations:</p>
+<ul>
+  <li>Apply the <strong>three questions</strong> before writing a single line of code. "Because the CTO said so" is not a strategy. A clear goal (e.g., "reduce batch processing window from 8 hours to 2 hours") gives you a north star for every decision.</li>
+  <li>A COBOL monolith is often a <strong>black-box</strong> type — you may not be able to refactor it internally, so pattern selection matters (Strangler Fig works without source changes).</li>
+  <li>Use <strong>Event Storming</strong> with business stakeholders to surface domain knowledge trapped in tribal lore. Mainframes often have decades of accumulated logic that no single person fully understands — collaborative modeling brings it to light.</li>
+  <li>Start with the bounded context that has the fewest inbound dependencies (often batch/reporting subsystems). These are "low blast radius" — if something goes wrong, fewer systems are affected.</li>
+  <li>Align new cloud-native teams around the extracted services; don't just remap the old org chart. The old organization was shaped by the monolith; the new organization should be shaped by the target architecture.</li>
+</ul>
+
+        <aside class="notes">For legacy mainframe-to-cloud migrations: Apply the three questions before writing a single line of code. &quot;Because the CTO said so&quot; is not a strategy. A clear goal (e.g., &quot;reduce batch processing window from 8 hours to 2 hours&quot;) gives you a north star for every decision. A COBOL monolith is often a black-box type — you may not be able to refactor it internally, so pattern selection matters (Strangler Fig works without source changes). Use Event Storming with business stakeholders to surface domain knowledge trapped in tribal lore. Mainframes often have decades of accumulated logic that no single person fully understands — collaborative modeling brings it to light. Start with the bounded context that has the fewest inbound dependencies (often batch/reporting subsystems). These are &quot;low blas...</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>No goal = no migration. Articulate business outcomes before choosing microservices.</li>
+  <li>Always ask: "Have I considered simpler alternatives?"</li>
+  <li>When microservices are wrong: unclear domain, early-stage startup, customer-deployed software, no reason.</li>
+  <li>Domain model is prerequisite; use Event Storming to build shared understanding fast.</li>
+  <li>Prioritize by combining ease-of-extraction with business-benefit axes.</li>
+  <li>Conway's Law is an active force — reshape teams to match desired architecture.</li>
+  <li>Incremental migration + regular checkpoints beats big-bang every time.</li>
+  <li>Most migration decisions are reversible — treat them that way and move fast.</li>
+  <li>Measure both numbers and feelings; include qualitative signals in your checkpoint reviews.</li>
+</ul>
+<p>← Prev: Just Enough Microservices · Index · Next: Splitting the Monolith →</p>
+
+        <aside class="notes">No goal = no migration. Articulate business outcomes before choosing microservices. Always ask: &quot;Have I considered simpler alternatives?&quot; When microservices are wrong: unclear domain, early-stage startup, customer-deployed software, no reason. Domain model is prerequisite; use Event Storming to build shared understanding fast. Prioritize by combining ease-of-extraction with business-benefit axes. Conway's Law is an active force — reshape teams to match desired architecture. Incremental migration + regular checkpoints beats big-bang every time. Most migration decisions are reversible — treat them that way and move fast. Measure both numbers and feelings; include qualitative signals in your checkpoint reviews. ← Prev: Just Enough Microservices · Index · Next: Splitting the Monolith →</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/02-planning-migration-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

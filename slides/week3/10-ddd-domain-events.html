@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>10 - DDD: Domain Events</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>10 - DDD: Domain Events</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Domain-Driven Design Distilled</em> — Vaughn Vernon, Ch. 6–7</p>
+        <aside class="notes">This lesson covers: 10 - DDD: Domain Events. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Domain-Driven Design Distilled</em> — Vaughn Vernon, Ch. 6–7</blockquote>
+
+        <aside class="notes">Source: Domain-Driven Design Distilled — Vaughn Vernon, Ch. 6–7</aside>
+      </section>
+
+      <section>
+        <h2>Domain Events Defined</h2>
+        <p>A domain event is a record of <strong>something significant that happened in the domain</strong>. It is a fact — immutable, past-tense, and meaningful to domain experts (not just developers).</p>
+<ul>
+  <li>It represents a state transition that the business cares about. Not every database write is a domain event — only the transitions that have business meaning. <code>RowInserted</code> is not a domain event; <code>PolicyIssued</code> is.</li>
+  <li>It is named in the <strong>Ubiquitous Language</strong> of the bounded context that produced it. A domain expert should recognize the event name and immediately understand what happened.</li>
+  <li>It is not a command (imperative). It is a notification (declarative, past tense). A command says "do this" and can be rejected; an event says "this happened" and is a historical fact.</li>
+</ul>
+
+        <aside class="notes">A domain event is a record of something significant that happened in the domain. It is a fact — immutable, past-tense, and meaningful to domain experts (not just developers). It represents a state transition that the business cares about. Not every database write is a domain event — only the transitions that have business meaning. RowInserted is not a domain event; PolicyIssued is. It is named in the Ubiquitous Language of the bounded context that produced it. A domain expert should recognize the event name and immediately understand what happened. It is not a command (imperative). It is a notification (declarative, past tense). A command says &quot;do this&quot; and can be rejected; an event says &quot;this happened&quot; and is a historical fact.</aside>
+      </section>
+
+      <section>
+        <h2>Naming Convention</h2>
+        <p>Always <strong>past tense</strong>. The event already happened. This is important because it communicates that the event is a fact that cannot be undone — consumers can react to it but cannot prevent it. If you see a present-tense name, it is probably a command masquerading as an event.</p>
+<table>
+<thead><tr><th>Domain</th><th>Event Examples</th></tr></thead>
+<tbody>
+<tr><td>Insurance</td><td><code>PolicyIssued</code>, <code>ClaimFiled</code>, <code>ClaimApproved</code>, <code>PremiumCalculated</code></td></tr>
+<tr><td>E-commerce</td><td><code>OrderPlaced</code>, <code>PaymentReceived</code>, <code>ItemShipped</code>, <code>RefundIssued</code></td></tr>
+<tr><td>Banking</td><td><code>AccountOpened</code>, <code>FundsTransferred</code>, <code>OverdraftTriggered</code></td></tr>
+<tr><td>HR</td><td><code>EmployeeHired</code>, <code>LeaveRequested</code>, <code>LeaveApproved</code></td></tr>
+</tbody></table>
+<blockquote>If you can't name it in past tense with a domain noun, it's probably not a domain event. "DatabaseUpdated" fails this test — it describes a technical operation, not a domain occurrence.</blockquote>
+
+        <aside class="notes">Always past tense. The event already happened. This is important because it communicates that the event is a fact that cannot be undone — consumers can react to it but cannot prevent it. If you see a present-tense name, it is probably a command masquerading as an event. If you can't name it in past tense with a domain noun, it's probably not a domain event. &quot;DatabaseUpdated&quot; fails this test — it describes a technical operation, not a domain occurrence.</aside>
+      </section>
+
+      <section>
+        <h2>How Domain Events Enable Eventual Consistency</h2>
+        <p>Domain events are the <strong>mechanism</strong> that makes Rule 4 of aggregates work (eventual consistency across aggregates). Without events, you would need distributed transactions to keep multiple aggregates in sync. With events, each aggregate operates independently and reacts to notifications from others.</p>
+<div class="mermaid">
+sequenceDiagram
+    participant OA as Order Aggregate
+    participant Bus as Event Bus
+    participant IA as Inventory Aggregate
+    participant NA as Notification Aggregate
+
+    OA->>OA: place order (transaction 1)
+    OA->>Bus: publish OrderPlaced
+    Bus->>IA: OrderPlaced
+    IA->>IA: reserve stock (transaction 2)
+    Bus->>NA: OrderPlaced
+    NA->>NA: send confirmation (transaction 3)
+</div>
+
+        <aside class="notes">Domain events are the mechanism that makes Rule 4 of aggregates work (eventual consistency across aggregates). Without events, you would need distributed transactions to keep multiple aggregates in sync. With events, each aggregate operates independently and reacts to notifications from others.</aside>
+      </section>
+
+      <section>
+        <p>Each aggregate reacts in its own transaction. No distributed transactions. No 2PC. If Inventory fails, Order doesn't roll back — you handle it with compensation (saga pattern). This is fundamentally different from the monolith approach where all three operations would be in one database transaction — it trades immediate consistency for independent scalability.</p>
+
+        <aside class="notes">Each aggregate reacts in its own transaction. No distributed transactions. No 2PC. If Inventory fails, Order doesn't roll back — you handle it with compensation (saga pattern). This is fundamentally different from the monolith approach where all three operations would be in one database transaction — it trades immediate consistency for independent scalability.</aside>
+      </section>
+
+      <section>
+        <h2>Domain Events as Integration Events</h2>
+        <p>Domain events cross bounded context boundaries to become <strong>integration events</strong>. The distinction matters because domain events contain internal model details while integration events must be carefully designed for external consumption.</p>
+<table>
+<thead><tr><th>Scope</th><th>Name</th><th>Audience</th><th>Transport</th></tr></thead>
+<tbody>
+<tr><td>Within a bounded context</td><td>Domain event</td><td>Other aggregates in the same context</td><td>In-process event dispatcher</td></tr>
+<tr><td>Across bounded contexts</td><td>Integration event</td><td>Other services/contexts</td><td>Message broker (Kafka, SNS, EventBridge)</td></tr>
+</tbody></table>
+<p>When a domain event leaves its context, it often needs <strong>translation</strong>:</p>
+<ul>
+  <li>Strip internal implementation details. Consumers do not need to know your database IDs, internal status codes, or implementation-specific fields.</li>
+  <li>Add context that external consumers need. The event might need enrichment (customer name, order total) that was implicit within the originating context but is needed by consumers.</li>
+  <li>Version the schema for backward compatibility. Once published, an event schema is a contract — you cannot change it without considering all consumers.</li>
+</ul>
+<div class="mermaid">
+flowchart LR
+    subgraph Context_A[Policy Context]
+        DE[Domain Event:<br/>PolicyIssued]
+    end
+    subgraph Translation[ACL / Event Gateway]
+        IE[Integration Event:<br/>policy.issued.v2]
+    end
+    subgraph Context_B[Billing Context]
+        Handler[Event Handler:<br/>Create invoice]
+    end
+    DE --> Translation
+    Translation --> IE
+    IE --> Handler
+</div>
+
+        <aside class="notes">Domain events cross bounded context boundaries to become integration events. The distinction matters because domain events contain internal model details while integration events must be carefully designed for external consumption. When a domain event leaves its context, it often needs translation: Strip internal implementation details. Consumers do not need to know your database IDs, internal status codes, or implementation-specific fields. Add context that external consumers need. The event might need enrichment (customer name, order total) that was implicit within the originating context but is needed by consumers. Version the schema for backward compatibility. Once published, an event schema is a contract — you cannot change it without considering all consumers.</aside>
+      </section>
+
+      <section>
+        <p>The translation layer (which may be part of an ACL or a dedicated event gateway) transforms internal domain events into stable, versioned integration events suitable for external consumption.</p>
+
+        <aside class="notes">The translation layer (which may be part of an ACL or a dedicated event gateway) transforms internal domain events into stable, versioned integration events suitable for external consumption.</aside>
+      </section>
+
+      <section>
+        <h2>Event Payload Design</h2>
+        <p>What goes in the event payload:</p>
+<table>
+<thead><tr><th>Include</th><th>Exclude</th></tr></thead>
+<tbody>
+<tr><td>Aggregate ID that produced it</td><td>Internal implementation details</td></tr>
+<tr><td>Timestamp of occurrence</td><td>Mutable state that may change before consumer reads it</td></tr>
+<tr><td>Key facts the consumer needs to act</td><td>Entire aggregate state dump</td></tr>
+<tr><td>Correlation/causation IDs</td><td>Sensitive PII (unless encrypted/tokenized)</td></tr>
+<tr><td>Schema version</td><td>Consumer-specific formatting</td></tr>
+</tbody></table>
+
+        <aside class="notes">What goes in the event payload:</aside>
+      </section>
+
+      <section>
+        <h3>Thin vs Fat Events</h3>
+        <p>This is a fundamental design trade-off. The choice affects coupling, latency, and system resilience:</p>
+<table>
+<thead><tr><th>Style</th><th>Payload</th><th>Trade-off</th></tr></thead>
+<tbody>
+<tr><td><strong>Thin</strong></td><td>Just the aggregate ID + event type</td><td>Consumer must call back for details. Low coupling, higher latency.</td></tr>
+<tr><td><strong>Fat</strong></td><td>All relevant data included</td><td>Consumer is self-sufficient. Higher coupling to schema, but faster processing.</td></tr>
+</tbody></table>
+<p>Thin events create temporal coupling (the consumer must be able to reach the producer at read-time). Fat events create schema coupling (the consumer depends on the event's data structure). Neither is universally better.</p>
+<blockquote><strong>Pragmatic default:</strong> include enough data for the most common consumer to act without a callback. Don't include everything. For <code>OrderPlaced</code>, include the order total, customer ID, and item count — but not the full item catalog details.</blockquote>
+
+        <aside class="notes">This is a fundamental design trade-off. The choice affects coupling, latency, and system resilience: Thin events create temporal coupling (the consumer must be able to reach the producer at read-time). Fat events create schema coupling (the consumer depends on the event's data structure). Neither is universally better. Pragmatic default: include enough data for the most common consumer to act without a callback. Don't include everything. For OrderPlaced, include the order total, customer ID, and item count — but not the full item catalog details.</aside>
+      </section>
+
+      <section>
+        <h2>Event Storming Preview</h2>
+        <p>Event Storming (covered in detail in Day 11) is a collaborative modeling technique that starts from domain events:</p>
+<ol>
+  <li>Identify domain events (orange stickies).</li>
+  <li>Identify commands that trigger them (blue stickies).</li>
+  <li>Identify aggregates that handle the commands (yellow stickies).</li>
+  <li>Identify bounded contexts (group related events).</li>
+</ol>
+<p>Domain events are the <strong>primary artifact</strong> that connects DDD modeling to Event Storming workshops. Starting from events is powerful because domain experts naturally think in terms of "what happens" rather than "what data structures exist."</p>
+
+        <aside class="notes">Event Storming (covered in detail in Day 11) is a collaborative modeling technique that starts from domain events: Identify domain events (orange stickies). Identify commands that trigger them (blue stickies). Identify aggregates that handle the commands (yellow stickies). Identify bounded contexts (group related events). Domain events are the primary artifact that connects DDD modeling to Event Storming workshops. Starting from events is powerful because domain experts naturally think in terms of &quot;what happens&quot; rather than &quot;what data structures exist.&quot;</aside>
+      </section>
+
+      <section>
+        <h2>Acceleration &amp; Management Tools (Ch. 7)</h2>
+        <p>Vernon discusses tools for accelerating DDD adoption:</p>
+
+        <aside class="notes">Vernon discusses tools for accelerating DDD adoption:</aside>
+      </section>
+
+      <section>
+        <h3>Event Storming</h3>
+        <p>Collaborative workshop for discovering bounded contexts, aggregates, and events. Fast (hours, not weeks). Involves domain experts + developers. The output is not a formal specification but a shared mental model that aligns the team.</p>
+
+        <aside class="notes">Collaborative workshop for discovering bounded contexts, aggregates, and events. Fast (hours, not weeks). Involves domain experts + developers. The output is not a formal specification but a shared mental model that aligns the team.</aside>
+      </section>
+
+      <section>
+        <h3>Impact Mapping</h3>
+        <p>Links business goals to software features:</p>
+<ul>
+  <li><strong>Goal</strong> → <strong>Actors</strong> → <strong>Impacts</strong> → <strong>Deliverables</strong></li>
+  <li>Helps identify which bounded contexts serve which business outcomes. This prevents building technically interesting things that do not serve business goals.</li>
+</ul>
+
+        <aside class="notes">Links business goals to software features: Goal → Actors → Impacts → Deliverables Helps identify which bounded contexts serve which business outcomes. This prevents building technically interesting things that do not serve business goals.</aside>
+      </section>
+
+      <section>
+        <h3>Modeling Techniques</h3>
+        <ul>
+  <li><strong>Event-Command-Aggregate</strong> flow: the backbone of tactical modeling. An actor issues a Command, an Aggregate handles it and emits an Event. This chain describes every state change in the system.</li>
+  <li><strong>Specification by Example:</strong> concrete scenarios that validate the model. "Given a customer with $500 credit limit, when they place an order for $600, then the order is rejected."</li>
+  <li><strong>Whirlpool process:</strong> iterative modeling — model, validate, refine, repeat. Domain models improve through cycles of use and feedback.</li>
+</ul>
+
+        <aside class="notes">Event-Command-Aggregate flow: the backbone of tactical modeling. An actor issues a Command, an Aggregate handles it and emits an Event. This chain describes every state change in the system. Specification by Example: concrete scenarios that validate the model. &quot;Given a customer with $500 credit limit, when they place an order for $600, then the order is rejected.&quot; Whirlpool process: iterative modeling — model, validate, refine, repeat. Domain models improve through cycles of use and feedback.</aside>
+      </section>
+
+      <section>
+        <h2>Connection to Broader Architecture</h2>
+        <p>Domain events are the foundation for several architectural patterns. Understanding this connection reveals why investing in good event design pays dividends across multiple concerns:</p>
+<table>
+<thead><tr><th>Pattern</th><th>How domain events connect</th></tr></thead>
+<tbody>
+<tr><td><strong>CDC (Change Data Capture)</strong></td><td>Database changes emitted as events — a technical implementation of domain events</td></tr>
+<tr><td><strong>Outbox Pattern</strong></td><td>Domain events stored in an outbox table, then reliably published. Guarantees at-least-once delivery.</td></tr>
+<tr><td><strong>Saga / Process Manager</strong></td><td>Domain events trigger saga steps. <code>OrderPlaced</code> → reserve inventory → <code>InventoryReserved</code> → charge card → ...</td></tr>
+<tr><td><strong>CQRS</strong></td><td>Domain events update read models. Write side publishes events; read side projects them into query-optimized views.</td></tr>
+<tr><td><strong>Event Sourcing</strong></td><td>Domain events ARE the persistence model. State = replay of all events.</td></tr>
+</tbody></table>
+<p>The Outbox Pattern deserves special mention: it solves the problem of "how do I atomically commit a database change AND publish an event?" You write the event to an outbox table in the same transaction as the domain change, then a separate process reads the outbox and publishes to the broker. This guarantees the event is published if and only if the change was committed.</p>
+<div class="mermaid">
+flowchart TD
+    Cmd[Command: PlaceOrder] --> Agg[Order Aggregate]
+    Agg --> DE[Domain Event: OrderPlaced]
+    DE --> Outbox[Outbox Table]
+    Outbox --> Broker[Message Broker]
+    Broker --> Saga[Saga: Order Fulfillment]
+    Broker --> CQRS[Read Model Projection]
+    Broker --> Analytics[Analytics Pipeline]
+</div>
+
+        <aside class="notes">Domain events are the foundation for several architectural patterns. Understanding this connection reveals why investing in good event design pays dividends across multiple concerns: The Outbox Pattern deserves special mention: it solves the problem of &quot;how do I atomically commit a database change AND publish an event?&quot; You write the event to an outbox table in the same transaction as the domain change, then a separate process reads the outbox and publishes to the broker. This guarantees the event is published if and only if the change was committed.</aside>
+      </section>
+
+      <section>
+        <p>This diagram shows the full flow: a command is handled by an aggregate, which produces a domain event, which is stored in an outbox, published to a broker, and consumed by multiple downstream concerns. The event is the single pivot point that connects writes to reads, orchestration, and analytics.</p>
+
+        <aside class="notes">This diagram shows the full flow: a command is handled by an aggregate, which produces a domain event, which is stored in an outbox, published to a broker, and consumed by multiple downstream concerns. The event is the single pivot point that connects writes to reads, orchestration, and analytics.</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Domain events = immutable facts about what happened, named in past tense using Ubiquitous Language.</li>
+  <li>They are the mechanism for eventual consistency between aggregates (each reacts in its own transaction).</li>
+  <li>When crossing bounded context boundaries, domain events become integration events — translated, versioned, and transported via messaging.</li>
+  <li>Payload design matters: include enough for consumers to act, not so much that you create tight coupling.</li>
+  <li>Domain events connect to CDC, outbox, sagas, CQRS, and event sourcing — they're the glue of event-driven architecture.</li>
+  <li>Event Storming uses domain events as its primary modeling artifact — making events the bridge between business understanding and technical implementation.</li>
+</ul>
+
+        <aside class="notes">Domain events = immutable facts about what happened, named in past tense using Ubiquitous Language. They are the mechanism for eventual consistency between aggregates (each reacts in its own transaction). When crossing bounded context boundaries, domain events become integration events — translated, versioned, and transported via messaging. Payload design matters: include enough for consumers to act, not so much that you create tight coupling. Domain events connect to CDC, outbox, sagas, CQRS, and event sourcing — they're the glue of event-driven architecture. Event Storming uses domain events as its primary modeling artifact — making events the bridge between business understanding and technical implementation.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/10-ddd-domain-events-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Transactions</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Transactions</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>A product manager asks you why two users who simultaneously tried to register the same username both got a success message, but one ended up with a different username. Your database is running at the default "Read Committed" isolation level. Explain what happened and how you'd fix it.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Read Committed doesn't prevent phantoms or write skew — two concurrent transactions can both check "username not taken" and both insert</li>
+  <li>This is a phantom read + write skew pattern: the condition checked (username availability) is invalidated by a concurrent insert</li>
+  <li>Fix options: unique constraint at the DB level (most robust), serializable isolation, or explicit locking on a "usernames" table</li>
+  <li>A unique constraint is the simplest and most performant solution — the DB rejects the duplicate at insert time</li>
+  <li>Explain why the application-level check-then-insert pattern is inherently racy without proper isolation</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Thinking Read Committed prevents all concurrency issues</li>
+  <li>Not recognizing this as a phantom/write-skew problem</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Read Committed only prevents dirty reads and dirty writes — it does NOT prevent two transactions from simultaneously checking "is this username taken?" and both finding it available. Both proceed to insert, and without a unique constraint, both succeed. The fix is simple: add a UNIQUE constraint on the username column. The database will reject one insert at the storage level regardless of isolation. If the application needs to handle this gracefully, catch the constraint violation and prompt the user for an alternative. Relying on application-level "check then insert" without constraints is always a race condition under concurrent load.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>Your e-commerce platform has a "flash sale" feature. During a recent sale, the inventory count for a popular item went negative — 500 units were sold but only 200 existed. The team is using read-modify-write cycles to decrement inventory. Diagnose and fix.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>This is the classic lost-update problem: multiple transactions read the same count, compute count-1, and write — overwriting each other</li>
+  <li>Read-modify-write without protection allows N concurrent decrements to all read "200" and write "199"</li>
+  <li>Fix 1: Atomic update — <code>UPDATE inventory SET count = count - 1 WHERE count > 0</code></li>
+  <li>Fix 2: SELECT FOR UPDATE to lock the row during the read-modify-write cycle</li>
+  <li>Fix 3: Compare-and-set — <code>UPDATE ... WHERE count = [previously-read-value]</code> with retry on failure</li>
+  <li>Explain why Snapshot Isolation alone doesn't prevent this (it protects reads but not concurrent write-modify-write)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting "just use transactions" without specifying isolation level or locking strategy</li>
+  <li>Not understanding that standard isolation levels below Serializable allow lost updates</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a textbook lost-update scenario. Multiple concurrent transactions read inventory=200, compute 199, and write 199 — each believing it was the only one decrementing. The simplest fix is an atomic update: <code>UPDATE inventory SET count = count - 1 WHERE item_id = ? AND count > 0</code>. This executes atomically in the database — no application-level read-modify-write needed. The <code>WHERE count > 0</code> clause prevents going negative. If business logic is more complex, use <code>SELECT ... FOR UPDATE</code> to lock the inventory row, read the count, validate, and update within a single transaction. This serializes access to that row.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>Your hospital scheduling system allows doctors to go off-call. The invariant is "at least one doctor must always be on call." Two doctors simultaneously request to go off-call, and the system lets both through, leaving zero on call. What concurrency phenomenon is this, and how would you architect a solution?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>This is write skew — two transactions read overlapping data (count of on-call doctors), then make decisions that together violate an invariant</li>
+  <li>Neither transaction writes to the same row (each updates their own record), so row-level locking doesn't help</li>
+  <li>Standard isolation levels below Serializable don't prevent write skew</li>
+  <li>Solution 1: Materializing the conflict — create a "schedule lock" row and SELECT FOR UPDATE on it</li>
+  <li>Solution 2: Serializable isolation (SSI in PostgreSQL detects the cycle and aborts one transaction)</li>
+  <li>Solution 3: Application-level distributed lock on the "off-call decision" operation</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Confusing write skew with lost updates (lost updates involve the same row)</li>
+  <li>Suggesting row-level locking on the doctor's own record (doesn't prevent the concurrent read of the aggregate count)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is write skew — the trickiest concurrency anomaly. Each doctor reads "2 doctors on call," concludes it's safe to go off-duty, and updates their own row. Neither writes to the same row, so row-level locks are useless. The cleanest fix is materializing the conflict: create a dedicated "on-call-schedule" row (or table) that both transactions must SELECT FOR UPDATE before making changes. This forces serialization through a shared lock point. Alternatively, use Serializable Snapshot Isolation (PostgreSQL 9.1+), which detects that both transactions' reads would be invalidated by the other's write and aborts one. The key insight is that the conflict is at the logical/invariant level, not the row level.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>A stakeholder asks you to explain why your financial transfer system needs Serializable isolation when "all the other services use Read Committed and work fine." How do you make the case?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Financial transfers involve multi-row operations where invariants (total balance conservation) must hold</li>
+  <li>Read Committed allows read skew (inconsistent snapshots), lost updates, write skew, and phantoms</li>
+  <li>A balance transfer that reads Account A and Account B must see a consistent snapshot — Read Committed doesn't guarantee this</li>
+  <li>The cost of a financial anomaly (money lost, regulatory violation) far exceeds the performance cost of Serializable</li>
+  <li>Acknowledge the performance trade-off and suggest Serializable only for the financial paths, not the entire application</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not being able to articulate specific anomalies that Read Committed allows</li>
+  <li>Suggesting Serializable for everything without acknowledging the performance impact</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Read Committed works for most services because they do simple single-row operations where the allowed anomalies (read skew, lost updates, write skew) either don't apply or are acceptable. Financial transfers are different: debit one account and credit another. With Read Committed, a concurrent report could see the debit but not the credit (read skew), showing money vanishing. Concurrent transfers could suffer lost updates on the same account. Write skew could allow overdrafts. The cost of getting this wrong — regulatory fines, reconciliation failures, customer trust — far exceeds the ~20-30% performance hit of Serializable. I'd apply Serializable only to the financial transfer paths, not globally, to contain the performance impact.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>Your team wants to use Redis (single-threaded, serial execution) for a high-volume leaderboard service. A colleague argues that serial execution can't possibly handle your throughput. Under what conditions is serial execution viable, and when would you advise against it?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Serial execution works when transactions are short (microseconds) and data fits in memory</li>
+  <li>Redis achieves 100K+ ops/sec because each operation is simple and in-memory — no disk I/O</li>
+  <li>Serial execution fails when transactions require disk I/O, network calls, or complex computation</li>
+  <li>A leaderboard with simple ZADD/ZRANGE operations is an ideal fit for serial execution</li>
+  <li>Contrast with a transaction that needs to call an external API or perform a complex calculation — serial execution would bottleneck</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Dismissing serial execution without understanding that throughput depends on per-transaction duration, not just concurrency</li>
+  <li>Not recognizing that Redis-style serial execution is specifically for in-memory, sub-millisecond operations</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Serial execution is viable when transactions are extremely short and entirely in-memory. Redis processes 100K-500K operations per second on a single thread because each ZADD or ZRANGE completes in microseconds with no I/O waits. For a leaderboard — increment scores, fetch top-N — this is ideal. Serial execution becomes unviable when transactions require disk access, network calls, or significant computation (anything that would block the single thread and stall all other transactions). I'd advise against it for operations like "update the leaderboard AND call a notification API" — the network call would block everything. Keep the serial-execution path to pure in-memory data manipulation and handle external calls asynchronously.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>During a code review, you notice a colleague is using Snapshot Isolation and assumes it prevents all concurrency bugs. They have a booking system where users check availability then insert a reservation. What vulnerability are you concerned about, and how would you address it?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Snapshot Isolation does NOT prevent write skew or phantoms for writes</li>
+  <li>The "check availability then book" pattern is vulnerable to phantoms: two users both see "available" and both book</li>
+  <li>Snapshot Isolation protects reads (consistent snapshot) but not concurrent write decisions based on those reads</li>
+  <li>Fix: SELECT FOR UPDATE on the time slot (or a materializing row), serializable isolation, or optimistic concurrency with conflict detection at commit</li>
+  <li>Explain the specific vulnerability: both transactions see the same consistent snapshot showing the slot as available</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Believing Snapshot Isolation is equivalent to Serializable</li>
+  <li>Not understanding the phantom problem in the booking context</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd be concerned about phantoms and write skew in the booking flow. With Snapshot Isolation, two concurrent transactions both read "time slot available" from their consistent snapshots, then both insert a reservation. Neither sees the other's insert (it hasn't committed yet), so both succeed — double-booking. Snapshot Isolation protects reads but doesn't prevent this write-based conflict. I'd fix it with: (1) a unique constraint on (resource_id, time_slot) so the DB rejects the duplicate, (2) SELECT FOR UPDATE on a "slot availability" row to serialize access, or (3) upgrading to Serializable Snapshot Isolation (PostgreSQL SSI), which detects this pattern and aborts one transaction. The unique constraint is the most defensive — it works regardless of isolation level.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>Your system uses optimistic concurrency with Serializable Snapshot Isolation (SSI). During a load test, you observe a 40% transaction abort rate. The product team is concerned about user experience. What's happening and how do you address it?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>SSI is optimistic — it proceeds without locks but aborts transactions whose read premises are invalidated by concurrent commits</li>
+  <li>High abort rates indicate high contention — many transactions reading and writing the same data</li>
+  <li>Options: reduce transaction scope (read less, write less), partition hot data, use explicit locking (2PL) for high-contention paths</li>
+  <li>Application must handle aborts gracefully with automatic retry + exponential backoff</li>
+  <li>Consider whether some transactions can be restructured to reduce read-write overlap</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Recommending switching to 2PL globally without acknowledging it introduces deadlocks and lower throughput</li>
+  <li>Not understanding that SSI abort rates are a function of contention level</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>SSI's optimistic approach means transactions proceed without blocking but get aborted at commit if their reads were invalidated. A 40% abort rate means extreme contention — many transactions are touching the same data. I'd address this in layers: (1) reduce transaction scope — perhaps the transaction reads more than it needs to, widening the conflict window; (2) partition hot data so fewer transactions compete; (3) for the highest-contention operations, consider switching those specific paths to explicit locking (SELECT FOR UPDATE) which blocks instead of aborting — better UX at the cost of some throughput; (4) ensure the application retries aborted transactions automatically with backoff. SSI is optimal for low-to-moderate contention; for hot-spot operations, pessimistic locking may actually be better.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>A developer argues that since your service uses database transactions, you don't need idempotency keys for your API. Explain why they're wrong.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Transactions guarantee atomicity WITHIN the database, but the client-server interaction is not transactional</li>
+  <li>Scenario: transaction commits successfully, but the response is lost (network blip) — client never receives the ack</li>
+  <li>Client retries the request — now you have a duplicate operation (e.g., double charge)</li>
+  <li>The database sees two separate, valid transactions — it has no idea one is a retry</li>
+  <li>Idempotency keys allow the server to detect "I already processed this" and return the cached result</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Believing database transactions make network interactions reliable</li>
+  <li>Not understanding the gap between "committed in DB" and "acknowledged to client"</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Transactions guarantee all-or-nothing within the database, but they don't protect the network between the client and the server. Consider: the client sends a "charge $50" request, the transaction commits successfully, but the HTTP response is lost due to a network blip. The client sees a timeout, assumes failure, and retries. The database happily processes a second, perfectly valid "charge $50" transaction — it has no memory of the first being "the same operation." Idempotency keys solve this: the client attaches a unique ID to each logical operation, and the server checks "have I already processed key=abc123?" before executing. If yes, return the stored result. This closes the gap that transactions alone cannot cover.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>You're designing a reporting system that runs complex analytical queries spanning millions of rows. These queries take 30-60 seconds. Should they run against the production database? What isolation concerns arise?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Long-running analytical queries on production can block writers (under 2PL) or hold MVCC snapshots that prevent vacuum/cleanup</li>
+  <li>Snapshot Isolation is ideal for analytics: the query sees a consistent point-in-time snapshot without blocking writes</li>
+  <li>Run analytics against a read replica to avoid impacting production write performance</li>
+  <li>Without Snapshot Isolation, a 60-second query may see inconsistent data (read skew) as rows change mid-query</li>
+  <li>Consider dedicated OLAP stores (data warehouse) for heavy analytical workloads</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Running long queries on the primary without considering impact on write throughput</li>
+  <li>Not recognizing that Read Committed allows read skew during long-running queries</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Long analytical queries should NOT run against the production primary — they hold resources for 30-60 seconds, which under 2PL would block concurrent writes, and under MVCC holds old row versions preventing cleanup. I'd run them against a read replica configured with Snapshot Isolation, which gives the query a consistent point-in-time view without blocking anything. Read Committed would be insufficient — during a 60-second scan, other transactions modify data, causing the query to see an inconsistent mix of before-and-after states (read skew). For heavy analytics, I'd consider replicating to a dedicated warehouse (Snowflake, BigQuery) where OLAP-optimized engines handle these workloads without any production impact.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>Your team is split on whether to use application-level locking (Redis distributed lock) or database-level Serializable isolation to prevent double-spending in a wallet service. What are the trade-offs of each approach?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>Database Serializable: correct by construction (DB handles conflicts), but limited to single-DB transactions and has performance cost</li>
+  <li>Redis lock: works across services/databases, but introduces distributed systems failure modes (lock expiry during GC pause, split-brain)</li>
+  <li>Serializable has well-understood semantics — the DB guarantees safety; Redis locks require careful implementation (fencing tokens, TTL management)</li>
+  <li>If the wallet is in a single database, Serializable is simpler and safer</li>
+  <li>If the operation spans multiple services, you may need the distributed lock, but must add fencing tokens</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Treating Redis locks as equivalent to database transactions in terms of safety guarantees</li>
+  <li>Not mentioning the clock/GC pause vulnerability of distributed locks without fencing tokens</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>If the wallet lives in a single database, I'd strongly prefer Serializable isolation — the DB guarantees correctness without any application complexity, handling all edge cases internally. The ~20% throughput reduction is a known, bounded cost. Redis distributed locks are necessary when the operation spans multiple systems (e.g., check balance in DB A, charge in DB B), but they're fundamentally less safe: a GC pause can cause the lock to expire while the holder still thinks it's active, leading to concurrent access. If you must use Redis locks, add fencing tokens — a monotonically increasing number that downstream services validate, rejecting operations from expired lock holders. For a single-DB wallet, though, Serializable is simpler, safer, and battle-tested.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

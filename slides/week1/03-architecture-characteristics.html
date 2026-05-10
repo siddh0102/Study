@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>03 - Architecture Characteristics (&quot;-ilities&quot;)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>03 - Architecture Characteristics (&quot;-ilities&quot;)</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 4–7</p>
+        <aside class="notes">This lesson covers: 03 - Architecture Characteristics (&quot;-ilities&quot;). Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 4–7</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 4–7</aside>
+      </section>
+
+      <section>
+        <h2>What Is an Architecture Characteristic?</h2>
+        <p>A property the system must have, distinct from its <em>features</em>. Three criteria — must satisfy <strong>all three</strong>:</p>
+<ol>
+  <li><strong>Non-domain.</strong> Not "process insurance claims," but the <em>qualities</em> of how it does so. Features describe what the system does for users; characteristics describe how well it does it under various conditions.</li>
+  <li><strong>Influences structure.</strong> Picking it changes the architecture (e.g. high availability => replication, redundancy). If a quality attribute doesn't force any structural change, it's not truly an architecture characteristic — it's just a development concern handled within the existing structure.</li>
+  <li><strong>Critical to success.</strong> Not aspirational — the system fails without it. "Nice to have" qualities don't count. If the system would still succeed without it, it's not a driving characteristic.</li>
+</ol>
+<blockquote>Industry calls these "-ilities," "non-functional requirements," "quality attributes." Same thing.</blockquote>
+<p>The distinction between features and characteristics matters because they compete for attention. Stakeholders naturally focus on features ("I want the system to send email notifications") while architects must surface the hidden characteristics ("those notifications must arrive within 30 seconds of the triggering event, even under peak load"). Characteristics are the requirements nobody writes down until the system fails to meet them.</p>
+
+        <aside class="notes">A property the system must have, distinct from its features. Three criteria — must satisfy all three: Non-domain. Not &quot;process insurance claims,&quot; but the qualities of how it does so. Features describe what the system does for users; characteristics describe how well it does it under various conditions. Influences structure. Picking it changes the architecture (e.g. high availability =&gt; replication, redundancy). If a quality attribute doesn't force any structural change, it's not truly an architecture characteristic — it's just a development concern handled within the existing structure. Critical to success. Not aspirational — the system fails without it. &quot;Nice to have&quot; qualities don't count. If the system would still succeed without it, it's not a driving characteristic. Industry calls the...</aside>
+      </section>
+
+      <section>
+        <h2>Categories</h2>
+        <div class="mermaid">
+flowchart TD
+    AC[Architecture<br/>Characteristics]
+    AC --> O[Operational<br/>runtime behavior]
+    AC --> S[Structural<br/>code-quality concerns]
+    AC --> CC[Cross-cutting<br/>broad constraints]
+
+    O --> O1[Availability]
+    O --> O2[Performance]
+    O --> O3[Scalability]
+    O --> O4[Recoverability]
+    O --> O5[Reliability]
+    O --> O6[Robustness]
+
+    S --> S1[Configurability]
+    S --> S2[Extensibility]
+    S --> S3[Deployability]
+    S --> S4[Maintainability]
+    S --> S5[Testability]
+    S --> S6[Portability]
+
+    CC --> CC1[Security]
+    CC --> CC2[Accessibility]
+    CC --> CC3[Archivability]
+    CC --> CC4[Authentication / Authorization]
+    CC --> CC5[Privacy / Compliance]
+</div>
+
+        <aside class="notes">This slide covers: Categories</aside>
+      </section>
+
+      <section>
+        <p>The three categories reflect who typically cares about them. <strong>Operational</strong> characteristics (availability, scalability) are what ops teams monitor at 3 AM. <strong>Structural</strong> characteristics (maintainability, testability) are what developers feel daily as they make changes. <strong>Cross-cutting</strong> characteristics (security, compliance) span both worlds and often come from external mandates (regulations, industry standards). Understanding the category helps you identify the right stakeholders to consult when defining targets.</p>
+
+        <aside class="notes">The three categories reflect who typically cares about them. Operational characteristics (availability, scalability) are what ops teams monitor at 3 AM. Structural characteristics (maintainability, testability) are what developers feel daily as they make changes. Cross-cutting characteristics (security, compliance) span both worlds and often come from external mandates (regulations, industry standards). Understanding the category helps you identify the right stakeholders to consult when defining targets.</aside>
+      </section>
+
+      <section>
+        <h2>Identifying the Right Characteristics</h2>
+        <p>Sources, in order of usefulness:</p>
+<ol>
+  <li><strong>Domain concerns.</strong> "Annuity payouts must clear within 24 hours" => recoverability + auditability. Domain experts often express characteristics implicitly in the language of their business. The architect's job is to translate "we can't afford downtime during month-end close" into "availability > 99.9% during the last 3 business days of each month."</li>
+  <li><strong>Explicit requirements.</strong> Anything labeled "the system shall..." These are the easy ones — someone already wrote them down. But beware: explicit requirements often over-specify (asking for 99.99% when 99.9% would suffice) or under-specify (stating no performance targets at all).</li>
+  <li><strong>Implicit/holistic.</strong> Industry context — financial services => security, audit; consumer SaaS => scalability, performance. These are the characteristics nobody mentions because "everyone knows" they matter. A healthcare system that doesn't mention HIPAA compliance in its requirements still must comply.</li>
+</ol>
+
+        <aside class="notes">Sources, in order of usefulness: Domain concerns. &quot;Annuity payouts must clear within 24 hours&quot; =&gt; recoverability + auditability. Domain experts often express characteristics implicitly in the language of their business. The architect's job is to translate &quot;we can't afford downtime during month-end close&quot; into &quot;availability &gt; 99.9% during the last 3 business days of each month.&quot; Explicit requirements. Anything labeled &quot;the system shall...&quot; These are the easy ones — someone already wrote them down. But beware: explicit requirements often over-specify (asking for 99.99% when 99.9% would suffice) or under-specify (stating no performance targets at all). Implicit/holistic. Industry context — financial services =&gt; security, audit; consumer SaaS =&gt; scalability, performance. These are the characte...</aside>
+      </section>
+
+      <section>
+        <h3>The &quot;Top 7&quot; Rule</h3>
+        <div class="mermaid">
+flowchart LR
+    A[Long list<br/>of -ilities] --> B[Pick top 7<br/>by criticality]
+    B --> C[Pick top 3<br/>by criticality]
+</div>
+<p>More than 7 and you can't optimize for any of them. Force-rank and accept the cuts.</p>
+<p>This constraint exists because architecture characteristics conflict with each other (see below). Trying to maximize all of them simultaneously results in analysis paralysis and an architecture that excels at nothing. Picking 3 as primary drivers gives you clear decision criteria: when two options conflict, the one that better serves your top 3 wins. The remaining 4 in your "top 7" are secondary — you'll accommodate them where possible but won't sacrifice primary characteristics for them.</p>
+
+        <aside class="notes">More than 7 and you can't optimize for any of them. Force-rank and accept the cuts. This constraint exists because architecture characteristics conflict with each other (see below). Trying to maximize all of them simultaneously results in analysis paralysis and an architecture that excels at nothing. Picking 3 as primary drivers gives you clear decision criteria: when two options conflict, the one that better serves your top 3 wins. The remaining 4 in your &quot;top 7&quot; are secondary — you'll accommodate them where possible but won't sacrifice primary characteristics for them.</aside>
+      </section>
+
+      <section>
+        <h2>Operational vs Structural — Pick Your Fights</h2>
+        <p>Most characteristics <strong>conflict</strong>:</p>
+<table>
+<thead><tr><th>If you maximize...</th><th>...you typically sacrifice</th></tr></thead>
+<tbody>
+<tr><td>Performance</td><td>Scalability, simplicity</td></tr>
+<tr><td>Security</td><td>Performance, usability</td></tr>
+<tr><td>Availability</td><td>Cost, consistency</td></tr>
+<tr><td>Configurability</td><td>Simplicity, security</td></tr>
+</tbody></table>
+<p>These conflicts aren't bugs in the theory — they reflect genuine physical and organizational constraints. High availability requires redundancy, which costs money and introduces consistency challenges (CAP theorem). High security requires encryption and validation, which adds latency. High configurability requires abstraction layers, which add complexity and attack surface. Accepting these trade-offs explicitly is better than discovering them in production.</p>
+<blockquote>"Highest" is not a strategy. "Higher than X under conditions Y" is. Saying "we need high performance" is meaningless. Saying "we need p95 response time under 200ms for the checkout flow during Black Friday traffic (10x normal)" is actionable.</blockquote>
+
+        <aside class="notes">Most characteristics conflict: These conflicts aren't bugs in the theory — they reflect genuine physical and organizational constraints. High availability requires redundancy, which costs money and introduces consistency challenges (CAP theorem). High security requires encryption and validation, which adds latency. High configurability requires abstraction layers, which add complexity and attack surface. Accepting these trade-offs explicitly is better than discovering them in production. &quot;Highest&quot; is not a strategy. &quot;Higher than X under conditions Y&quot; is. Saying &quot;we need high performance&quot; is meaningless. Saying &quot;we need p95 response time under 200ms for the checkout flow during Black Friday traffic (10x normal)&quot; is actionable.</aside>
+      </section>
+
+      <section>
+        <h2>Measuring Characteristics</h2>
+        <p>You can't govern what you can't measure. Map each characteristic to a concrete metric:</p>
+<table>
+<thead><tr><th>Characteristic</th><th>Example metric</th></tr></thead>
+<tbody>
+<tr><td>Performance</td><td>p99 < 200 ms</td></tr>
+<tr><td>Availability</td><td>99.95% / month</td></tr>
+<tr><td>Scalability</td><td>10x traffic with linear cost</td></tr>
+<tr><td>Deployability</td><td>< 15 min lead time, < 1% rollback rate</td></tr>
+<tr><td>Maintainability</td><td>Cyclomatic complexity < 10 per method</td></tr>
+<tr><td>Testability</td><td>> 80% line coverage, mutation score > 60%</td></tr>
+<tr><td>Elasticity</td><td>Auto-scale within 60 s of load spike</td></tr>
+</tbody></table>
+<p>The table shows that every abstract "-ility" can be made concrete and measurable. Without metrics, "availability" is a wish. With metrics, it becomes a contract you can verify, alert on, and hold teams accountable to. The specific numbers will vary per system — the discipline of defining them is what matters.</p>
+
+        <aside class="notes">You can't govern what you can't measure. Map each characteristic to a concrete metric: The table shows that every abstract &quot;-ility&quot; can be made concrete and measurable. Without metrics, &quot;availability&quot; is a wish. With metrics, it becomes a contract you can verify, alert on, and hold teams accountable to. The specific numbers will vary per system — the discipline of defining them is what matters.</aside>
+      </section>
+
+      <section>
+        <h3>Fitness Functions</h3>
+        <p>A <strong>fitness function</strong> is automated verification of a characteristic. It runs in CI like a test.</p>
+<p>The term comes from evolutionary computing — a fitness function evaluates how "fit" an organism is for its environment. In architecture, it evaluates how well the system satisfies a characteristic. The key insight is that characteristics degrade silently unless continuously verified. Code reviews catch obvious violations, but automated fitness functions catch the subtle drift that accumulates over months.</p>
+<ul>
+  <li><strong>Atomic:</strong> check one characteristic in isolation (e.g. "no domain class imports a UI class"). These are fast, cheap, and targeted. They protect a single architectural rule.</li>
+  <li><strong>Holistic:</strong> combine multiple (e.g. canary deploy + latency budget + error budget). These verify that the system as a whole still meets its operational targets. They're more expensive to run but catch interactions between characteristics.</li>
+</ul>
+<blockquote>Examples: ArchUnit for layering rules, k6 for performance, Chaos toolkit for resilience.</blockquote>
+
+        <aside class="notes">A fitness function is automated verification of a characteristic. It runs in CI like a test. The term comes from evolutionary computing — a fitness function evaluates how &quot;fit&quot; an organism is for its environment. In architecture, it evaluates how well the system satisfies a characteristic. The key insight is that characteristics degrade silently unless continuously verified. Code reviews catch obvious violations, but automated fitness functions catch the subtle drift that accumulates over months. Atomic: check one characteristic in isolation (e.g. &quot;no domain class imports a UI class&quot;). These are fast, cheap, and targeted. They protect a single architectural rule. Holistic: combine multiple (e.g. canary deploy + latency budget + error budget). These verify that the system as a whole still m...</aside>
+      </section>
+
+      <section>
+        <h2>The Architecture Quantum (Ch. 7)</h2>
+        <p>This is the load-bearing concept for microservices granularity. It answers the question: "What is the smallest unit that can have its own architecture characteristics?"</p>
+<blockquote><strong>Architecture quantum</strong> = an independently deployable artifact with high functional cohesion, high static coupling <strong>inside</strong>, and <strong>synchronous dynamic coupling</strong> to other quanta only via well-defined contracts.</blockquote>
+<p>Equivalently: <em>the smallest piece you can deploy and run with its own characteristics.</em></p>
+<p>The word "quantum" here means "indivisible unit" (from physics). If two components must be deployed together, scale together, or fail together, they are the same quantum — regardless of how the team has drawn the diagram. This concept cuts through wishful thinking about service boundaries.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Q1[Quantum: Policy]
+        P[Policy service]
+        PD[(Policy DB)]
+        P --- PD
+    end
+    subgraph Q2[Quantum: Claims]
+        C[Claims service]
+        CD[(Claims DB)]
+        C --- CD
+    end
+    Q1 -. async events .-> Q2
+</div>
+
+        <aside class="notes">This is the load-bearing concept for microservices granularity. It answers the question: &quot;What is the smallest unit that can have its own architecture characteristics?&quot; Architecture quantum = an independently deployable artifact with high functional cohesion, high static coupling inside, and synchronous dynamic coupling to other quanta only via well-defined contracts. Equivalently: the smallest piece you can deploy and run with its own characteristics. The word &quot;quantum&quot; here means &quot;indivisible unit&quot; (from physics). If two components must be deployed together, scale together, or fail together, they are the same quantum — regardless of how the team has drawn the diagram. This concept cuts through wishful thinking about service boundaries.</aside>
+      </section>
+
+      <section>
+        <p>Notice that each quantum contains both its service logic AND its data store. The database is inside the quantum boundary because the service cannot function without it — they share a deployment and failure domain.</p>
+
+        <aside class="notes">Notice that each quantum contains both its service logic AND its data store. The database is inside the quantum boundary because the service cannot function without it — they share a deployment and failure domain.</aside>
+      </section>
+
+      <section>
+        <h3>Why It Matters</h3>
+        <ul>
+  <li>Each quantum can have <strong>different</strong> characteristics. Claims may need 99.99% availability; reporting may need 99.5%. This is the primary benefit of distributed architectures — you can invest in expensive characteristics (like extreme availability) only where the business demands them.</li>
+  <li>A monolith is <strong>one</strong> quantum — every characteristic is forced to the strictest. If any part of a monolith requires 99.99% availability, the entire monolith must achieve it, even the admin reports that nobody uses on weekends.</li>
+  <li>If two services share a synchronous data store, they are the <strong>same</strong> quantum, regardless of how they were drawn on the diagram. This is the most common mistake in "microservices" architectures — teams draw separate boxes but share a database, creating a distributed monolith with all the costs of both approaches and the benefits of neither.</li>
+</ul>
+<blockquote><strong>Litmus test for "is this really a microservice?"</strong> Can it be deployed, scaled, and fail independently? If no, it's part of the same quantum.</blockquote>
+
+        <aside class="notes">Each quantum can have different characteristics. Claims may need 99.99% availability; reporting may need 99.5%. This is the primary benefit of distributed architectures — you can invest in expensive characteristics (like extreme availability) only where the business demands them. A monolith is one quantum — every characteristic is forced to the strictest. If any part of a monolith requires 99.99% availability, the entire monolith must achieve it, even the admin reports that nobody uses on weekends. If two services share a synchronous data store, they are the same quantum, regardless of how they were drawn on the diagram. This is the most common mistake in &quot;microservices&quot; architectures — teams draw separate boxes but share a database, creating a distributed monolith with all the costs of bo...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/03-architecture-characteristics-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>08 - Microkernel (Plug-in) Architecture</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>08 - Microkernel (Plug-in) Architecture</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 12</p>
+        <aside class="notes">This lesson covers: 08 - Microkernel (Plug-in) Architecture. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 12</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 12</aside>
+      </section>
+
+      <section>
+        <h2>Topology</h2>
+        <p>A small <strong>core system</strong> plus independent <strong>plug-ins</strong>. The core defines the contract; plug-ins implement it.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Core
+        C[Core System<br/>minimal, stable]
+        R[(Plug-in Registry)]
+        C --- R
+    end
+    P1[Plug-in A] -- registered via --> R
+    P2[Plug-in B] -- registered via --> R
+    P3[Plug-in C] -- registered via --> R
+</div>
+<p>The fundamental insight: separate the parts that change frequently (plug-ins) from the parts that should remain stable (core). The core provides the scaffolding — lifecycle management, plug-in discovery, shared services — while plug-ins provide the actual varied behavior. This separation means you can evolve, add, or remove plug-ins without touching the core, and the core can be hardened and stabilized because it changes rarely.</p>
+
+        <aside class="notes">A small core system plus independent plug-ins. The core defines the contract; plug-ins implement it. The fundamental insight: separate the parts that change frequently (plug-ins) from the parts that should remain stable (core). The core provides the scaffolding — lifecycle management, plug-in discovery, shared services — while plug-ins provide the actual varied behavior. This separation means you can evolve, add, or remove plug-ins without touching the core, and the core can be hardened and stabilized because it changes rarely.</aside>
+      </section>
+
+      <section>
+        <p>Plug-ins are independent of each other and of the core's internal logic. A plug-in knows about the core's contract (the interface it must implement), but it knows nothing about other plug-ins. This independence is what makes the architecture so extensible — adding a new plug-in requires zero changes to existing plug-ins.</p>
+
+        <aside class="notes">Plug-ins are independent of each other and of the core's internal logic. A plug-in knows about the core's contract (the interface it must implement), but it knows nothing about other plug-ins. This independence is what makes the architecture so extensible — adding a new plug-in requires zero changes to existing plug-ins.</aside>
+      </section>
+
+      <section>
+        <h2>Real-World Examples</h2>
+        <ul>
+  <li><strong>IDEs:</strong> Eclipse, IntelliJ, VS Code (the editor is the core, language support / Git / linters are plug-ins). The core provides text editing, file management, and extension points. Each language extension adds syntax highlighting, code completion, and debugging without modifying the editor itself.</li>
+  <li><strong>Browsers</strong> (extensions). Chrome's core handles rendering, networking, and tab management. Extensions hook into defined extension points to modify behavior (ad blocking, password management, developer tools).</li>
+  <li><strong>Insurance / claims engines</strong> with rule-based add-ons per jurisdiction. The core processes claims through a standard workflow. Each state or country adds plug-ins with its own regulatory rules, tax calculations, and compliance checks.</li>
+  <li><strong>WordPress, Jenkins, Photoshop.</strong> WordPress core handles content management; themes and plug-ins add everything from e-commerce to SEO. Jenkins core handles pipeline execution; plug-ins add integrations with every CI/CD tool imaginable.</li>
+</ul>
+<blockquote>Microkernel is the answer to "we have a stable core but customer-specific or jurisdiction-specific variations." Whenever you see "the same basic process, but with N different rule sets / configurations / extensions," think microkernel.</blockquote>
+
+        <aside class="notes">IDEs: Eclipse, IntelliJ, VS Code (the editor is the core, language support / Git / linters are plug-ins). The core provides text editing, file management, and extension points. Each language extension adds syntax highlighting, code completion, and debugging without modifying the editor itself. Browsers (extensions). Chrome's core handles rendering, networking, and tab management. Extensions hook into defined extension points to modify behavior (ad blocking, password management, developer tools). Insurance / claims engines with rule-based add-ons per jurisdiction. The core processes claims through a standard workflow. Each state or country adds plug-ins with its own regulatory rules, tax calculations, and compliance checks. WordPress, Jenkins, Photoshop. WordPress core handles content manag...</aside>
+      </section>
+
+      <section>
+        <h2>Plug-in Connection Patterns</h2>
+        <p>How the core talks to its plug-ins varies based on isolation needs, performance requirements, and language constraints.</p>
+<table>
+<thead><tr><th>Connection</th><th>When to use</th></tr></thead>
+<tbody>
+<tr><td><strong>In-process</strong> (linked library)</td><td>Simple, fast, but plug-ins share crash domain</td></tr>
+<tr><td><strong>Out-of-process via REST/messaging</strong></td><td>Isolation, language independence, slower</td></tr>
+<tr><td><strong>Contract-based</strong> (interface + registry)</td><td>Default — strong typing</td></tr>
+<tr><td><strong>Adapter pattern</strong></td><td>Plug-in expects different contract than core provides</td></tr>
+</tbody></table>
+<p><strong>In-process</strong> means plug-ins are loaded as libraries (DLLs, JARs) into the same process. Method calls are nanosecond-fast, but a buggy plug-in can crash the entire application. <strong>Out-of-process</strong> means plug-ins run as separate processes or services. Calls go over the network (or IPC), providing full crash isolation and language independence — a Python plug-in can serve a Java core. The trade-off is latency and operational complexity.</p>
+<div class="mermaid">
+flowchart LR
+    Core --> Adapter --> ThirdParty[3rd-party plug-in]
+</div>
+<p>The adapter pattern appears when you need to integrate a third-party plug-in that wasn't designed for your core's contract. The adapter translates between your expected interface and the plug-in's actual interface — a thin compatibility shim that keeps the third-party code unchanged.</p>
+
+        <aside class="notes">How the core talks to its plug-ins varies based on isolation needs, performance requirements, and language constraints. In-process means plug-ins are loaded as libraries (DLLs, JARs) into the same process. Method calls are nanosecond-fast, but a buggy plug-in can crash the entire application. Out-of-process means plug-ins run as separate processes or services. Calls go over the network (or IPC), providing full crash isolation and language independence — a Python plug-in can serve a Java core. The trade-off is latency and operational complexity. The adapter pattern appears when you need to integrate a third-party plug-in that wasn't designed for your core's contract. The adapter translates between your expected interface and the plug-in's actual interface — a thin compatibility shim that ke...</aside>
+      </section>
+
+      <section>
+        <h2>Plug-in Registry</h2>
+        <p>The <strong>single source of truth</strong> for what plug-ins exist, their version, contract, and how to invoke them.</p>
+<p>Stored anywhere from a config file to a discovery service. This is the core's only knowledge of plug-ins. The registry decouples the core from specific plug-in implementations. The core asks the registry "what plug-in handles jurisdiction=California?" and the registry returns the appropriate plug-in reference. This means deploying a new plug-in is a registry update, not a core change. In simple systems, the registry is a JSON config file read at startup. In sophisticated systems, it's a dynamic service that supports hot-loading plug-ins at runtime.</p>
+
+        <aside class="notes">The single source of truth for what plug-ins exist, their version, contract, and how to invoke them. Stored anywhere from a config file to a discovery service. This is the core's only knowledge of plug-ins. The registry decouples the core from specific plug-in implementations. The core asks the registry &quot;what plug-in handles jurisdiction=California?&quot; and the registry returns the appropriate plug-in reference. This means deploying a new plug-in is a registry update, not a core change. In simple systems, the registry is a JSON config file read at startup. In sophisticated systems, it's a dynamic service that supports hot-loading plug-ins at runtime.</aside>
+      </section>
+
+      <section>
+        <h2>When to Use</h2>
+        <p>✅ Product-style applications with clear customer-extensible features. If your customers need to customize behavior without modifying your source code, microkernel gives them a safe extension mechanism. ✅ Rule engines (insurance underwriting, tax calculation, compliance per region). The core provides the calculation framework; each jurisdiction's rules are a plug-in. New regulations mean new plug-ins, not core changes. ✅ Tools that ship a stable core and let users add behavior (IDEs, design tools). The core rarely changes; the value is in the ecosystem of plug-ins that grow around it.</p>
+
+        <aside class="notes">✅ Product-style applications with clear customer-extensible features. If your customers need to customize behavior without modifying your source code, microkernel gives them a safe extension mechanism. ✅ Rule engines (insurance underwriting, tax calculation, compliance per region). The core provides the calculation framework; each jurisdiction's rules are a plug-in. New regulations mean new plug-ins, not core changes. ✅ Tools that ship a stable core and let users add behavior (IDEs, design tools). The core rarely changes; the value is in the ecosystem of plug-ins that grow around it.</aside>
+      </section>
+
+      <section>
+        <h2>When **Not** to Use</h2>
+        <p>❌ When all extensions need to share state with each other. Plug-in independence is the architecture's foundation. If plug-ins need to communicate with each other or share mutable state, you're fighting the architecture — consider event-driven or service-based instead. ❌ When dynamic plug-in addition is needed at runtime <em>and</em> requires distributed coordination — pick service-based instead. If adding a new plug-in requires coordinating state across multiple nodes in a cluster, the simple registry model breaks down. ❌ When the "core" itself isn't really stable. Microkernel assumes the core changes rarely. If you're still discovering what the core should do, the constant core changes will break plug-ins repeatedly. Stabilize first, then adopt microkernel.</p>
+
+        <aside class="notes">❌ When all extensions need to share state with each other. Plug-in independence is the architecture's foundation. If plug-ins need to communicate with each other or share mutable state, you're fighting the architecture — consider event-driven or service-based instead. ❌ When dynamic plug-in addition is needed at runtime and requires distributed coordination — pick service-based instead. If adding a new plug-in requires coordinating state across multiple nodes in a cluster, the simple registry model breaks down. ❌ When the &quot;core&quot; itself isn't really stable. Microkernel assumes the core changes rarely. If you're still discovering what the core should do, the constant core changes will break plug-ins repeatedly. Stabilize first, then adopt microkernel.</aside>
+      </section>
+
+      <section>
+        <h2>Star Ratings</h2>
+        <table>
+<thead><tr><th>Characteristic</th><th>Rating</th></tr></thead>
+<tbody>
+<tr><td>Cost</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Simplicity</td><td>⭐⭐⭐⭐</td></tr>
+<tr><td>Deployability</td><td>⭐⭐⭐</td></tr>
+<tr><td>Elasticity</td><td>⭐</td></tr>
+<tr><td>Evolutionary</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Fault tolerance</td><td>⭐⭐</td></tr>
+<tr><td>Modularity</td><td>⭐⭐⭐⭐</td></tr>
+<tr><td>Reliability</td><td>⭐⭐⭐</td></tr>
+<tr><td>Performance</td><td>⭐⭐⭐</td></tr>
+<tr><td>Scalability</td><td>⭐</td></tr>
+<tr><td>Testability</td><td>⭐⭐⭐⭐</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Star Ratings</aside>
+      </section>
+
+      <section>
+        <p><strong>Reads as:</strong> highest evolutionary score in the book — designed for change. Trade-off is operational scale (typically deployed as a single artifact).</p>
+<p>The 5-star evolutionary rating is microkernel's defining advantage: you can add entirely new capabilities by writing a plug-in, without modifying or redeploying the core. This makes it unmatched for systems that must adapt to frequent new requirements. The 1-star scores on elasticity and scalability reflect that the core + plug-ins typically deploy as a single process — you can't independently scale just one plug-in to handle more load (unless you adopt the out-of-process variant, which shifts toward service-based architecture).</p>
+
+        <aside class="notes">Reads as: highest evolutionary score in the book — designed for change. Trade-off is operational scale (typically deployed as a single artifact). The 5-star evolutionary rating is microkernel's defining advantage: you can add entirely new capabilities by writing a plug-in, without modifying or redeploying the core. This makes it unmatched for systems that must adapt to frequent new requirements. The 1-star scores on elasticity and scalability reflect that the core + plug-ins typically deploy as a single process — you can't independently scale just one plug-in to handle more load (unless you adopt the out-of-process variant, which shifts toward service-based architecture).</aside>
+      </section>
+
+      <section>
+        <h2>Bridge to Modernization</h2>
+        <p>Many legacy "rule engine" systems on mainframes (insurance, banking) are implicit microkernels. Re-architecting them often starts with: <em>make the contract explicit, modernize the core, leave the rules as plug-ins for now.</em></p>
+<p>The modernization path: (1) identify the implicit core/plug-in boundary in the legacy code, (2) define an explicit interface contract that plug-ins must implement, (3) rebuild the core on modern technology, (4) wrap existing rule logic as plug-ins behind the new contract, (5) incrementally rewrite individual plug-ins over time. This approach de-risks the migration because each plug-in can be modernized independently, and the legacy rules continue to function during the transition.</p>
+
+        <aside class="notes">Many legacy &quot;rule engine&quot; systems on mainframes (insurance, banking) are implicit microkernels. Re-architecting them often starts with: make the contract explicit, modernize the core, leave the rules as plug-ins for now. The modernization path: (1) identify the implicit core/plug-in boundary in the legacy code, (2) define an explicit interface contract that plug-ins must implement, (3) rebuild the core on modern technology, (4) wrap existing rule logic as plug-ins behind the new contract, (5) incrementally rewrite individual plug-ins over time. This approach de-risks the migration because each plug-in can be modernized independently, and the legacy rules continue to function during the transition.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/08-microkernel-architecture-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

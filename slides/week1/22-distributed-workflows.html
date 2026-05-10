@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>22 - Managing Distributed Workflows</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>22 - Managing Distributed Workflows</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Software Architecture: The Hard Parts</em>, Ch. 11 — "Managing Distributed Workflows"</p>
+        <aside class="notes">This lesson covers: 22 - Managing Distributed Workflows. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Software Architecture: The Hard Parts</em>, Ch. 11 — "Managing Distributed Workflows"</blockquote>
+
+        <aside class="notes">Source: Software Architecture: The Hard Parts, Ch. 11 — &quot;Managing Distributed Workflows&quot;</aside>
+      </section>
+
+      <section>
+        <h2>The Problem</h2>
+        <p>A single business operation (e.g., "place order") now spans multiple services. Who coordinates the steps? Who tracks state? Who handles partial failure?</p>
+<p>In a monolith, "place order" is one method call inside one transaction — if anything fails, the database rolls back everything atomically. Once you split into services, that single operation becomes a multi-step distributed process where each service commits independently. If step 3 fails after steps 1 and 2 already committed, you cannot just "rollback" — you need a strategy for undoing work that is already persisted.</p>
+<p>Two fundamental coordination styles exist: <strong>orchestration</strong> and <strong>choreography</strong>.</p>
+
+        <aside class="notes">A single business operation (e.g., &quot;place order&quot;) now spans multiple services. Who coordinates the steps? Who tracks state? Who handles partial failure? In a monolith, &quot;place order&quot; is one method call inside one transaction — if anything fails, the database rolls back everything atomically. Once you split into services, that single operation becomes a multi-step distributed process where each service commits independently. If step 3 fails after steps 1 and 2 already committed, you cannot just &quot;rollback&quot; — you need a strategy for undoing work that is already persisted. Two fundamental coordination styles exist: orchestration and choreography.</aside>
+      </section>
+
+      <section>
+        <h2>Orchestration</h2>
+        <p>A central <strong>orchestrator</strong> service directs the workflow. It knows the sequence, calls each participant, tracks state, and handles errors.</p>
+<p>Think of this like a conductor leading an orchestra — one person tells each section when to play, tracks the tempo, and handles mistakes by signaling adjustments. The musicians (services) do not need to know what the other sections are doing; they just respond to the conductor's cues.</p>
+<div class="mermaid">
+sequenceDiagram
+    participant O as Orchestrator
+    participant A as Inventory Service
+    participant B as Payment Service
+    participant C as Shipping Service
+
+    O->>A: Reserve inventory
+    A-->>O: reserved
+    O->>B: Charge card
+    B-->>O: charged
+    O->>C: Schedule shipment
+    C-->>O: scheduled
+    O->>O: Mark order complete
+</div>
+
+        <aside class="notes">A central orchestrator service directs the workflow. It knows the sequence, calls each participant, tracks state, and handles errors. Think of this like a conductor leading an orchestra — one person tells each section when to play, tracks the tempo, and handles mistakes by signaling adjustments. The musicians (services) do not need to know what the other sections are doing; they just respond to the conductor's cues.</aside>
+      </section>
+
+      <section>
+        <h3>Orchestration Advantages</h3>
+        <p>The key benefit is that all workflow logic lives in one place, making it straightforward to answer "what state is this order in?" and "what do I do when step 3 fails?" at any point.</p>
+<table>
+<thead><tr><th>Advantage</th><th>Why it matters</th></tr></thead>
+<tbody>
+<tr><td><strong>Centralized state</strong></td><td>One place to query "where is this order?"</td></tr>
+<tr><td><strong>Easier error handling</strong></td><td>Orchestrator knows what succeeded and what to compensate</td></tr>
+<tr><td><strong>Workflow visibility</strong></td><td>Logging/tracing is straightforward — the orchestrator is the single story</td></tr>
+<tr><td><strong>Explicit ordering</strong></td><td>Step sequence is declared in code, not emergent</td></tr>
+<tr><td><strong>Simpler testing</strong></td><td>Test the orchestrator; mock participants</td></tr>
+</tbody></table>
+
+        <aside class="notes">The key benefit is that all workflow logic lives in one place, making it straightforward to answer &quot;what state is this order in?&quot; and &quot;what do I do when step 3 fails?&quot; at any point.</aside>
+      </section>
+
+      <section>
+        <h3>Orchestration Disadvantages</h3>
+        <p>The fundamental weakness is fragility at the center — the orchestrator becomes the single throat to choke. It must be highly available and performant, or it becomes the weakest link in the entire system.</p>
+<table>
+<thead><tr><th>Disadvantage</th><th>Impact</th></tr></thead>
+<tbody>
+<tr><td><strong>Single point of failure</strong></td><td>Orchestrator dies = workflow stops</td></tr>
+<tr><td><strong>Coupling</strong></td><td>Orchestrator knows about every participant</td></tr>
+<tr><td><strong>Bottleneck</strong></td><td>All traffic funnels through one service</td></tr>
+<tr><td><strong>God service risk</strong></td><td>Over time, logic migrates into the orchestrator</td></tr>
+<tr><td><strong>Scalability ceiling</strong></td><td>Orchestrator must scale with total workflow volume</td></tr>
+</tbody></table>
+
+        <aside class="notes">The fundamental weakness is fragility at the center — the orchestrator becomes the single throat to choke. It must be highly available and performant, or it becomes the weakest link in the entire system.</aside>
+      </section>
+
+      <section>
+        <h2>Choreography</h2>
+        <p>No central coordinator. Each service <strong>reacts to events</strong> and emits new events. The workflow emerges from the event chain.</p>
+<p>Think of this like a dance at a wedding reception — nobody is directing the dancers. Each person reacts to the music and the people around them. The "dance" emerges organically. This is powerful for simple flows, but imagine trying to debug why someone tripped when there are 12 dancers and no choreographer watching.</p>
+<div class="mermaid">
+sequenceDiagram
+    participant A as Order Service
+    participant MQ as Event Bus
+    participant B as Inventory Service
+    participant C as Payment Service
+    participant D as Shipping Service
+
+    A->>MQ: OrderPlaced
+    MQ->>B: OrderPlaced
+    B->>MQ: InventoryReserved
+    MQ->>C: InventoryReserved
+    C->>MQ: PaymentCharged
+    MQ->>D: PaymentCharged
+    D->>MQ: ShipmentScheduled
+</div>
+
+        <aside class="notes">No central coordinator. Each service reacts to events and emits new events. The workflow emerges from the event chain. Think of this like a dance at a wedding reception — nobody is directing the dancers. Each person reacts to the music and the people around them. The &quot;dance&quot; emerges organically. This is powerful for simple flows, but imagine trying to debug why someone tripped when there are 12 dancers and no choreographer watching.</aside>
+      </section>
+
+      <section>
+        <h3>Choreography Advantages</h3>
+        <p>The key benefit is resilience through decentralization — no single service can bring down the whole workflow by crashing, and teams can add new steps without modifying existing services.</p>
+<table>
+<thead><tr><th>Advantage</th><th>Why it matters</th></tr></thead>
+<tbody>
+<tr><td><strong>Decoupling</strong></td><td>Services only know about events, not each other</td></tr>
+<tr><td><strong>No single point of failure</strong></td><td>No coordinator to crash</td></tr>
+<tr><td><strong>Independent scalability</strong></td><td>Each participant scales on its own</td></tr>
+<tr><td><strong>Easier to add steps</strong></td><td>New service subscribes to existing events</td></tr>
+<tr><td><strong>Better team autonomy</strong></td><td>Teams own their service's reaction logic</td></tr>
+</tbody></table>
+
+        <aside class="notes">The key benefit is resilience through decentralization — no single service can bring down the whole workflow by crashing, and teams can add new steps without modifying existing services.</aside>
+      </section>
+
+      <section>
+        <h3>Choreography Disadvantages</h3>
+        <p>The fundamental weakness is that the workflow is implicit — it exists only as the sum of individual event subscriptions. No single place shows you the whole picture, making debugging and error recovery significantly harder.</p>
+<table>
+<thead><tr><th>Disadvantage</th><th>Impact</th></tr></thead>
+<tbody>
+<tr><td><strong>Distributed state</strong></td><td>No single place to ask "what's the workflow status?"</td></tr>
+<tr><td><strong>Hard to debug</strong></td><td>Must correlate events across services to trace a flow</td></tr>
+<tr><td><strong>Error handling is complex</strong></td><td>Who triggers compensation? Everyone must know failure events.</td></tr>
+<tr><td><strong>Implicit ordering</strong></td><td>Sequence is emergent — easy to accidentally create cycles or deadlocks</td></tr>
+<tr><td><strong>Workflow changes are risky</strong></td><td>Changing event schemas ripples across subscribers</td></tr>
+</tbody></table>
+
+        <aside class="notes">The fundamental weakness is that the workflow is implicit — it exists only as the sum of individual event subscriptions. No single place shows you the whole picture, making debugging and error recovery significantly harder.</aside>
+      </section>
+
+      <section>
+        <h2>State Management in Distributed Workflows</h2>
+        <p>Regardless of style, you need to track workflow state. The diagram below shows a simple order workflow state machine — notice how the "happy path" goes straight down, but failure at any point triggers a backward compensation chain. Every distributed workflow has this dual-path nature.</p>
+<div class="mermaid">
+stateDiagram-v2
+    [*] --> Initiated
+    Initiated --> InventoryReserved
+    InventoryReserved --> PaymentCharged
+    PaymentCharged --> ShipmentScheduled
+    ShipmentScheduled --> Completed
+    InventoryReserved --> CompensatingPayment: payment failed
+    CompensatingPayment --> CompensatingInventory
+    CompensatingInventory --> Failed
+</div>
+
+        <aside class="notes">Regardless of style, you need to track workflow state. The diagram below shows a simple order workflow state machine — notice how the &quot;happy path&quot; goes straight down, but failure at any point triggers a backward compensation chain. Every distributed workflow has this dual-path nature.</aside>
+      </section>
+
+      <section>
+        <h3>State Ownership by Style</h3>
+        <p>Where state lives depends entirely on your coordination choice. This has direct implications for how you answer "where is order #12345 right now?" — a question operations teams ask constantly.</p>
+<table>
+<thead><tr><th>Style</th><th>Where state lives</th></tr></thead>
+<tbody>
+<tr><td><strong>Orchestration</strong></td><td>Orchestrator's database (explicit state column)</td></tr>
+<tr><td><strong>Choreography</strong></td><td>Distributed across services; reconstructed by querying or event sourcing</td></tr>
+<tr><td><strong>Hybrid</strong></td><td>Lightweight coordinator + event-driven steps</td></tr>
+</tbody></table>
+
+        <aside class="notes">Where state lives depends entirely on your coordination choice. This has direct implications for how you answer &quot;where is order #12345 right now?&quot; — a question operations teams ask constantly.</aside>
+      </section>
+
+      <section>
+        <h2>Hybrid Approaches</h2>
+        <p>Pure orchestration and pure choreography are extremes. Real systems blend them because each has sharp weaknesses that the other compensates for.</p>
+
+        <aside class="notes">Pure orchestration and pure choreography are extremes. Real systems blend them because each has sharp weaknesses that the other compensates for.</aside>
+      </section>
+
+      <section>
+        <h3>Pattern: Orchestration at Boundaries, Choreography Within</h3>
+        <p>This is the most common hybrid in large organizations. An orchestrator coordinates between major business domains (because cross-domain failures need centralized handling), but within each domain, services communicate via events (because the domain team wants autonomy and independent deployment).</p>
+<div class="mermaid">
+flowchart TD
+    O[Order Orchestrator] -->|command| Domain1[Fulfillment Domain]
+    O -->|command| Domain2[Payment Domain]
+    
+    subgraph Domain1[Fulfillment Domain - choreography]
+        F1[Warehouse Svc] -->|event| F2[Packing Svc]
+        F2 -->|event| F3[Shipping Svc]
+    end
+</div>
+<p><strong>When to use:</strong> Cross-domain coordination needs visibility (orchestrate), but within a domain, teams want autonomy (choreograph).</p>
+
+        <aside class="notes">This is the most common hybrid in large organizations. An orchestrator coordinates between major business domains (because cross-domain failures need centralized handling), but within each domain, services communicate via events (because the domain team wants autonomy and independent deployment). When to use: Cross-domain coordination needs visibility (orchestrate), but within a domain, teams want autonomy (choreograph).</aside>
+      </section>
+
+      <section>
+        <h3>Pattern: Saga Orchestrator with Event Notifications</h3>
+        <p>The orchestrator drives the workflow via commands, but participants also emit domain events for other interested parties. Best of both: directed flow + extensibility.</p>
+<p>For example, the orchestrator tells Payment Service to charge the card (command), and Payment Service both replies to the orchestrator AND publishes a <code>PaymentCharged</code> event that the Analytics Service subscribes to. The orchestrator controls the workflow; the events enable extension without modifying the orchestrator.</p>
+
+        <aside class="notes">The orchestrator drives the workflow via commands, but participants also emit domain events for other interested parties. Best of both: directed flow + extensibility. For example, the orchestrator tells Payment Service to charge the card (command), and Payment Service both replies to the orchestrator AND publishes a PaymentCharged event that the Analytics Service subscribes to. The orchestrator controls the workflow; the events enable extension without modifying the orchestrator.</aside>
+      </section>
+
+      <section>
+        <h2>Workflow State Machines</h2>
+        <p>Formalize workflows as <strong>finite state machines</strong>. This is not optional decoration — it is the single most important implementation technique for distributed workflows. Without an explicit state machine, your workflow logic becomes an untestable tangle of if/else branches and implicit assumptions.</p>
+<p>Benefits:</p>
+<ul>
+  <li>Every valid state and transition is explicit — impossible states are unrepresentable.</li>
+  <li>Invalid transitions are caught (defensive coding) — if code tries to move from PENDING to COMPLETED, the state machine rejects it.</li>
+  <li>Timeout handling: if stuck in a state too long, trigger compensation. Without explicit states, you cannot detect "stuck."</li>
+  <li>Auditability: state history shows exactly what happened and when for any given workflow instance.</li>
+</ul>
+<div class="mermaid">
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> RESERVING_INVENTORY: start
+    RESERVING_INVENTORY --> INVENTORY_RESERVED: success
+    RESERVING_INVENTORY --> FAILED: timeout/error
+    INVENTORY_RESERVED --> CHARGING_PAYMENT: proceed
+    CHARGING_PAYMENT --> PAYMENT_CHARGED: success
+    CHARGING_PAYMENT --> COMPENSATING_INVENTORY: failure
+    PAYMENT_CHARGED --> SCHEDULING_SHIPMENT: proceed
+    SCHEDULING_SHIPMENT --> COMPLETED: success
+    SCHEDULING_SHIPMENT --> COMPENSATING_PAYMENT: failure
+    COMPENSATING_PAYMENT --> COMPENSATING_INVENTORY: done
+    COMPENSATING_INVENTORY --> FAILED: done
+</div>
+
+        <aside class="notes">Formalize workflows as finite state machines. This is not optional decoration — it is the single most important implementation technique for distributed workflows. Without an explicit state machine, your workflow logic becomes an untestable tangle of if/else branches and implicit assumptions. Benefits: Every valid state and transition is explicit — impossible states are unrepresentable. Invalid transitions are caught (defensive coding) — if code tries to move from PENDING to COMPLETED, the state machine rejects it. Timeout handling: if stuck in a state too long, trigger compensation. Without explicit states, you cannot detect &quot;stuck.&quot; Auditability: state history shows exactly what happened and when for any given workflow instance.</aside>
+      </section>
+
+      <section>
+        <p>Implementation tips:</p>
+<ul>
+  <li>Store <code>current_state</code> in a workflow table. Each row is one workflow instance (e.g., one order).</li>
+  <li>Each transition is an <strong>atomic</strong> database update. This prevents two processes from advancing the same workflow simultaneously.</li>
+  <li>Use a <code>last_updated</code> timestamp to detect stuck workflows. A cron job or timer checks for workflows that have not transitioned within an expected window.</li>
+  <li>Idempotent transitions prevent duplicate processing. If the same "success" message arrives twice, the state machine ignores the second because it has already moved past that state.</li>
+</ul>
+
+        <aside class="notes">Implementation tips: Store current_state in a workflow table. Each row is one workflow instance (e.g., one order). Each transition is an atomic database update. This prevents two processes from advancing the same workflow simultaneously. Use a last_updated timestamp to detect stuck workflows. A cron job or timer checks for workflows that have not transitioned within an expected window. Idempotent transitions prevent duplicate processing. If the same &quot;success&quot; message arrives twice, the state machine ignores the second because it has already moved past that state.</aside>
+      </section>
+
+      <section>
+        <h2>Connection to Saga Patterns</h2>
+        <p>Sagas <strong>are</strong> distributed workflows with a specific error-handling strategy: <strong>compensating transactions</strong>. The orchestration/choreography choice directly determines your saga style:</p>
+<p>Understanding this connection is crucial: once you decide "we need orchestration" for a workflow, you have also decided that your saga will use a Saga Execution Coordinator (SEC). The decision is not made twice — the workflow coordination style and the saga style are the same decision.</p>
+<table>
+<thead><tr><th>Workflow style</th><th>Saga variant</th><th>Error handling</th></tr></thead>
+<tbody>
+<tr><td>Orchestration</td><td>Orchestrated saga</td><td>SEC (Saga Execution Coordinator) drives compensation</td></tr>
+<tr><td>Choreography</td><td>Choreographed saga</td><td>Each service listens for failure events and self-compensates</td></tr>
+</tbody></table>
+<p>Detailed deep dive in next note →.</p>
+
+        <aside class="notes">Sagas are distributed workflows with a specific error-handling strategy: compensating transactions. The orchestration/choreography choice directly determines your saga style: Understanding this connection is crucial: once you decide &quot;we need orchestration&quot; for a workflow, you have also decided that your saga will use a Saga Execution Coordinator (SEC). The decision is not made twice — the workflow coordination style and the saga style are the same decision. Detailed deep dive in next note →.</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li><strong>Orchestration</strong> = centralized control, simpler reasoning, fragile center. Best for complex multi-step workflows where error handling must be deterministic and visible.</li>
+  <li><strong>Choreography</strong> = decentralized resilience, harder debugging, emergent behavior. Best for simple event chains where team autonomy matters more than workflow visibility.</li>
+  <li>Neither is universally better — choose based on workflow complexity, team structure, and observability needs.</li>
+  <li>Hybrid is the pragmatic default in large systems: orchestrate across domains, choreograph within. This reflects how organizations actually work — cross-team coordination needs a single point of accountability, but intra-team work benefits from autonomy.</li>
+  <li>Always model your workflow as an explicit <strong>state machine</strong>, regardless of coordination style. This is the single biggest determinant of whether your distributed workflow will be operable in production.</li>
+  <li>State machines make timeout handling, compensation, and auditing tractable. Without them, you end up with workflows stuck in limbo that nobody can diagnose or recover.</li>
+  <li>The orchestration vs choreography decision is foundational — it determines your saga implementation style.</li>
+</ul>
+
+        <aside class="notes">Orchestration = centralized control, simpler reasoning, fragile center. Best for complex multi-step workflows where error handling must be deterministic and visible. Choreography = decentralized resilience, harder debugging, emergent behavior. Best for simple event chains where team autonomy matters more than workflow visibility. Neither is universally better — choose based on workflow complexity, team structure, and observability needs. Hybrid is the pragmatic default in large systems: orchestrate across domains, choreograph within. This reflects how organizations actually work — cross-team coordination needs a single point of accountability, but intra-team work benefits from autonomy. Always model your workflow as an explicit state machine, regardless of coordination style. This is the s...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/22-distributed-workflows-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

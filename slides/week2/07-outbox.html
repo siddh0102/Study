@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>07 - Transactional Outbox Pattern</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>07 - Transactional Outbox Pattern</h1>
+        <p style="font-size:0.7em;color:#8b949e;">microservices.io/patterns/data/transactional-outbox.html</p>
+        <aside class="notes">This lesson covers: 07 - Transactional Outbox Pattern. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> microservices.io/patterns/data/transactional-outbox.html</blockquote>
+
+        <aside class="notes">Source: microservices.io/patterns/data/transactional-outbox.html</aside>
+      </section>
+
+      <section>
+        <h2>The Dual-Write Problem</h2>
+        <p>A service often must do two things atomically:</p>
+<ol>
+  <li>Update its database.</li>
+  <li>Publish a message (event/command) to a broker.</li>
+</ol>
+<p>These are two different systems (a database and a message broker) that don't share a transaction boundary. You cannot wrap both in a single ACID transaction because they are independent infrastructure components.</p>
+<p><strong>Without atomicity, three failure modes:</strong></p>
+<div class="mermaid">
+flowchart TD
+    A[Update DB ✅<br/>Publish ❌<br/>Message lost — saga stalls]
+    B[Publish ✅<br/>Update DB ❌<br/>Phantom message]
+    C[Both succeed but order/timing breaks consistency]
+</div>
+<p>Two-phase commit between DB and broker exists (XA) but is fragile and rarely supported in cloud systems. AWS RDS, DynamoDB, and most managed databases do not support XA transactions with message brokers. Even where supported, XA adds significant latency and operational complexity.</p>
+
+        <aside class="notes">A service often must do two things atomically: Update its database. Publish a message (event/command) to a broker. These are two different systems (a database and a message broker) that don't share a transaction boundary. You cannot wrap both in a single ACID transaction because they are independent infrastructure components. Without atomicity, three failure modes: Two-phase commit between DB and broker exists (XA) but is fragile and rarely supported in cloud systems. AWS RDS, DynamoDB, and most managed databases do not support XA transactions with message brokers. Even where supported, XA adds significant latency and operational complexity.</aside>
+      </section>
+
+      <section>
+        <h2>The Outbox Solution</h2>
+        <p>Inside the <strong>same local DB transaction</strong> that updates business data, also insert a row into an <strong>outbox table</strong>. A separate process (the <strong>message relay</strong>) reads the outbox and publishes to the broker. Because both the business write and the outbox insert happen in the same DB transaction, they either both commit or both roll back — atomicity is guaranteed by the database.</p>
+<div class="mermaid">
+flowchart LR
+    App[Service] --> Tx[Local TX]
+    Tx --> Biz[(orders table)]
+    Tx --> Out[(outbox table)]
+    Relay[Message Relay] -- read --> Out
+    Relay -- publish --> Bus[(Broker / Kafka)]
+    Bus --> Consumer
+</div>
+<p>Now the DB write and the <em>intent to publish</em> are atomic. The relay handles the actual publication asynchronously. The message might be published slightly later (milliseconds to seconds), but it will never be lost (because it's persisted in the DB) and will never be a phantom (because it only exists if the transaction committed).</p>
+
+        <aside class="notes">Inside the same local DB transaction that updates business data, also insert a row into an outbox table. A separate process (the message relay) reads the outbox and publishes to the broker. Because both the business write and the outbox insert happen in the same DB transaction, they either both commit or both roll back — atomicity is guaranteed by the database. Now the DB write and the intent to publish are atomic. The relay handles the actual publication asynchronously. The message might be published slightly later (milliseconds to seconds), but it will never be lost (because it's persisted in the DB) and will never be a phantom (because it only exists if the transaction committed).</aside>
+      </section>
+
+      <section>
+        <h2>Outbox Table Schema</h2>
+        <pre><code class="sql">CREATE TABLE outbox (
+    id           BIGSERIAL PRIMARY KEY,
+    aggregate_id TEXT NOT NULL,         -- e.g. order id
+    event_type   TEXT NOT NULL,         -- e.g. 'OrderPlaced'
+    payload      JSONB NOT NULL,
+    created_at   TIMESTAMP NOT NULL DEFAULT now(),
+    published_at TIMESTAMP             -- null until relay publishes
+);</code></pre>
+<p>The relay polls (or tails) for rows where <code>published_at IS NULL</code>. The <code>aggregate_id</code> field is important for ordering — messages for the same aggregate should be published in the order they were created, preserving causal relationships within a single entity.</p>
+
+        <aside class="notes">The relay polls (or tails) for rows where published_at IS NULL. The aggregate_id field is important for ordering — messages for the same aggregate should be published in the order they were created, preserving causal relationships within a single entity.</aside>
+      </section>
+
+      <section>
+        <h3>1. Polling Publisher</h3>
+        <div class="mermaid">
+flowchart LR
+    Relay[Relay loop] -- "SELECT ... FOR UPDATE SKIP LOCKED" --> Out[(outbox)]
+    Relay --> Pub[publish to broker]
+    Pub --> Mark[mark row as published]
+</div>
+<p>The relay runs in a loop: query unpublished rows, publish each to the broker, mark as published. <code>SKIP LOCKED</code> allows multiple relay instances to run concurrently without stepping on each other — each instance grabs a different set of rows.</p>
+<p>✅ Simple. Works on any DB. No special infrastructure beyond the table and a polling loop. ❌ Adds DB load. Each poll is a query, and under high throughput the polling adds non-trivial database I/O. ❌ Higher latency — polling interval bounds it. If you poll every 100ms, events are delayed by up to 100ms on average. ❌ Risk of duplicate publishes if the relay crashes between publish and mark. The message reaches the broker but the outbox row isn't marked — on restart, the relay publishes it again.</p>
+
+        <aside class="notes">The relay runs in a loop: query unpublished rows, publish each to the broker, mark as published. SKIP LOCKED allows multiple relay instances to run concurrently without stepping on each other — each instance grabs a different set of rows. ✅ Simple. Works on any DB. No special infrastructure beyond the table and a polling loop. ❌ Adds DB load. Each poll is a query, and under high throughput the polling adds non-trivial database I/O. ❌ Higher latency — polling interval bounds it. If you poll every 100ms, events are delayed by up to 100ms on average. ❌ Risk of duplicate publishes if the relay crashes between publish and mark. The message reaches the broker but the outbox row isn't marked — on restart, the relay publishes it again.</aside>
+      </section>
+
+      <section>
+        <h3>2. Transaction Log Tailing (CDC)</h3>
+        <p>The DB's transaction log itself is the source. Tools: <strong>Debezium</strong>, <strong>Maxwell</strong>, <strong>AWS DMS</strong>. Instead of polling the outbox table, you read the database's WAL/binlog directly and extract outbox inserts from it.</p>
+<div class="mermaid">
+flowchart LR
+    DB[(DB)] -- WAL / binlog --> CDC[Debezium]
+    CDC -- publish --> Bus[(Kafka)]
+</div>
+<p>✅ Near-real-time. Events are published within milliseconds of the transaction commit — no polling delay. ✅ No app-side polling load. The database doesn't need to handle extra queries. ✅ Handles all writes, not just outbox rows (depending on config). You can capture changes to any table. ❌ Operational complexity. Debezium requires a connector, Kafka Connect, schema management, and monitoring. ❌ Tight coupling to DB-specific log format. Switching databases means reconfiguring the CDC pipeline.</p>
+
+        <aside class="notes">The DB's transaction log itself is the source. Tools: Debezium, Maxwell, AWS DMS. Instead of polling the outbox table, you read the database's WAL/binlog directly and extract outbox inserts from it. ✅ Near-real-time. Events are published within milliseconds of the transaction commit — no polling delay. ✅ No app-side polling load. The database doesn't need to handle extra queries. ✅ Handles all writes, not just outbox rows (depending on config). You can capture changes to any table. ❌ Operational complexity. Debezium requires a connector, Kafka Connect, schema management, and monitoring. ❌ Tight coupling to DB-specific log format. Switching databases means reconfiguring the CDC pipeline.</aside>
+      </section>
+
+      <section>
+        <h2>Idempotent Consumers</h2>
+        <p>The relay may publish the <strong>same message twice</strong> (after a crash, retry, or rebalance). This is inevitable in any at-least-once delivery system. Consumers must be <strong>idempotent</strong> — processing the same message multiple times must produce the same result as processing it once.</p>
+<p>Common approaches:</p>
+<div class="mermaid">
+flowchart LR
+    Msg[Message<br/>id=42] --> Cons[Consumer]
+    Cons -- "SELECT id FROM processed WHERE id=42" --> Check
+    Check -- "exists?" --> Skip
+    Check -- "no" --> Process[process + INSERT id=42]
+</div>
+<ul>
+  <li><strong>Deduplication table</strong> keyed on message id. Before processing, check if you've seen this message before. Process + record the ID in the same transaction.</li>
+  <li><strong>Compare-and-set</strong> updates that are safe to repeat. Design the update so it's naturally idempotent: <code>SET status = 'shipped' WHERE status = 'processing'</code> only fires once.</li>
+  <li><strong>Idempotency keys</strong> at the API level. The producer includes a unique key with each request; the consumer uses it to detect duplicates.</li>
+</ul>
+<blockquote>"Exactly once" delivery is a misnomer. Real systems achieve <strong>at least once</strong> delivery + <strong>idempotent processing</strong> = effectively once. No message broker can guarantee exactly-once delivery in the face of network partitions and crashes — the best you can do is deliver at least once and make the consumer handle duplicates.</blockquote>
+
+        <aside class="notes">The relay may publish the same message twice (after a crash, retry, or rebalance). This is inevitable in any at-least-once delivery system. Consumers must be idempotent — processing the same message multiple times must produce the same result as processing it once. Common approaches: Deduplication table keyed on message id. Before processing, check if you've seen this message before. Process + record the ID in the same transaction. Compare-and-set updates that are safe to repeat. Design the update so it's naturally idempotent: SET status = 'shipped' WHERE status = 'processing' only fires once. Idempotency keys at the API level. The producer includes a unique key with each request; the consumer uses it to detect duplicates. &quot;Exactly once&quot; delivery is a misnomer. Real systems achieve at leas...</aside>
+      </section>
+
+      <section>
+        <h2>Forces / Trade-offs</h2>
+        <table>
+<thead><tr><th>Force</th><th>How outbox addresses it</th></tr></thead>
+<tbody>
+<tr><td>Avoid 2PC</td><td>Yes — only local DB tx. No distributed transaction protocol needed.</td></tr>
+<tr><td>Guaranteed publish on commit</td><td>Yes — message is in the DB. It's as durable as your database.</td></tr>
+<tr><td>No phantom messages</td><td>Yes — message rolled back with DB. If the transaction aborts, the outbox row disappears.</td></tr>
+<tr><td>Order preserved</td><td>Yes (per aggregate) — relay processes in order. Messages for the same entity maintain their causal sequence.</td></tr>
+<tr><td>Cost</td><td>Extra table, extra process. More infrastructure to operate and monitor.</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Forces / Trade-offs</aside>
+      </section>
+
+      <section>
+        <h2>Pitfalls</h2>
+        <ol>
+  <li><strong>Forgetting to write to the outbox.</strong> Every state change that needs to emit an event must include an outbox write. Code review discipline + framework support (e.g., a repository wrapper that auto-inserts outbox rows) helps prevent this.</li>
+  <li><strong>Outbox table grows unboundedly.</strong> Periodic archival / TTL on <code>published_at</code>. Published rows are no longer needed — archive or delete them on a schedule.</li>
+  <li><strong>Relay = SPOF.</strong> Run multiple instances; use <code>SKIP LOCKED</code> or partitioning to coordinate. If the relay dies, messages stop flowing until it restarts.</li>
+  <li><strong>Schema evolution.</strong> Event payload format must evolve carefully — consumers may be on older versions. Version your event payloads and follow backward-compatible evolution rules.</li>
+  <li><strong>Hot rows.</strong> Many writes to the same aggregate can serialize through the same outbox order. If one entity generates thousands of events per second, outbox ordering for that entity becomes a bottleneck.</li>
+</ol>
+
+        <aside class="notes">Forgetting to write to the outbox. Every state change that needs to emit an event must include an outbox write. Code review discipline + framework support (e.g., a repository wrapper that auto-inserts outbox rows) helps prevent this. Outbox table grows unboundedly. Periodic archival / TTL on published_at. Published rows are no longer needed — archive or delete them on a schedule. Relay = SPOF. Run multiple instances; use SKIP LOCKED or partitioning to coordinate. If the relay dies, messages stop flowing until it restarts. Schema evolution. Event payload format must evolve carefully — consumers may be on older versions. Version your event payloads and follow backward-compatible evolution rules. Hot rows. Many writes to the same aggregate can serialize through the same outbox order. If one e...</aside>
+      </section>
+
+      <section>
+        <h2>When to Use</h2>
+        <p>✅ Any time a service needs to atomically update its DB <strong>and</strong> publish events. (i.e. almost every service in a saga.) This is the default pattern for reliable event-driven microservices.</p>
+
+        <aside class="notes">✅ Any time a service needs to atomically update its DB and publish events. (i.e. almost every service in a saga.) This is the default pattern for reliable event-driven microservices.</aside>
+      </section>
+
+      <section>
+        <h2>When **Not** to Use</h2>
+        <p>❌ Read-only services. No state changes means no events to publish. ❌ Operations where losing the event is acceptable (rare). If you genuinely don't care about event loss, direct publishing without an outbox is simpler.</p>
+
+        <aside class="notes">❌ Read-only services. No state changes means no events to publish. ❌ Operations where losing the event is acceptable (rare). If you genuinely don't care about event loss, direct publishing without an outbox is simpler.</aside>
+      </section>
+
+      <section>
+        <h2>Sibling Pattern: Inbox</h2>
+        <p>The mirror image. A consumer receives a message and must process it idempotently. The <strong>inbox table</strong> stores message ids it has seen, so retries are de-duplicated. This pairs with the outbox to create a complete reliable-messaging system.</p>
+<div class="mermaid">
+flowchart LR
+    Bus[(Broker)] --> Cons[Consumer]
+    Cons --> Tx[Local TX]
+    Tx --> In[(inbox table)]
+    Tx --> Biz[(business table)]
+</div>
+<p>The consumer, in a single local transaction, records the message ID in the inbox table AND performs the business operation. If the same message arrives again, the inbox check prevents reprocessing. This gives you exactly-once <em>processing</em> semantics even with at-least-once <em>delivery</em>.</p>
+<p>Outbox + Inbox = the standard recipe for reliable cross-service messaging.</p>
+
+        <aside class="notes">The mirror image. A consumer receives a message and must process it idempotently. The inbox table stores message ids it has seen, so retries are de-duplicated. This pairs with the outbox to create a complete reliable-messaging system. The consumer, in a single local transaction, records the message ID in the inbox table AND performs the business operation. If the same message arrives again, the inbox check prevents reprocessing. This gives you exactly-once processing semantics even with at-least-once delivery. Outbox + Inbox = the standard recipe for reliable cross-service messaging.</aside>
+      </section>
+
+      <section>
+        <h2>Modernization Application</h2>
+        <p>Outbox is <strong>the</strong> pattern for legacy → modern data sync during migration:</p>
+<div class="mermaid">
+flowchart LR
+    Legacy[(Mainframe DB)] -- CDC = outbox-style --> Bus[(Kafka)]
+    Bus --> CloudDB[(Cloud DB)]
+    Bus --> Search[Search Index]
+    Bus --> Analytics[Analytics]
+</div>
+<p>Treat the legacy DB's transaction log as an outbox. Consumers are the cloud-side replicas. The mainframe doesn't need any code changes — its existing transaction log (DB2 journal, VSAM change log) already contains the events you need. CDC tools like Debezium or AWS DMS read that log and publish events to Kafka, functioning exactly like a relay reading an outbox table.</p>
+
+        <aside class="notes">Outbox is the pattern for legacy → modern data sync during migration: Treat the legacy DB's transaction log as an outbox. Consumers are the cloud-side replicas. The mainframe doesn't need any code changes — its existing transaction log (DB2 journal, VSAM change log) already contains the events you need. CDC tools like Debezium or AWS DMS read that log and publish events to Kafka, functioning exactly like a relay reading an outbox table.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/07-outbox-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

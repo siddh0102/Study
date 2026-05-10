@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>18 - Component-Based Decomposition Patterns</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>18 - Component-Based Decomposition Patterns</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Software Architecture: The Hard Parts</em>, Ch. 4–5</p>
+        <aside class="notes">This lesson covers: 18 - Component-Based Decomposition Patterns. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Software Architecture: The Hard Parts</em>, Ch. 4–5</blockquote>
+
+        <aside class="notes">Source: Software Architecture: The Hard Parts, Ch. 4–5</aside>
+      </section>
+
+      <section>
+        <h2>The Path from Monolith to Services</h2>
+        <p>Six patterns, applied in order. Each pattern is a <strong>named, repeatable refactor</strong>. Think of them like a recipe for surgery — each step has a specific purpose and creates the preconditions for the next step. Skipping steps doesn't save time; it creates the distributed monolith anti-pattern.</p>
+<div class="mermaid">
+flowchart LR
+    P1[1. Identify & Size<br/>Components] --> P2[2. Gather Common<br/>Domain Components]
+    P2 --> P3[3. Flatten<br/>Components]
+    P3 --> P4[4. Determine Component<br/>Dependencies]
+    P4 --> P5[5. Create<br/>Component Domains]
+    P5 --> P6[6. Create<br/>Domain Services]
+</div>
+<p>The first five reshape the <strong>monolith</strong> into a clean modular monolith; only the sixth crosses the network boundary. This is a critical insight: most of the decomposition work happens while you're still a monolith. The moment you go distributed should be anticlimactic because the hard work (untangling) is already done.</p>
+
+        <aside class="notes">Six patterns, applied in order. Each pattern is a named, repeatable refactor. Think of them like a recipe for surgery — each step has a specific purpose and creates the preconditions for the next step. Skipping steps doesn't save time; it creates the distributed monolith anti-pattern. The first five reshape the monolith into a clean modular monolith; only the sixth crosses the network boundary. This is a critical insight: most of the decomposition work happens while you're still a monolith. The moment you go distributed should be anticlimactic because the hard work (untangling) is already done.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern 1 — Identify and Size Components</h2>
+        <p><strong>Goal:</strong> know what your components actually are. Big monoliths often have implicit components (namespaces, packages) but with wildly different sizes.</p>
+<p>Most monoliths have some structure — packages, folders, modules — but nobody has verified whether those boundaries are meaningful. This pattern makes the implicit explicit: list every component and measure its size.</p>
+<p><strong>Sizing metric:</strong> total statements (or LOC, weighted) per component. Lines of code isn't perfect, but it's a fast proxy. A component with 12,000 lines probably does too much and needs splitting, while a component with 50 lines might not be a real component at all.</p>
+<p><strong>Rule of thumb:</strong> the largest component should be no more than ~2x the average component size. Outliers are <em>re-modularization candidates</em>.</p>
+<div class="mermaid">
+flowchart LR
+    M[Monolith] --> A[CustomerComp 800 LOC]
+    M --> B[OrderComp 5,400 LOC]
+    M --> C[InventoryComp 600 LOC]
+    M --> D[ReportComp 12,000 LOC]
+    style B stroke:red,stroke-width:3px
+    style D stroke:red,stroke-width:3px
+</div>
+
+        <aside class="notes">Goal: know what your components actually are. Big monoliths often have implicit components (namespaces, packages) but with wildly different sizes. Most monoliths have some structure — packages, folders, modules — but nobody has verified whether those boundaries are meaningful. This pattern makes the implicit explicit: list every component and measure its size. Sizing metric: total statements (or LOC, weighted) per component. Lines of code isn't perfect, but it's a fast proxy. A component with 12,000 lines probably does too much and needs splitting, while a component with 50 lines might not be a real component at all. Rule of thumb: the largest component should be no more than ~2x the average component size. Outliers are re-modularization candidates.</aside>
+      </section>
+
+      <section>
+        <blockquote>Splitting the giants is the <em>first</em> refactor. Don't extract services until components are sane. The red-highlighted components above are 8-20x the average — these need to be broken into sub-components before you can reason about domain boundaries. A 12,000 LOC component almost certainly contains multiple responsibilities that would be better separated.</blockquote>
+
+        <aside class="notes">Splitting the giants is the first refactor. Don't extract services until components are sane. The red-highlighted components above are 8-20x the average — these need to be broken into sub-components before you can reason about domain boundaries. A 12,000 LOC component almost certainly contains multiple responsibilities that would be better separated.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern 2 — Gather Common Domain Components</h2>
+        <p>Cross-cutting domain logic (auth, audit, notifications, configuration) is often duplicated. Pull it into common components used everywhere.</p>
+<p>In a typical monolith, every team has independently implemented their own audit logging, notification sending, or configuration reading. This duplication means bugs must be fixed in multiple places and behavior is inconsistent. This pattern identifies that repeated logic and consolidates it.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Before
+        O1[Order.audit ✱]
+        C1[Customer.audit ✱]
+        I1[Inventory.audit ✱]
+    end
+    subgraph After
+        Audit[Audit Component]
+        O2[Order] --> Audit
+        C2[Customer] --> Audit
+        I2[Inventory] --> Audit
+    end
+</div>
+
+        <aside class="notes">Cross-cutting domain logic (auth, audit, notifications, configuration) is often duplicated. Pull it into common components used everywhere. In a typical monolith, every team has independently implemented their own audit logging, notification sending, or configuration reading. This duplication means bugs must be fixed in multiple places and behavior is inconsistent. This pattern identifies that repeated logic and consolidates it.</aside>
+      </section>
+
+      <section>
+        <p><strong>Watch out:</strong> this can create the very god-component you're fighting if you over-collect. Common ≠ universal. Only consolidate logic that is truly the same. "Audit" is a good candidate because all services log actions the same way. "Validation" is a bad candidate because each domain has different validation rules — they just happen to use a similar pattern.</p>
+
+        <aside class="notes">Watch out: this can create the very god-component you're fighting if you over-collect. Common ≠ universal. Only consolidate logic that is truly the same. &quot;Audit&quot; is a good candidate because all services log actions the same way. &quot;Validation&quot; is a bad candidate because each domain has different validation rules — they just happen to use a similar pattern.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern 3 — Flatten Components</h2>
+        <p>Hierarchical components ("namespaces inside namespaces") obscure dependencies. Flatten them so each component is a peer.</p>
+<p>Deep package hierarchies (like <code>com.company.domain.order.cancel.internal.handlers</code>) make dependency analysis nearly impossible because tools can't easily determine whether a reference crosses a meaningful boundary. Flattening means every component sits at the same level, making it trivially clear when one component depends on another.</p>
+<div class="mermaid">
+flowchart TD
+    subgraph Before [Before]
+        D1[domain]
+        O1[domain.order]
+        C1[domain.customer]
+        OC1[domain.order.cancel]
+        OS1[domain.order.ship]
+    end
+</div>
+<div class="mermaid">
+flowchart LR
+    subgraph After [After]
+        Order
+        Cancel
+        Ship
+        Customer
+    end
+</div>
+
+        <aside class="notes">Hierarchical components (&quot;namespaces inside namespaces&quot;) obscure dependencies. Flatten them so each component is a peer. Deep package hierarchies (like com.company.domain.order.cancel.internal.handlers) make dependency analysis nearly impossible because tools can't easily determine whether a reference crosses a meaningful boundary. Flattening means every component sits at the same level, making it trivially clear when one component depends on another.</aside>
+      </section>
+
+      <section>
+        <p>Now dependency analysis is trivial — every arrow crosses one component boundary. There's no ambiguity about whether <code>domain.order.cancel</code> depends on <code>domain.order</code> or <code>domain.customer</code>. After flattening, the dependency graph is a simple directed graph between peers.</p>
+
+        <aside class="notes">Now dependency analysis is trivial — every arrow crosses one component boundary. There's no ambiguity about whether domain.order.cancel depends on domain.order or domain.customer. After flattening, the dependency graph is a simple directed graph between peers.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern 4 — Determine Component Dependencies</h2>
+        <p>Build the <strong>component dependency graph</strong>. Tools: ArchUnit, jdeps, NDepend, Structure101.</p>
+<p>This is the most analytically valuable step. Once you have a flat list of same-level components, you can map every inter-component reference and visualize the resulting directed graph. This graph reveals the true structure of your system — which is often very different from what the team assumes.</p>
+<div class="mermaid">
+flowchart LR
+    Cu[Customer] --> Au[Audit]
+    Or[Order] --> Cu
+    Or --> Au
+    Or --> In[Inventory]
+    Sh[Shipping] --> Or
+    Sh --> In
+</div>
+<p>Look for:</p>
+<ul>
+  <li><strong>Cyclic dependencies.</strong> Must be broken before extraction. (A→B→A is a single quantum.) If two components depend on each other, they cannot be separated into different services without creating a distributed cycle — which causes deadlocks, infinite loops, or tight runtime coupling.</li>
+  <li><strong>High-fan-in components.</strong> They become high-traffic services and the bottleneck of the architecture. A component that 15 others depend on will become a service that gets hit 15x as often — it needs extra attention for performance and availability.</li>
+  <li><strong>High-fan-out components.</strong> They become "service callers" and rich integration points. A component that calls 10 others will become a service that must handle 10 potential failure points — it needs robust resilience patterns (circuit breakers, retries, fallbacks).</li>
+</ul>
+
+        <aside class="notes">Build the component dependency graph. Tools: ArchUnit, jdeps, NDepend, Structure101. This is the most analytically valuable step. Once you have a flat list of same-level components, you can map every inter-component reference and visualize the resulting directed graph. This graph reveals the true structure of your system — which is often very different from what the team assumes. Look for: Cyclic dependencies. Must be broken before extraction. (A→B→A is a single quantum.) If two components depend on each other, they cannot be separated into different services without creating a distributed cycle — which causes deadlocks, infinite loops, or tight runtime coupling. High-fan-in components. They become high-traffic services and the bottleneck of the architecture. A component that 15 others dep...</aside>
+      </section>
+
+      <section>
+        <h2>Pattern 5 — Create Component Domains</h2>
+        <p>Group components into <strong>domains</strong> (broadly aligned with bounded contexts). This is where DDD meets code structure — you're grouping related components into logical units that will eventually become services.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph CustomerDomain
+        Customer
+        Address
+        Profile
+    end
+    subgraph OrderDomain
+        Order
+        Cancel
+        Ship
+    end
+    subgraph CatalogDomain
+        Product
+        Category
+        Pricing
+    end
+</div>
+
+        <aside class="notes">Group components into domains (broadly aligned with bounded contexts). This is where DDD meets code structure — you're grouping related components into logical units that will eventually become services.</aside>
+      </section>
+
+      <section>
+        <p>Cross-domain dependencies should be <strong>few and explicit</strong>. Inside a domain, components can interact freely. The test for a good domain boundary: components within a domain change together frequently (high cohesion), while components in different domains change independently (low coupling).</p>
+<blockquote>If two domains are tightly entangled, you found a missing domain. Extract it. For example, if Order and Customer share a lot of logic around "customer preferences during checkout," you might need a "Checkout" domain that sits between them.</blockquote>
+
+        <aside class="notes">Cross-domain dependencies should be few and explicit. Inside a domain, components can interact freely. The test for a good domain boundary: components within a domain change together frequently (high cohesion), while components in different domains change independently (low coupling). If two domains are tightly entangled, you found a missing domain. Extract it. For example, if Order and Customer share a lot of logic around &quot;customer preferences during checkout,&quot; you might need a &quot;Checkout&quot; domain that sits between them.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern 6 — Create Domain Services</h2>
+        <p>This is where you finally cross the network. Each domain becomes a deployable service.</p>
+<p>After patterns 1-5, your modular monolith has clean boundaries, measured dependencies, and domain groupings. The actual extraction is now straightforward: package each domain with its data access layer, expose an API for inter-domain communication, and deploy independently.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Mono[Modular Monolith]
+        CustD[Customer Domain]
+        OrdD[Order Domain]
+        CatD[Catalog Domain]
+    end
+    Mono ==> Split
+
+    subgraph Split [Distributed]
+        CS[Customer Service]
+        OS[Order Service]
+        CtS[Catalog Service]
+    end
+</div>
+
+        <aside class="notes">This is where you finally cross the network. Each domain becomes a deployable service. After patterns 1-5, your modular monolith has clean boundaries, measured dependencies, and domain groupings. The actual extraction is now straightforward: package each domain with its data access layer, expose an API for inter-domain communication, and deploy independently.</aside>
+      </section>
+
+      <section>
+        <p>You are now in <strong>service-based</strong> territory (4–12 services), not yet microservices. Stay here a while. Service-based gives you independent deployment and scaling without the full operational complexity of microservices. Many organizations find this is enough — not every system needs to go further.</p>
+
+        <aside class="notes">You are now in service-based territory (4–12 services), not yet microservices. Stay here a while. Service-based gives you independent deployment and scaling without the full operational complexity of microservices. Many organizations find this is enough — not every system needs to go further.</aside>
+      </section>
+
+      <section>
+        <h2>Why Order Matters</h2>
+        <p>Skipping any of patterns 1–5 and jumping to 6 is the most common modernization failure:</p>
+<div class="mermaid">
+flowchart LR
+    A[Monolith] -. "extract services<br/>without re-modularizing" .-> B[Distributed Monolith<br/>same coupling, more network calls]
+    style B stroke:red,stroke-width:2px
+</div>
+<p>The patterns are an order of operations, not a menu. If you extract services from a tangled monolith, you get a tangled distributed system — same coupling, but now with network latency, serialization overhead, and partial failure modes added on top. The re-modularization work (patterns 1-5) must happen first, even though it feels like "not making progress" toward microservices.</p>
+
+        <aside class="notes">Skipping any of patterns 1–5 and jumping to 6 is the most common modernization failure: The patterns are an order of operations, not a menu. If you extract services from a tangled monolith, you get a tangled distributed system — same coupling, but now with network latency, serialization overhead, and partial failure modes added on top. The re-modularization work (patterns 1-5) must happen first, even though it feels like &quot;not making progress&quot; toward microservices.</aside>
+      </section>
+
+      <section>
+        <h2>What &quot;Done&quot; Looks Like After Ch. 5</h2>
+        <ul>
+  <li>Components are sized comparably. No 10x outliers remain.</li>
+  <li>Common domain logic is shared, not duplicated. Each cross-cutting concern has one canonical implementation.</li>
+  <li>Dependencies are acyclic and visible. You can draw the full dependency graph and it has no cycles.</li>
+  <li>Components grouped into domains. Each domain maps to a bounded context.</li>
+  <li>Domains are candidates for extraction (next: Ch. 6 — operational data). The <em>code</em> is ready; the <em>data</em> decomposition is the next hard problem.</li>
+</ul>
+
+        <aside class="notes">Components are sized comparably. No 10x outliers remain. Common domain logic is shared, not duplicated. Each cross-cutting concern has one canonical implementation. Dependencies are acyclic and visible. You can draw the full dependency graph and it has no cycles. Components grouped into domains. Each domain maps to a bounded context. Domains are candidates for extraction (next: Ch. 6 — operational data). The code is ready; the data decomposition is the next hard problem.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/18-component-decomposition-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

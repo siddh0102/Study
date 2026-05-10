@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>19 - Pulling Apart Operational Data</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>19 - Pulling Apart Operational Data</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Software Architecture: The Hard Parts</em>, Ch. 6</p>
+        <aside class="notes">This lesson covers: 19 - Pulling Apart Operational Data. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Software Architecture: The Hard Parts</em>, Ch. 6</blockquote>
+
+        <aside class="notes">Source: Software Architecture: The Hard Parts, Ch. 6</aside>
+      </section>
+
+      <section>
+        <h2>Why Data Is the Hard Part</h2>
+        <p>Splitting code is mechanical. Splitting <strong>shared databases</strong> is where most modernization programs actually fail.</p>
+<p>Code decomposition (previous chapter) is relatively safe — if you make a mistake, you refactor again. Data decomposition is different: once you split a database and services start writing independently, merging them back is extremely difficult. Data also has state that persists across deployments, and inconsistencies introduced during a migration can corrupt business operations permanently.</p>
+<div class="mermaid">
+flowchart LR
+    S1[Service A]
+    S2[Service B]
+    S3[Service C]
+    DB[(Shared DB)]
+    S1 --> DB
+    S2 --> DB
+    S3 --> DB
+    style DB fill:#fdd,stroke:red,stroke-width:3px
+</div>
+
+        <aside class="notes">Splitting code is mechanical. Splitting shared databases is where most modernization programs actually fail. Code decomposition (previous chapter) is relatively safe — if you make a mistake, you refactor again. Data decomposition is different: once you split a database and services start writing independently, merging them back is extremely difficult. Data also has state that persists across deployments, and inconsistencies introduced during a migration can corrupt business operations permanently.</aside>
+      </section>
+
+      <section>
+        <p>A shared DB is a single quantum (Ch. 7 of FSA). Until it's split, your services aren't really independent. If Service A and Service B both read/write the same <code>customers</code> table, a schema change by A can break B, a lock held by A can block B, and they can never scale their data access independently. The shared DB is a hidden coupling that negates the benefits of service separation.</p>
+
+        <aside class="notes">A shared DB is a single quantum (Ch. 7 of FSA). Until it's split, your services aren't really independent. If Service A and Service B both read/write the same customers table, a schema change by A can break B, a lock held by A can block B, and they can never scale their data access independently. The shared DB is a hidden coupling that negates the benefits of service separation.</aside>
+      </section>
+
+      <section>
+        <h2>Disintegrators vs Integrators of Data</h2>
+        <p>The book distinguishes two opposing forces. Every data decomposition decision is a negotiation between these forces — neither side wins completely.</p>
+<table>
+<thead><tr><th>Force</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td><strong>Disintegrators</strong></td><td>Reasons to <em>split</em> data (scalability, fault isolation, security)</td></tr>
+<tr><td><strong>Integrators</strong></td><td>Reasons to <em>keep data together</em> (transactions, joins, consistency)</td></tr>
+</tbody></table>
+<div class="mermaid">
+flowchart LR
+    Split[Disintegrators<br/>scalability • fault isolation • security • change rate]
+    Keep[Integrators<br/>transactions • joins • data integrity • foreign keys]
+    Split <-. tension .-> Keep
+</div>
+<p>A correct decomposition balances both — it's never purely one direction. For example, splitting order data from customer data gains fault isolation (order DB outage doesn't affect customer lookups), but loses the ability to do a simple JOIN for "show me all orders with customer name." Every split forces you to solve the integration problem differently (API call, data replication, denormalization).</p>
+
+        <aside class="notes">The book distinguishes two opposing forces. Every data decomposition decision is a negotiation between these forces — neither side wins completely. A correct decomposition balances both — it's never purely one direction. For example, splitting order data from customer data gains fault isolation (order DB outage doesn't affect customer lookups), but loses the ability to do a simple JOIN for &quot;show me all orders with customer name.&quot; Every split forces you to solve the integration problem differently (API call, data replication, denormalization).</aside>
+      </section>
+
+      <section>
+        <h2>The 5-Step Process to Decompose Operational Data</h2>
+        <p>This graduated process lets you validate each step in production before taking the next irreversible action. Each step increases separation but also increases the difficulty of rolling back.</p>
+<div class="mermaid">
+flowchart TD
+    S1[1. Analyze database<br/>and create data domains]
+    S2[2. Assign tables<br/>to data domains]
+    S3[3. Separate connections<br/>to data domains]
+    S4[4. Move data domains<br/>into separate schemas]
+    S5[5. Move schemas<br/>into separate physical DBs]
+    S1 --> S2 --> S3 --> S4 --> S5
+</div>
+<p>Each step is reversible. Move forward only when the previous step is stable in production.</p>
+
+        <aside class="notes">This graduated process lets you validate each step in production before taking the next irreversible action. Each step increases separation but also increases the difficulty of rolling back. Each step is reversible. Move forward only when the previous step is stable in production.</aside>
+      </section>
+
+      <section>
+        <h3>Step 1 — Identify Data Domains</h3>
+        <p>Which tables logically go together? Use the same domain identification you did for code (Pattern 5 in Ch. 5). Typically, tables that a single service writes to form one data domain. If the <code>orders</code> table, <code>order_items</code> table, and <code>order_status_history</code> table are always written together by the Order service, they're one data domain.</p>
+
+        <aside class="notes">Which tables logically go together? Use the same domain identification you did for code (Pattern 5 in Ch. 5). Typically, tables that a single service writes to form one data domain. If the orders table, order_items table, and order_status_history table are always written together by the Order service, they're one data domain.</aside>
+      </section>
+
+      <section>
+        <h3>Step 2 — Assign Tables</h3>
+        <p>Some tables are obvious. The hard ones are <strong>shared reference tables</strong> (countries, currencies, customer addresses), which need a strategy: shared library? data replication? lookup service? A <code>countries</code> table read by 12 services doesn't belong to any one service — you need to decide whether to copy it into each service's DB, serve it from a reference-data API, or embed it as a library.</p>
+
+        <aside class="notes">Some tables are obvious. The hard ones are shared reference tables (countries, currencies, customer addresses), which need a strategy: shared library? data replication? lookup service? A countries table read by 12 services doesn't belong to any one service — you need to decide whether to copy it into each service's DB, serve it from a reference-data API, or embed it as a library.</aside>
+      </section>
+
+      <section>
+        <h3>Step 3 — Separate Connections</h3>
+        <p>Each domain gets its own DB user / connection pool. Foreign keys <em>across</em> domains are now visible as cross-domain constraints. Each one is a future decision. This step doesn't move any data — it just makes the boundaries visible. If Service A is using a DB user that can only see Order tables, and it suddenly gets a permissions error, you've found a hidden cross-domain dependency.</p>
+
+        <aside class="notes">Each domain gets its own DB user / connection pool. Foreign keys across domains are now visible as cross-domain constraints. Each one is a future decision. This step doesn't move any data — it just makes the boundaries visible. If Service A is using a DB user that can only see Order tables, and it suddenly gets a permissions error, you've found a hidden cross-domain dependency.</aside>
+      </section>
+
+      <section>
+        <h3>Step 4 — Separate Schemas</h3>
+        <p>Move tables physically into separate schemas inside the same DB instance. Cross-domain queries now require explicit cross-schema syntax. This <em>catches</em> code that secretly crossed boundaries. Any SQL like <code>SELECT * FROM order.items JOIN customer.addresses</code> becomes visible and can be addressed.</p>
+
+        <aside class="notes">Move tables physically into separate schemas inside the same DB instance. Cross-domain queries now require explicit cross-schema syntax. This catches code that secretly crossed boundaries. Any SQL like SELECT * FROM order.items JOIN customer.addresses becomes visible and can be addressed.</aside>
+      </section>
+
+      <section>
+        <h3>Step 5 — Separate Physical DBs</h3>
+        <p>Now the slow part: move each schema to its own DB instance. Cross-DB queries require code-level changes. This is the point of no return for each domain — you now have independent databases that can scale, fail, and be administered independently. This step also lets you choose the best database technology per domain (Postgres for orders, Redis for sessions, Elasticsearch for search).</p>
+
+        <aside class="notes">Now the slow part: move each schema to its own DB instance. Cross-DB queries require code-level changes. This is the point of no return for each domain — you now have independent databases that can scale, fail, and be administered independently. This step also lets you choose the best database technology per domain (Postgres for orders, Redis for sessions, Elasticsearch for search).</aside>
+      </section>
+
+      <section>
+        <h2>Cross-Service Data Access — The Five Patterns</h2>
+        <p>Once data is split, services often still need each other's data. There are five canonical patterns for solving this, each with different trade-offs on freshness, availability, and complexity.</p>
+<div class="mermaid">
+flowchart LR
+    P1[1. Inter-service<br/>communication] -- "Service A calls Service B" --> P2
+    P2[2. Column<br/>schema replication] -- "B's column copied into A's table" --> P3
+    P3[3. Replicated<br/>caching] -- "B publishes data; A caches it" --> P4
+    P4[4. Data<br/>domain] -- "co-owned data domain" --> P5
+    P5[5. Direct<br/>access — anti-pattern]
+</div>
+<table>
+<thead><tr><th>Pattern</th><th>When</th></tr></thead>
+<tbody>
+<tr><td><strong>Inter-service comm</strong></td><td>Low frequency; B is canonical owner; latency tolerable. Service A calls B's API whenever it needs the data. Simple but creates runtime coupling.</td></tr>
+<tr><td><strong>Column replication</strong></td><td>Tiny, slow-changing fields used in queries. Copy <code>customer_name</code> into the <code>orders</code> table so the Order service doesn't need to call Customer service for display. Trades normalization for independence.</td></tr>
+<tr><td><strong>Replicated caching</strong></td><td>High-read; eventual consistency OK. B publishes changes to a topic; A maintains a local read-only cache. Works well for product catalogs, pricing tables, etc.</td></tr>
+<tr><td><strong>Data domain (joint ownership)</strong></td><td>Two services <em>naturally</em> co-own a dataset. Rare but valid — e.g., a "fulfillment" dataset jointly owned by Order and Warehouse services.</td></tr>
+<tr><td><strong>Direct access</strong></td><td>Never — collapses the quantum. Going directly to another service's database bypasses its business rules and creates invisible coupling.</td></tr>
+</tbody></table>
+
+        <aside class="notes">Once data is split, services often still need each other's data. There are five canonical patterns for solving this, each with different trade-offs on freshness, availability, and complexity.</aside>
+      </section>
+
+      <section>
+        <blockquote>Each has trade-offs on availability, consistency, performance, and ops cost. Pick consciously per usage — you'll likely use different patterns for different data relationships within the same system.</blockquote>
+
+        <aside class="notes">Each has trade-offs on availability, consistency, performance, and ops cost. Pick consciously per usage — you'll likely use different patterns for different data relationships within the same system.</aside>
+      </section>
+
+      <section>
+        <h2>Selectors for the Pattern Choice</h2>
+        <p>Use these questions to guide which cross-service data pattern to pick for a specific data relationship.</p>
+<table>
+<thead><tr><th>Question</th><th>Answer pulls toward</th></tr></thead>
+<tbody>
+<tr><td>How fresh must the data be?</td><td>Fresher → inter-service comm</td></tr>
+<tr><td>How many calls per second?</td><td>Many → caching / replication</td></tr>
+<tr><td>Is the source DB always available?</td><td>Less → caching</td></tr>
+<tr><td>Do we control both services?</td><td>No → inter-service comm</td></tr>
+<tr><td>Can data be eventually consistent?</td><td>Yes → caching / replication</td></tr>
+</tbody></table>
+
+        <aside class="notes">Use these questions to guide which cross-service data pattern to pick for a specific data relationship.</aside>
+      </section>
+
+      <section>
+        <h2>Reference Data — A Special Case</h2>
+        <p>Reference data (country codes, currencies, product categories) has unique properties:</p>
+<ul>
+  <li>Read-mostly (almost never changes). Country codes change maybe once every few years.</li>
+  <li>Read by many services. Practically every service needs currency or country information.</li>
+  <li>Small in size. Usually fits easily in memory.</li>
+</ul>
+<div class="mermaid">
+flowchart LR
+    Ref[Reference Data Service]
+    A[Service A] -- cache snapshot --> Ref
+    B[Service B] -- cache snapshot --> Ref
+    C[Service C] -- cache snapshot --> Ref
+</div>
+<p><strong>Recommended pattern:</strong> dedicated reference data service + replicated caching. Most services pull a snapshot at startup and refresh on a schedule (e.g., hourly or daily). Because this data changes so rarely, eventual consistency is acceptable and the performance benefit of local caching is significant. The reference data service serves as the source of truth for updates, while each consumer maintains a fast local copy.</p>
+
+        <aside class="notes">Reference data (country codes, currencies, product categories) has unique properties: Read-mostly (almost never changes). Country codes change maybe once every few years. Read by many services. Practically every service needs currency or country information. Small in size. Usually fits easily in memory. Recommended pattern: dedicated reference data service + replicated caching. Most services pull a snapshot at startup and refresh on a schedule (e.g., hourly or daily). Because this data changes so rarely, eventual consistency is acceptable and the performance benefit of local caching is significant. The reference data service serves as the source of truth for updates, while each consumer maintains a fast local copy.</aside>
+      </section>
+
+      <section>
+        <h2>What Happens to ACID Transactions</h2>
+        <p>You can't have ACID transactions across services. You'll have a saga (Week 2). Accept it before designing the migration plan, or plan to keep certain tightly transactional capabilities <strong>inside one service</strong> (i.e. don't split them).</p>
+<p>This is the single most important consequence of data decomposition. If "place order" requires atomically reserving inventory, charging the card, and creating the order record — and these are now in three services with three databases — you cannot wrap them in a single transaction. You must either keep them in one service (accept larger granularity) or implement a saga with compensating actions (accept eventual consistency and complexity). This decision should be made <em>before</em> splitting, not discovered after.</p>
+
+        <aside class="notes">You can't have ACID transactions across services. You'll have a saga (Week 2). Accept it before designing the migration plan, or plan to keep certain tightly transactional capabilities inside one service (i.e. don't split them). This is the single most important consequence of data decomposition. If &quot;place order&quot; requires atomically reserving inventory, charging the card, and creating the order record — and these are now in three services with three databases — you cannot wrap them in a single transaction. You must either keep them in one service (accept larger granularity) or implement a saga with compensating actions (accept eventual consistency and complexity). This decision should be made before splitting, not discovered after.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/19-pulling-services-apart-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

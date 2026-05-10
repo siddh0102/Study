@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>04 - Components</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>04 - Components</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 8</p>
+        <aside class="notes">This lesson covers: 04 - Components. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 8</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 8</aside>
+      </section>
+
+      <section>
+        <h2>What Is a Component?</h2>
+        <p>The architect's primary unit of partitioning. Components are the building blocks at the level of abstraction architects work at — above individual classes but below the full system.</p>
+<ul>
+  <li><strong>Class</strong> = code-level construct. A single unit of behavior and state. Developers think in classes.</li>
+  <li><strong>Component</strong> = physical/logical packaging of one or more classes that delivers a coherent capability. A Java package, a .NET assembly, a Python module directory — these are components. Architects think in components.</li>
+  <li><strong>Service</strong> = a component that runs in its own process. It has its own deployment lifecycle and communicates over the network.</li>
+</ul>
+<div class="mermaid">
+flowchart TD
+    A[Architecture] --> Comp[Components]
+    Comp --> Cls[Classes / Functions]
+</div>
+<p>In the architect's diagrams, components — not classes — are the boxes. This is a critical mental shift when moving from developer to architect. You stop asking "how should this class be designed?" and start asking "what components should exist, and what is each one responsible for?"</p>
+
+        <aside class="notes">The architect's primary unit of partitioning. Components are the building blocks at the level of abstraction architects work at — above individual classes but below the full system. Class = code-level construct. A single unit of behavior and state. Developers think in classes. Component = physical/logical packaging of one or more classes that delivers a coherent capability. A Java package, a .NET assembly, a Python module directory — these are components. Architects think in components. Service = a component that runs in its own process. It has its own deployment lifecycle and communicates over the network. In the architect's diagrams, components — not classes — are the boxes. This is a critical mental shift when moving from developer to architect. You stop asking &quot;how should this class be...</aside>
+      </section>
+
+      <section>
+        <h2>Architecture Partitioning — Two Top-Level Choices</h2>
+        <p>The most fundamental decision in component design is your top-level partitioning strategy. This determines what your first-level folders/packages/modules represent — and therefore what kinds of changes are easy vs. hard.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Technical [Technical Partitioning]
+        T1[Presentation]
+        T2[Business]
+        T3[Persistence]
+    end
+
+    subgraph Domain [Domain Partitioning]
+        D1[Catalog]
+        D2[Checkout]
+        D3[Shipping]
+    end
+</div>
+
+        <aside class="notes">The most fundamental decision in component design is your top-level partitioning strategy. This determines what your first-level folders/packages/modules represent — and therefore what kinds of changes are easy vs. hard.</aside>
+      </section>
+
+      <section>
+        <table>
+<thead><tr><th></th><th>Technical (layered)</th><th>Domain (modular / DDD)</th></tr></thead>
+<tbody>
+<tr><td>Top-level partition</td><td>Technical concern</td><td>Business capability</td></tr>
+<tr><td>Common in</td><td>Legacy enterprise apps</td><td>Modern microservices, DDD</td></tr>
+<tr><td>Easy for</td><td>Adding a new technical layer</td><td>Adding a new business domain</td></tr>
+<tr><td>Hard for</td><td>Cross-domain change (touches every layer)</td><td>Cross-cutting tech change</td></tr>
+</tbody></table>
+<p>The trade-off is about which axis of change you want to be cheap. In technical partitioning, changing how persistence works is easy (it's all in one layer) but adding a new business feature is hard (you must touch presentation, business, AND persistence layers). In domain partitioning, adding a new domain capability is easy (add a new module) but changing a cross-cutting concern like logging requires touching every domain module.</p>
+<blockquote><strong>Modernization rule of thumb:</strong> moving from layered to modular is the <em>single biggest</em> architectural shift in most legacy programs. Most "microservices migrations" are really "technical-to-domain re-partitionings." The hardest part isn't adopting new technology (containers, Kubernetes, etc.) — it's untangling the domain logic that's been smeared across technical layers for years.</blockquote>
+
+        <aside class="notes">The trade-off is about which axis of change you want to be cheap. In technical partitioning, changing how persistence works is easy (it's all in one layer) but adding a new business feature is hard (you must touch presentation, business, AND persistence layers). In domain partitioning, adding a new domain capability is easy (add a new module) but changing a cross-cutting concern like logging requires touching every domain module. Modernization rule of thumb: moving from layered to modular is the single biggest architectural shift in most legacy programs. Most &quot;microservices migrations&quot; are really &quot;technical-to-domain re-partitionings.&quot; The hardest part isn't adopting new technology (containers, Kubernetes, etc.) — it's untangling the domain logic that's been smeared across technical layers...</aside>
+      </section>
+
+      <section>
+        <h2>Identifying Components — Three Approaches</h2>
+        <p>These are workshop techniques for discovering what components a system should have. Each works best in different contexts.</p>
+
+        <aside class="notes">These are workshop techniques for discovering what components a system should have. Each works best in different contexts.</aside>
+      </section>
+
+      <section>
+        <h3>1. Actor/Actions</h3>
+        <p>List the actors in the system, then list each actor's actions. Group actions into components by cohesion. This approach works well when you have clear user roles with distinct responsibilities.</p>
+<div class="mermaid">
+flowchart LR
+    A1[Customer] --> Act1[browse / buy]
+    A2[Admin] --> Act2[manage catalog / view reports]
+    A3[Warehouse] --> Act3[fulfill / restock]
+</div>
+<p>In this example, the actions naturally cluster by actor — suggesting components like "Shopping," "Catalog Management," and "Fulfillment." When multiple actors share an action (both Customer and Admin can view order status), that shared action hints at a standalone component.</p>
+
+        <aside class="notes">List the actors in the system, then list each actor's actions. Group actions into components by cohesion. This approach works well when you have clear user roles with distinct responsibilities. In this example, the actions naturally cluster by actor — suggesting components like &quot;Shopping,&quot; &quot;Catalog Management,&quot; and &quot;Fulfillment.&quot; When multiple actors share an action (both Customer and Admin can view order status), that shared action hints at a standalone component.</aside>
+      </section>
+
+      <section>
+        <h3>2. Event Storming (Brandolini)</h3>
+        <p>A workshop technique. Stick orange notes for <strong>domain events</strong> ("OrderPlaced", "PaymentReceived") on a wall, then identify commands, aggregates, and bounded contexts. Components fall out as aggregates / bounded contexts.</p>
+<p>Event storming is bottom-up: you start with what happens in the system (events) and work backward to discover the natural groupings. It's especially powerful for complex domains where no one person understands the full picture — the workshop brings together domain experts and developers to build shared understanding. The resulting bounded contexts map directly to components.</p>
+
+        <aside class="notes">A workshop technique. Stick orange notes for domain events (&quot;OrderPlaced&quot;, &quot;PaymentReceived&quot;) on a wall, then identify commands, aggregates, and bounded contexts. Components fall out as aggregates / bounded contexts. Event storming is bottom-up: you start with what happens in the system (events) and work backward to discover the natural groupings. It's especially powerful for complex domains where no one person understands the full picture — the workshop brings together domain experts and developers to build shared understanding. The resulting bounded contexts map directly to components.</aside>
+      </section>
+
+      <section>
+        <h3>3. Workflow Approach</h3>
+        <p>Identify the workflows users follow and group operations along the workflow's natural seams. This approach works well when the system has clear end-to-end processes (order-to-cash, claim-to-payment) and you want components aligned to workflow steps.</p>
+<p>The seams between workflow steps are often natural component boundaries. Where a workflow hands off from one concern to another ("payment is confirmed, now ship the order"), you likely have a component boundary.</p>
+
+        <aside class="notes">Identify the workflows users follow and group operations along the workflow's natural seams. This approach works well when the system has clear end-to-end processes (order-to-cash, claim-to-payment) and you want components aligned to workflow steps. The seams between workflow steps are often natural component boundaries. Where a workflow hands off from one concern to another (&quot;payment is confirmed, now ship the order&quot;), you likely have a component boundary.</aside>
+      </section>
+
+      <section>
+        <h2>Component Granularity</h2>
+        <p>Both extremes hurt:</p>
+<div class="mermaid">
+flowchart LR
+    TooBig[Too big — god component<br/>low cohesion, high churn] -- bad --> X[X]
+    TooSmall[Too small — chatty<br/>high coupling, ops cost] -- bad --> X
+    JustRight[Right-sized<br/>functional cohesion<br/>independent change cadence] -- good --> Y[✓]
+</div>
+<p>A god component (too big) means every developer steps on each other's toes, releases are risky because they contain unrelated changes, and understanding the component requires understanding everything. A nano-component (too small) means every feature requires coordinating changes across many components, inter-component communication dominates the codebase, and operational overhead (deployment pipelines, monitoring) multiplies.</p>
+<p>Heuristics for "right-sized":</p>
+<ul>
+  <li>Changes in one area cluster inside the same component. If 80% of commits touch only files within the component, it's well-bounded.</li>
+  <li>The component owns its data (or at least its data access). If multiple components directly query the same tables, boundaries are leaking.</li>
+  <li>A small team can fully understand it. If understanding a component requires expertise in three different business domains, it's too big.</li>
+</ul>
+
+        <aside class="notes">Both extremes hurt: A god component (too big) means every developer steps on each other's toes, releases are risky because they contain unrelated changes, and understanding the component requires understanding everything. A nano-component (too small) means every feature requires coordinating changes across many components, inter-component communication dominates the codebase, and operational overhead (deployment pipelines, monitoring) multiplies. Heuristics for &quot;right-sized&quot;: Changes in one area cluster inside the same component. If 80% of commits touch only files within the component, it's well-bounded. The component owns its data (or at least its data access). If multiple components directly query the same tables, boundaries are leaking. A small team can fully understand it. If understan...</aside>
+      </section>
+
+      <section>
+        <h2>From Component to Service</h2>
+        <p>A service is a deployable component. The decision to make a component a separate service is <strong>not</strong> "we should use microservices" — it's a trade-off:</p>
+<table>
+<thead><tr><th>Pull toward separate service</th><th>Pull toward staying together</th></tr></thead>
+<tbody>
+<tr><td>Different scalability</td><td>Tightly coupled data</td></tr>
+<tr><td>Different release cadence</td><td>Heavy synchronous chatter</td></tr>
+<tr><td>Different team ownership</td><td>Shared transaction</td></tr>
+<tr><td>Different security profile</td><td>Same failure domain</td></tr>
+</tbody></table>
+<p>Read the left column as reasons to split. If the checkout component needs to scale to 10x during Black Friday but the catalog component is steady, separate services let you scale independently. Read the right column as reasons to keep together. If two components need ACID transactions across their shared data, separating them introduces distributed transaction complexity (sagas, compensation) that may not be worth the cost.</p>
+<blockquote><strong>Connection back to Ch. 7 (quantum):</strong> if you split into services but they share a synchronous data store, you have one quantum dressed up as two services. You've added ops cost without architectural benefit. The shared database creates a hidden coupling that prevents independent deployment, scaling, and failure isolation — which were the entire point of splitting.</blockquote>
+
+        <aside class="notes">A service is a deployable component. The decision to make a component a separate service is not &quot;we should use microservices&quot; — it's a trade-off: Read the left column as reasons to split. If the checkout component needs to scale to 10x during Black Friday but the catalog component is steady, separate services let you scale independently. Read the right column as reasons to keep together. If two components need ACID transactions across their shared data, separating them introduces distributed transaction complexity (sagas, compensation) that may not be worth the cost. Connection back to Ch. 7 (quantum): if you split into services but they share a synchronous data store, you have one quantum dressed up as two services. You've added ops cost without architectural benefit. The shared database ...</aside>
+      </section>
+
+      <section>
+        <h2>Practical Output of This Phase</h2>
+        <p>Before diving into architectural styles, you should be able to produce:</p>
+<ol>
+  <li>A list of <strong>candidate components</strong> for your domain.</li>
+  <li>Their <strong>owning actors / domains.</strong></li>
+  <li>The <strong>architecture characteristics</strong> each must satisfy (from Ch. 4–7).</li>
+  <li>A first cut at <strong>partitioning style</strong> (technical vs domain).</li>
+</ol>
+<p>That's enough input to start choosing a style. Notice this is an iterative process — your choice of style may cause you to revisit component boundaries, and that's normal. The first cut is a starting hypothesis, not a final answer.</p>
+
+        <aside class="notes">Before diving into architectural styles, you should be able to produce: A list of candidate components for your domain. Their owning actors / domains. The architecture characteristics each must satisfy (from Ch. 4–7). A first cut at partitioning style (technical vs domain). That's enough input to start choosing a style. Notice this is an iterative process — your choice of style may cause you to revisit component boundaries, and that's normal. The first cut is a starting hypothesis, not a final answer.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/04-components-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

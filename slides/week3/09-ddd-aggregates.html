@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>09 - DDD: Aggregates</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>09 - DDD: Aggregates</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Domain-Driven Design Distilled</em> — Vaughn Vernon, Ch. 5</p>
+        <aside class="notes">This lesson covers: 09 - DDD: Aggregates. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Domain-Driven Design Distilled</em> — Vaughn Vernon, Ch. 5</blockquote>
+
+        <aside class="notes">Source: Domain-Driven Design Distilled — Vaughn Vernon, Ch. 5</aside>
+      </section>
+
+      <section>
+        <h2>What Aggregates Are</h2>
+        <p>An aggregate is a <strong>cluster of domain objects treated as a single unit for data changes</strong>. It defines a consistency boundary — within the aggregate, invariants are always enforced. Outside it, eventual consistency is acceptable.</p>
+<p>Think of an aggregate as: <em>"What must be transactionally consistent together?"</em></p>
+<p>The real-world analogy is a bank account: the balance, pending transactions, and overdraft limit must all be consistent with each other at all times — you cannot allow a withdrawal that violates the overdraft limit. These three things form a consistency boundary. But the relationship between your account balance and your spouse's account balance does not need to be immediately consistent — it is fine for those to update independently.</p>
+
+        <aside class="notes">An aggregate is a cluster of domain objects treated as a single unit for data changes. It defines a consistency boundary — within the aggregate, invariants are always enforced. Outside it, eventual consistency is acceptable. Think of an aggregate as: &quot;What must be transactionally consistent together?&quot; The real-world analogy is a bank account: the balance, pending transactions, and overdraft limit must all be consistent with each other at all times — you cannot allow a withdrawal that violates the overdraft limit. These three things form a consistency boundary. But the relationship between your account balance and your spouse's account balance does not need to be immediately consistent — it is fine for those to update independently.</aside>
+      </section>
+
+      <section>
+        <h2>Aggregate Root</h2>
+        <p>Every aggregate has exactly one <strong>root entity</strong>. The root is:</p>
+<ul>
+  <li>The only object external code can hold a reference to. This prevents external code from reaching in and manipulating internal objects without the root's knowledge.</li>
+  <li>Responsible for enforcing all invariants across the aggregate. Every business rule that spans objects within the aggregate is checked by the root.</li>
+  <li>The identity of the aggregate (its ID is the aggregate ID). When you say "load Order #123," you are loading the Order aggregate root, which brings its children along.</li>
+</ul>
+<div class="mermaid">
+flowchart TD
+    subgraph Aggregate[Order Aggregate]
+        Root[Order ← root]
+        OL1[OrderLine]
+        OL2[OrderLine]
+        OL3[OrderLine]
+        Root --> OL1
+        Root --> OL2
+        Root --> OL3
+    end
+    External[Other Service] --> |"references by Order ID only"| Root
+    External -.-> |"CANNOT reference directly"| OL1
+</div>
+
+        <aside class="notes">Every aggregate has exactly one root entity. The root is: The only object external code can hold a reference to. This prevents external code from reaching in and manipulating internal objects without the root's knowledge. Responsible for enforcing all invariants across the aggregate. Every business rule that spans objects within the aggregate is checked by the root. The identity of the aggregate (its ID is the aggregate ID). When you say &quot;load Order #123,&quot; you are loading the Order aggregate root, which brings its children along.</aside>
+      </section>
+
+      <section>
+        <p>External code never reaches inside to manipulate an OrderLine directly. All changes go through the Order root. If you want to add an item to the order, you call <code>order.addItem(...)</code> — you do not directly create an OrderLine and insert it. This ensures the Order can check invariants like "order total must not exceed credit limit" every time a change is made.</p>
+
+        <aside class="notes">External code never reaches inside to manipulate an OrderLine directly. All changes go through the Order root. If you want to add an item to the order, you call order.addItem(...) — you do not directly create an OrderLine and insert it. This ensures the Order can check invariants like &quot;order total must not exceed credit limit&quot; every time a change is made.</aside>
+      </section>
+
+      <section>
+        <h3>Rule 1: Protect invariants within the boundary</h3>
+        <p>All business rules that must be <strong>immediately consistent</strong> live inside one aggregate. If "total order amount must not exceed credit limit" is an invariant, then everything needed to check it belongs in the same aggregate.</p>
+<p>The key word is "immediately." If a rule can tolerate a brief delay before being enforced (seconds or minutes), it does not need to be inside the aggregate — it can be enforced via domain events and eventual consistency. Only rules that must be true at every instant belong inside.</p>
+
+        <aside class="notes">All business rules that must be immediately consistent live inside one aggregate. If &quot;total order amount must not exceed credit limit&quot; is an invariant, then everything needed to check it belongs in the same aggregate. The key word is &quot;immediately.&quot; If a rule can tolerate a brief delay before being enforced (seconds or minutes), it does not need to be inside the aggregate — it can be enforced via domain events and eventual consistency. Only rules that must be true at every instant belong inside.</aside>
+      </section>
+
+      <section>
+        <h3>Rule 2: Keep aggregates small</h3>
+        <p>Design small aggregates. Large aggregates cause:</p>
+<ul>
+  <li>Transaction contention (locks more data). If Order includes all historical line items, every write to the order locks all of them — even if you are only changing the shipping address.</li>
+  <li>Slower load times. Loading an aggregate with thousands of children from the database is expensive.</li>
+  <li>More frequent merge conflicts. Multiple users modifying the same large aggregate creates optimistic locking failures.</li>
+  <li>Difficulty reasoning about behavior. A 2000-line aggregate class is hard to understand and test.</li>
+</ul>
+<blockquote>A single aggregate should typically contain the root + a small collection. Not an entire object graph.</blockquote>
+
+        <aside class="notes">Design small aggregates. Large aggregates cause: Transaction contention (locks more data). If Order includes all historical line items, every write to the order locks all of them — even if you are only changing the shipping address. Slower load times. Loading an aggregate with thousands of children from the database is expensive. More frequent merge conflicts. Multiple users modifying the same large aggregate creates optimistic locking failures. Difficulty reasoning about behavior. A 2000-line aggregate class is hard to understand and test. A single aggregate should typically contain the root + a small collection. Not an entire object graph.</aside>
+      </section>
+
+      <section>
+        <h3>Rule 3: Reference other aggregates by ID only</h3>
+        <p>Never hold an object reference to another aggregate. Store only its identity (ID). This enforces:</p>
+<ul>
+  <li>No transactional coupling between aggregates. If you hold an object reference, you might accidentally modify the other aggregate within your transaction — violating the one-transaction-per-aggregate rule.</li>
+  <li>Aggregates can live in different databases, services, or processes. An ID reference works regardless of where the target aggregate is stored.</li>
+  <li>Clear ownership boundaries. You cannot accidentally cascade-delete into another aggregate if you only hold its ID.</li>
+</ul>
+<div class="mermaid">
+flowchart LR
+    subgraph OrderAgg[Order Aggregate]
+        O[Order<br/>customerId: UUID]
+    end
+    subgraph CustomerAgg[Customer Aggregate]
+        C[Customer<br/>id: UUID]
+    end
+    O -.-> |"ID reference only<br/>not an object pointer"| C
+</div>
+
+        <aside class="notes">Never hold an object reference to another aggregate. Store only its identity (ID). This enforces: No transactional coupling between aggregates. If you hold an object reference, you might accidentally modify the other aggregate within your transaction — violating the one-transaction-per-aggregate rule. Aggregates can live in different databases, services, or processes. An ID reference works regardless of where the target aggregate is stored. Clear ownership boundaries. You cannot accidentally cascade-delete into another aggregate if you only hold its ID.</aside>
+      </section>
+
+      <section>
+        <h3>Rule 3: Reference other aggregates by ID only (cont.)</h3>
+        <p>The Order knows which Customer placed it (via <code>customerId</code>), but it does not hold a direct pointer to the Customer object. To get Customer details, you must explicitly load the Customer aggregate separately — which happens in a separate transaction.</p>
+
+        <aside class="notes">The Order knows which Customer placed it (via customerId), but it does not hold a direct pointer to the Customer object. To get Customer details, you must explicitly load the Customer aggregate separately — which happens in a separate transaction.</aside>
+      </section>
+
+      <section>
+        <h3>Rule 4: Use eventual consistency across aggregates</h3>
+        <p>When one aggregate's change must propagate to another, use <strong>domain events</strong> and eventual consistency. Do not try to update two aggregates in one transaction.</p>
+<ul>
+  <li>Aggregate A commits and publishes an event.</li>
+  <li>Aggregate B reacts and updates itself in a separate transaction.</li>
+</ul>
+<p>This means the system may be temporarily in an "in-between" state (Order placed but Inventory not yet decremented), but it will always converge to a consistent state. The business has always worked this way — when you place an order at a store, the shelf is not instantly restocked from the warehouse.</p>
+
+        <aside class="notes">When one aggregate's change must propagate to another, use domain events and eventual consistency. Do not try to update two aggregates in one transaction. Aggregate A commits and publishes an event. Aggregate B reacts and updates itself in a separate transaction. This means the system may be temporarily in an &quot;in-between&quot; state (Order placed but Inventory not yet decremented), but it will always converge to a consistent state. The business has always worked this way — when you place an order at a store, the shelf is not instantly restocked from the warehouse.</aside>
+      </section>
+
+      <section>
+        <h2>Entity vs Value Object</h2>
+        <p>Both live inside aggregates. Understanding the distinction helps you decide how to model each concept within an aggregate:</p>
+<table>
+<thead><tr><th>Concept</th><th>Identity?</th><th>Mutability</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><strong>Entity</strong></td><td>Yes — tracked by ID</td><td>Mutable over time</td><td>Order, Customer, Policy</td></tr>
+<tr><td><strong>Value Object</strong></td><td>No — defined by attributes</td><td>Immutable (replace, don't mutate)</td><td>Money, Address, DateRange</td></tr>
+</tbody></table>
+<p>Value Objects are preferred where possible — they're simpler, safer, and easier to test. An Address is a Value Object because you do not track "Address #47" over time — if a customer moves, you replace the old Address with a new one. Two Addresses with the same street, city, and zip are equal regardless of any ID.</p>
+<p>Entities are necessary when identity matters: Customer A and Customer B might have the same name and address, but they are different entities tracked by different IDs.</p>
+
+        <aside class="notes">Both live inside aggregates. Understanding the distinction helps you decide how to model each concept within an aggregate: Value Objects are preferred where possible — they're simpler, safer, and easier to test. An Address is a Value Object because you do not track &quot;Address #47&quot; over time — if a customer moves, you replace the old Address with a new one. Two Addresses with the same street, city, and zip are equal regardless of any ID. Entities are necessary when identity matters: Customer A and Customer B might have the same name and address, but they are different entities tracked by different IDs.</aside>
+      </section>
+
+      <section>
+        <h2>One Transaction Per Aggregate</h2>
+        <p>This is the critical operational rule:</p>
+<ul>
+  <li>A single database transaction modifies <strong>at most one aggregate</strong>.</li>
+  <li>If you need to update two aggregates, that's two transactions connected by a domain event.</li>
+  <li>This means you accept eventual consistency between aggregates.</li>
+</ul>
+<p>Why? Because this rule is what makes aggregates independently deployable, independently scalable, and free from distributed transaction nightmares. If you allow one transaction to span multiple aggregates, you create an implicit coupling between them — they must be in the same database, the same process, and they contend for locks.</p>
+
+        <aside class="notes">This is the critical operational rule: A single database transaction modifies at most one aggregate. If you need to update two aggregates, that's two transactions connected by a domain event. This means you accept eventual consistency between aggregates. Why? Because this rule is what makes aggregates independently deployable, independently scalable, and free from distributed transaction nightmares. If you allow one transaction to span multiple aggregates, you create an implicit coupling between them — they must be in the same database, the same process, and they contend for locks.</aside>
+      </section>
+
+      <section>
+        <h3>What belongs in the same aggregate?</h3>
+        <ul>
+  <li>Objects that must be <strong>immediately consistent</strong> with each other. If violating a rule between them even temporarily is unacceptable, they belong together.</li>
+  <li>Objects that are always loaded/saved together. If you never load OrderLines without the Order, they belong in the same aggregate.</li>
+  <li>Objects that share the same lifecycle (created together, deleted together). OrderLines are meaningless without their Order — they have no independent existence.</li>
+</ul>
+
+        <aside class="notes">Objects that must be immediately consistent with each other. If violating a rule between them even temporarily is unacceptable, they belong together. Objects that are always loaded/saved together. If you never load OrderLines without the Order, they belong in the same aggregate. Objects that share the same lifecycle (created together, deleted together). OrderLines are meaningless without their Order — they have no independent existence.</aside>
+      </section>
+
+      <section>
+        <h3>What belongs in different aggregates?</h3>
+        <ul>
+  <li>Objects that can be <strong>eventually consistent</strong> with each other. If a brief delay between their updates is acceptable, separate them.</li>
+  <li>Objects that change at different rates. If Customer details change rarely but Orders are created constantly, keeping all Orders inside Customer would mean loading rarely-changing data on every order operation.</li>
+  <li>Objects that different users/processes modify concurrently. If two people can independently update their respective objects without conflict, those objects belong in separate aggregates.</li>
+</ul>
+
+        <aside class="notes">Objects that can be eventually consistent with each other. If a brief delay between their updates is acceptable, separate them. Objects that change at different rates. If Customer details change rarely but Orders are created constantly, keeping all Orders inside Customer would mean loading rarely-changing data on every order operation. Objects that different users/processes modify concurrently. If two people can independently update their respective objects without conflict, those objects belong in separate aggregates.</aside>
+      </section>
+
+      <section>
+        <h3>Sizing rule of thumb</h3>
+        <p>If your aggregate has more than a handful of entities or a collection that could grow unbounded, it's too big. An aggregate with an unbounded collection (e.g., all Reviews for a Product) will degrade in performance over time as the collection grows — and concurrent modifications to different items in the collection will create lock contention.</p>
+<table>
+<thead><tr><th>Too big</th><th>Right-sized</th></tr></thead>
+<tbody>
+<tr><td><code>Customer</code> containing all <code>Orders</code> ever placed</td><td><code>Customer</code> aggregate + separate <code>Order</code> aggregates referencing <code>customerId</code></td></tr>
+<tr><td><code>Product</code> containing all <code>Reviews</code></td><td><code>Product</code> aggregate + separate <code>Review</code> aggregates referencing <code>productId</code></td></tr>
+<tr><td><code>Account</code> containing full <code>TransactionHistory</code></td><td><code>Account</code> aggregate + <code>Transaction</code> aggregates referencing <code>accountId</code></td></tr>
+</tbody></table>
+
+        <aside class="notes">If your aggregate has more than a handful of entities or a collection that could grow unbounded, it's too big. An aggregate with an unbounded collection (e.g., all Reviews for a Product) will degrade in performance over time as the collection grows — and concurrent modifications to different items in the collection will create lock contention.</aside>
+      </section>
+
+      <section>
+        <h2>Common Mistakes</h2>
+        <table>
+<thead><tr><th>Mistake</th><th>Problem</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td>Aggregate too large</td><td>Lock contention, slow loads, coupling</td><td>Split into smaller aggregates connected by ID + events</td></tr>
+<tr><td>Direct object references between aggregates</td><td>Transactional coupling, can't scale independently</td><td>Use ID references only</td></tr>
+<tr><td>Multiple aggregates in one transaction</td><td>Requires distributed locks, breaks scalability</td><td>One transaction per aggregate, use events for cross-aggregate updates</td></tr>
+<tr><td>Modeling everything as entities</td><td>Unnecessary complexity, identity tracking overhead</td><td>Use Value Objects where identity doesn't matter</td></tr>
+<tr><td>Aggregate root doesn't enforce invariants</td><td>Broken data sneaks in via child manipulation</td><td>All mutations go through root methods</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Common Mistakes</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Aggregates are <strong>consistency boundaries</strong> — invariants are enforced within, eventual consistency reigns between.</li>
+  <li>The aggregate root is the single entry point; external code references only the root's ID.</li>
+  <li>Four rules: protect invariants, stay small, reference by ID, use eventual consistency across boundaries.</li>
+  <li>One transaction per aggregate. Period. Cross-aggregate coordination uses domain events.</li>
+  <li>Value Objects over Entities where possible — simpler, immutable, no identity tracking.</li>
+  <li>Most aggregate design errors come from making them too large. Start small; grow only when invariants demand it.</li>
+</ul>
+
+        <aside class="notes">Aggregates are consistency boundaries — invariants are enforced within, eventual consistency reigns between. The aggregate root is the single entry point; external code references only the root's ID. Four rules: protect invariants, stay small, reference by ID, use eventual consistency across boundaries. One transaction per aggregate. Period. Cross-aggregate coordination uses domain events. Value Objects over Entities where possible — simpler, immutable, no identity tracking. Most aggregate design errors come from making them too large. Start small; grow only when invariants demand it.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/09-ddd-aggregates-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Managing Analytical Data</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Managing Analytical Data</h1>
+        <p style="color:#8b949e;">9 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 9</span>
+        <h2>Your company runs a mainframe-based OLTP system (COBOL/DB2). Every night at 2 AM, a batch job runs complex reports directly against the production DB2 tables, causing transaction latency to spike for late-night processing. Leadership asks you to "fix the batch window problem" as part of a modernization initiative. What's your approach?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Identifies the core problem: mixing OLTP and OLAP workloads on the same data store creates destructive interference</li>
+  <li>Proposes decoupling reporting from the operational store as the lowest-risk first modernization move</li>
+  <li>Discusses CDC (Change Data Capture) or periodic extracts to populate a separate analytical store</li>
+  <li>Explains that this reduces mainframe load without changing any transactional behavior (low risk)</li>
+  <li>Mentions the strangler fig for analytics: redirect reports to the new store one by one, sunset mainframe batch reports incrementally</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting "just schedule batch jobs better" without addressing the architectural coupling</li>
+  <li>Proposing to migrate the entire OLTP system first (much higher risk than decoupling reporting)</li>
+  <li>Not recognizing that separating analytical workloads is the classic lowest-risk first move</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is the textbook "operational + analytical in one store" anti-pattern. My approach: decouple reporting first. Stand up a separate analytical store (data warehouse or lakehouse), replicate data from mainframe DB2 via CDC or scheduled extracts, and redirect batch reports to the new store. This eliminates the batch window problem entirely — reports run against a dedicated read-optimized store without touching production tables. This is the lowest-risk modernization move because you change zero transactional behavior. Implement incrementally: migrate one report at a time (strangler fig for analytics), validate outputs match, then sunset the mainframe batch job. Once reporting is decoupled, you have freed capacity on the mainframe and created room for operational modernization without worrying about breaking reporting dependencies.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 9</span>
+        <h2>A data engineering team proposes building a centralized data warehouse (Snowflake) to serve 12 domain teams' analytics needs. Each domain team currently has their own ad-hoc reporting. The central team has 4 engineers. What concerns would you raise about this approach at scale?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Identifies the central team bottleneck: 4 engineers serving 12 domain teams means every new report request queues up</li>
+  <li>Discusses the ETL brittleness: 12 source systems means 12 ETL pipelines, each of which breaks when a source schema changes</li>
+  <li>Mentions the alternative: data mesh, where domain teams own their own analytical data products</li>
+  <li>Acknowledges the warehouse approach's strengths: mature tooling, centralized governance, high data quality</li>
+  <li>Proposes evaluating organizational maturity to determine if data mesh is feasible for this organization</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting the centralized approach without questioning the scaling bottleneck</li>
+  <li>Dismissing data warehouses entirely in favor of data mesh without assessing organizational readiness</li>
+  <li>Not considering that 4 engineers maintaining 12 pipelines will become a chronic bottleneck</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The 4-person central team serving 12 domains is the key risk. Data warehouses work well when reporting needs are stable and limited, but with 12 domains each generating new analytics requests, the central team becomes a bottleneck — every new dashboard, every new metric requires their bandwidth. Additionally, 12 ETL pipelines means 12 fragile connections that break whenever a source schema changes. My questions: How often do domain teams need new reports? If frequently, the central team cannot keep up. I would evaluate a data mesh approach where each domain team publishes its own analytical data products using shared infrastructure. The central team becomes a platform team (providing self-serve tools) rather than a service team (building every pipeline). The trade-off: data mesh requires organizational maturity — each domain team must treat data as a product with documentation and SLOs. If the org is not ready, a warehouse with a clear prioritization framework may be the pragmatic near-term answer.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 9</span>
+        <h2>Your company built a data lake on S3 two years ago. Teams were told to "just dump everything there and we'll figure out analytics later." Now you have 50 TB of data that nobody can find or trust — no catalog, no schema documentation, no freshness guarantees. Leadership asks you to "make the data lake useful." What's your recovery plan?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Identifies this as the "data swamp" anti-pattern — a data lake without governance</li>
+  <li>Proposes implementing a data catalog as the first step (discoverability)</li>
+  <li>Discusses adding schema enforcement via a lakehouse layer (Delta Lake, Iceberg) for ACID guarantees</li>
+  <li>Recommends defining ownership: each dataset must have an owner team responsible for quality and documentation</li>
+  <li>Mentions the "data as a product" mindset — datasets need SLOs, documentation, and freshness guarantees</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Proposing to delete everything and start over (wasteful and politically impossible)</li>
+  <li>Adding more data without fixing the governance problem first</li>
+  <li>Not addressing the ownership question (who is responsible for data quality?)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a classic data swamp — the predictable failure mode of "store everything, govern nothing." Recovery plan: (1) Implement a data catalog (AWS Glue Catalog, Amundsen, DataHub) — you cannot use data you cannot find. Start by cataloging the highest-value datasets based on query patterns. (2) Add a lakehouse layer (Delta Lake or Iceberg) on top of S3 — this adds ACID transactions, schema enforcement, and time travel without migrating data. (3) Assign ownership: every dataset gets an owner team who is responsible for documentation, freshness SLOs, and data quality. Unowned datasets get a 90-day sunset notice. (4) Establish governance rules going forward: no new data enters the lake without a catalog entry, schema definition, and owner. This is fundamentally a "data as a product" transformation — the technology exists, but the discipline of ownership and documentation is what turns a swamp back into a lake.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 9</span>
+        <h2>You're designing the data architecture for a modernization where 10 domain teams are migrating off a shared mainframe. The organization is considering a data mesh. Three of the teams have strong engineering cultures; the other seven have primarily business analysts who write SQL and use BI tools. Can data mesh work here?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Identifies the organizational maturity gap: data mesh requires each domain team to be capable of publishing data products (engineering skill)</li>
+  <li>Recognizes that 7 teams without engineering culture cannot independently operate data pipelines</li>
+  <li>Proposes a hybrid: data mesh for the 3 capable teams, platform-supported data products for the 7 less mature teams</li>
+  <li>Discusses the self-serve platform requirement: the platform must be simple enough for analyst-heavy teams to use</li>
+  <li>Mentions that data mesh is an organizational pattern, not a technology choice — it fails without engineering capability across teams</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Recommending full data mesh without addressing the capability gap in 7 teams</li>
+  <li>Dismissing data mesh entirely because some teams are not ready (the 3 strong teams can benefit immediately)</li>
+  <li>Not distinguishing between "the org is not ready" and "some teams are not ready"</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Data mesh requires each domain team to own and publish data products — this requires engineering capability. With 7 of 10 teams primarily staffed with business analysts, full data mesh will fail for those teams. My recommendation: a tiered approach. The 3 strong engineering teams adopt data mesh principles — they publish curated data products with documentation, SLOs, and quality checks. The other 7 teams get a "managed data product" service: the platform team provides a simplified interface (maybe a Dagster/Airflow template + schema registry) that lets analyst-heavy teams define their data products via configuration rather than code, with the platform handling the engineering complexity. Over time, as teams mature, they graduate to full ownership. The platform team's job is to lower the bar for data product publication until even SQL-oriented teams can participate. This is pragmatic — pure data mesh in this org would leave 70% of domains unserved.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 9</span>
+        <h2>After decomposing your monolith, you have 8 microservices each with their own database. The CFO needs a monthly report that joins data across all 8 services (customer, orders, inventory, shipping, payments, returns, loyalty, and marketing). How do you provide this cross-cutting analytical view without reintroducing coupling?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Proposes a dedicated analytical store (warehouse/lakehouse) that aggregates data from all 8 services</li>
+  <li>Discusses the data flow: each service publishes events or provides CDC; the analytical store consumes and denormalizes</li>
+  <li>Emphasizes that this is a read-only analytical view — it does not create operational coupling between services</li>
+  <li>Mentions that the analytical schema (star schema) is fundamentally different from the operational schemas (3NF per service)</li>
+  <li>Discusses ownership: the analytical store is a separate bounded context with its own team or shared responsibility</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting the report should query all 8 services in real-time (operational coupling, latency, availability risk)</li>
+  <li>Proposing a shared database across services for reporting (defeats the purpose of decomposition)</li>
+  <li>Not recognizing that analytical and operational data are separate bounded contexts</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The CFO's report needs data from 8 services, but that does not mean those services should be coupled at runtime. The solution is a dedicated analytical store — a data warehouse or lakehouse — that aggregates data from all 8 services via event streams or CDC. Each service publishes domain events (OrderPlaced, PaymentProcessed, ShipmentDelivered); the analytical pipeline consumes these and builds a denormalized star schema optimized for reporting. The monthly report queries this analytical store, not the operational services. This maintains service independence: services do not know or care about the report. The analytical store is its own bounded context with a different schema (dimensions and facts vs. normalized tables), different access patterns (full-table scans vs. row-level lookups), and potentially a different owner (data/analytics team). The key principle: operational and analytical data are separate contexts; the analytical layer consumes from operational layers but does not couple them.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 9</span>
+        <h2>Your team chose a data lakehouse (Delta Lake on S3) for their analytical platform. A compliance officer asks: "How do we ensure GDPR right-to-erasure when customer data is stored in immutable Parquet files across the lake?" How do you address this?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Acknowledges the tension: immutable append-only storage conflicts with the right to deletion</li>
+  <li>Discusses Delta Lake's MERGE/DELETE capabilities that enable record-level updates even on Parquet (via version management and file rewriting)</li>
+  <li>Mentions time-travel and vacuum policies: deleted data persists in history until vacuum runs</li>
+  <li>Proposes a data retention policy: vacuum old versions on a schedule that aligns with GDPR timelines</li>
+  <li>Discusses pseudonymization/tokenization as an alternative to physical deletion</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Claiming GDPR compliance is impossible with a lakehouse (it is possible with proper tooling)</li>
+  <li>Not knowing that Delta Lake/Iceberg support record-level deletes on Parquet files</li>
+  <li>Ignoring the time-travel retention issue (deletion from current version does not erase history)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a common concern with data lakes. The lakehouse pattern (Delta Lake, Iceberg) specifically addresses it by supporting record-level MERGE and DELETE operations on top of Parquet files — they work by rewriting affected files in a new version. For GDPR erasure: issue a DELETE for the customer's records, then run VACUUM to physically remove old file versions that contained the data. The key governance decisions: (1) set the time-travel retention window to the shortest acceptable period (e.g., 7 days) to limit exposure, (2) schedule automated VACUUM runs, (3) maintain an erasure audit log proving deletion was executed. An alternative approach: use pseudonymization — replace customer identifiers with tokens, and when erasure is requested, destroy the token mapping. This lets you keep the analytical data (now un-linkable) while satisfying the erasure requirement. Choose based on your legal team's interpretation of "erasure."</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 9</span>
+        <h2>A VP asks: "We're spending $2M/year on our data warehouse ETL pipelines and they break every time a source system changes schema. Is there a better way?" How do you frame the alternatives?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Identifies the root problem: ETL pipelines are tightly coupled to source schemas — schema changes cascade into pipeline breaks</li>
+  <li>Discusses the ELT alternative: load raw data first, transform on read (lakehouse pattern) — reduces coupling to source schemas</li>
+  <li>Mentions event-driven ingestion: source systems publish events, decoupling the pipeline from direct schema access</li>
+  <li>Proposes schema contracts between source and analytical teams — source systems commit to a stable publishing interface</li>
+  <li>Frames the answer in business terms the VP cares about: cost, reliability, time-to-new-report</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting only "make the ETL pipelines more robust" without addressing the architectural coupling</li>
+  <li>Not distinguishing between ETL (transform before load) and ELT (load then transform) approaches</li>
+  <li>Being unable to explain the alternatives in business-impact terms</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The $2M is a symptom of architectural coupling: ETL pipelines directly read source system schemas, so any source change breaks the pipeline. Three alternatives to evaluate: (1) ELT / Lakehouse: load raw data into a lake as-is, transform only at query time. Source schema changes don't break ingestion — they only affect downstream transforms, which are easier to update. (2) Event-driven ingestion: source systems publish standardized domain events to a broker. The analytical pipeline consumes events, decoupled from internal schemas. Schema changes in the source that don't affect the event shape are invisible to analytics. (3) Data mesh: source teams own their analytical data products and commit to a stable publishing contract. When they change their schema, they maintain backward compatibility on the published interface. The common thread: decouple the analytical pipeline from direct database access to source systems. The investment is in stable interfaces between operational and analytical layers rather than in ever-more-complex ETL code.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 9</span>
+        <h2>You're advising a company choosing between a traditional data warehouse (Snowflake) and a data mesh for their analytics platform. They have 6 domain teams, deploy weekly, and their current analytics needs are primarily standard financial reporting with some ad-hoc exploration. What do you recommend?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Evaluates against the actual needs: standard financial reporting is well-served by a warehouse (stable, well-understood queries)</li>
+  <li>Considers organizational factors: 6 teams deploying weekly suggests moderate maturity, not necessarily ready for data mesh complexity</li>
+  <li>Recommends warehouse for the current needs with a path toward mesh if complexity grows</li>
+  <li>Acknowledges data mesh's strengths but argues the organizational overhead is not justified for primarily standard reporting</li>
+  <li>Discusses the "centralized team bottleneck" test: with 6 teams and primarily standard reports, one central team may still be viable</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Recommending data mesh because "it's the latest trend" without matching it to actual needs</li>
+  <li>Not considering the organizational maturity required for data mesh</li>
+  <li>Ignoring that standard financial reporting is a warehouse's strongest use case</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>For primarily standard financial reporting with some exploration, a data warehouse is the right starting point. Snowflake excels at exactly this: pre-defined star schemas, SQL-based reporting, strong governance, and mature BI tool integration. Data mesh's value proposition — decentralized ownership, domain-specific data products — solves a problem this organization does not yet have. With 6 teams and standard reports, a central analytics team is not yet a bottleneck. My recommendation: implement Snowflake with well-defined ETL pipelines and clear SLOs. If the organization grows to 15+ teams with diverse, rapidly-changing analytics needs where the central team becomes a bottleneck, THEN evaluate data mesh. The ad-hoc exploration need can be served by a lakehouse layer alongside the warehouse. The principle: match architectural complexity to organizational complexity — do not adopt distributed ownership patterns until centralized ownership is proven insufficient.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 9</span>
+        <h2>During a modernization program, you've decoupled operational data from analytical data. But now teams discover that their analytics pipeline has a 4-hour lag, and some business decisions require data that is at most 5 minutes old (e.g., real-time fraud detection). How do you handle the different freshness requirements within your analytical architecture?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Recognizes that not all analytical consumers have the same freshness requirements — one size does not fit all</li>
+  <li>Proposes a Lambda/Kappa architecture or multi-tier approach: batch for bulk analytics, streaming for real-time use cases</li>
+  <li>Discusses CDC + streaming (Kafka/Kinesis) for the sub-5-minute freshness path</li>
+  <li>Keeps the batch warehouse for standard reporting that tolerates hours of lag</li>
+  <li>Emphasizes that real-time adds complexity and cost — only apply it where the business case justifies it</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Proposing to make EVERYTHING real-time (over-engineering; most reports do not need it)</li>
+  <li>Not distinguishing between use cases that need real-time vs. those that tolerate batch</li>
+  <li>Suggesting the operational database should serve real-time analytics directly (reintroducing the original coupling)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Different analytical consumers have different freshness needs — the answer is a tiered architecture, not one-size-fits-all. For the fraud detection case (sub-5-minute freshness): implement a streaming pipeline (Kafka + stream processing engine like Flink or Kafka Streams) that consumes CDC events from operational databases in near-real-time and feeds a hot store (Redis, DynamoDB) optimized for low-latency queries. For standard financial reporting (hours are fine): keep the batch warehouse pipeline — it is simpler, cheaper, and sufficient. The architecture becomes two tiers: a "hot path" (streaming, sub-minute freshness, higher cost, used for real-time decisions) and a "cold path" (batch, hours of lag, lower cost, used for historical analysis and reporting). The key principle: real-time adds significant complexity and cost (operational expertise, exactly-once semantics, stream processing). Only invest in it where the business value justifies it — do not make everything real-time because one use case needs it.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

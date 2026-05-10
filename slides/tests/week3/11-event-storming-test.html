@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Event Storming &amp; Bounded Context Canvas</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Event Storming &amp; Bounded Context Canvas</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>Your company is modernizing a 25-year-old insurance claims system on the mainframe. Nobody on the engineering team understands the full claims process. A senior developer suggests spending 3 months reverse-engineering the COBOL source code. What alternative do you propose and why?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Proposes Event Storming with the business SMEs who actually process claims daily</li>
+  <li>Explains that the code is not the domain — the domain lives in the heads of the people who run the business</li>
+  <li>Event Storming surfaces the true business process in hours, not months</li>
+  <li>COBOL organized by technical layers (JCL jobs, copybooks, CICS programs) will not reveal domain boundaries</li>
+  <li>The output reveals bounded contexts for strangler fig decomposition planning</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing to reverse-engineer COBOL as the primary approach</li>
+  <li>Suggesting domain discovery from database schemas alone</li>
+  <li>Not involving business stakeholders in the discovery process</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Spending 3 months reading COBOL will teach you how the code is structured, not how the business works. The code is organized by technical concerns (JCL jobs, CICS programs, copybooks) — not by domain boundaries. Instead, I would run a 2-day Event Storming workshop with the claims processors, underwriters, and operations staff who use the system daily. They understand the domain intuitively — what events matter, what triggers them, what decisions are made. In hours, we will map the claims process on the wall, discover bounded contexts, and identify where the real business boundaries are. This output directly informs our strangler fig decomposition plan. The code can validate our understanding later, but it should not be the source of domain knowledge.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>You are facilitating an Event Storming workshop. After 30 minutes of the "chaotic exploration" phase, one senior developer has placed 40 orange stickies but three business analysts have placed only 2 each. What is happening and how do you fix it?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Diagnoses: the developer is dominating the room, possibly writing technical events (DatabaseUpdated, APICallReceived) rather than domain events</li>
+  <li>Business analysts may feel intimidated, unfamiliar with the format, or think their knowledge is not relevant</li>
+  <li>Facilitator intervention: explicitly ask the BAs "What happens next in YOUR daily work?" to draw them out</li>
+  <li>The no-laptops rule exists for this reason — everyone writes stickies</li>
+  <li>The whole value of Event Storming is surfacing domain knowledge from business experts; if they are silent, the workshop is failing</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Letting the developer continue dominating without intervention</li>
+  <li>Not recognizing that the workshop's primary value comes from business experts</li>
+  <li>Accepting technical events (DatabaseUpdated) as valid domain events</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The workshop is failing at its primary purpose — surfacing domain knowledge from business experts. The developer is likely writing technical events (ServiceCalled, RecordInserted) rather than domain events (ClaimFiled, PaymentApproved). As facilitator, I would: (1) Pause and redirect: "Let's hear from the analysts — walk me through what happens when a claim arrives on your desk on Monday morning." (2) Validate that domain events must be meaningful to the business: "Would a claims processor recognize this event name?" (3) Temporarily split into small groups so analysts feel less intimidated. (4) Praise BA contributions publicly to build confidence. If the analysts stay silent, the output will be a technical system map, not a domain model — and that defeats the entire purpose.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>During Phase 2 (Enforce Timeline) of your Event Storming session, participants discover that what they thought was one process ("Handle Claim") actually involves 3 completely different workflows depending on the claim type (auto, property, health). What does this reveal about bounded contexts?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Reveals that "Handle Claim" likely spans three different bounded contexts (one per claim type)</li>
+  <li>Different workflows mean different rules, different language, and different models</li>
+  <li>This is a language shift signal — the same word ("claim") means different things in different workflows</li>
+  <li>Each claim type probably has its own aggregates, events, and processing rules</li>
+  <li>Validates why Event Storming is powerful — it surfaces these distinctions that code obscures</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Treating all three as one unified "Claims" context</li>
+  <li>Not recognizing workflow divergence as a bounded context signal</li>
+  <li>Forcing them into one model because "they are all claims"</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a classic bounded context discovery moment. The timeline reveals that "Handle Claim" is not one process — it is three processes sharing a name. Different claim types have different events (AutoInspectionScheduled vs. PropertyDamageAssessed), different aggregates (auto claim has vehicle history; property claim has structural assessment), and different business rules (auto has total-loss threshold; property has deductible schedules). Each represents a potential bounded context with its own Ubiquitous Language. This is exactly the insight that gets lost in code (one Claims table with a <code>type</code> column) but becomes visible on the wall when timelines diverge. I would draw tentative context boundaries around each workflow and validate with participants whether the teams/expertise are also different.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>At the end of an Event Storming session, you have 150 orange stickies, 80 blue stickies, and 15 red "hot spot" stickies. A project manager asks: "Great, so this is our requirements document?" Correct their understanding.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>The wall is NOT a requirements document — it is a shared mental model</li>
+  <li>The value is in the alignment and understanding created during the conversation, not the stickies themselves</li>
+  <li>Red hot spots are the most valuable output — they mark gaps in knowledge that need follow-up</li>
+  <li>The stickies are ephemeral; photograph them, but they are a byproduct of conversation</li>
+  <li>Next steps: photograph, digitize key findings, resolve hot spots, use as input for bounded context canvas and decomposition planning</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing that it is a requirements document</li>
+  <li>Treating the stickies as the primary deliverable rather than the shared understanding</li>
+  <li>Not highlighting the red hot spots as action items</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The wall is not a requirements document — it is the residue of the most valuable part: the shared understanding built during the conversation. The stickies capture what participants surfaced, debated, and aligned on. The 15 red hot spots are arguably the most important output — they mark places where nobody agrees, knowledge is missing, or the process breaks down. These become follow-up action items. Next steps: photograph everything immediately (stickies fall, rooms get reclaimed). Then: (1) Resolve hot spots through targeted follow-up sessions. (2) Transfer bounded context discoveries to Bounded Context Canvases for documentation. (3) Use the aggregate and event clusters to inform service boundary planning. The wall was the means; the shared mental model is the end.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>You are running an Event Storming session remotely (distributed team, using Miro). Participation is low — people are multitasking and the energy is flat. What adjustments do you make compared to an in-person session?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Acknowledges remote Event Storming loses the tactile, high-energy quality of physical stickies</li>
+  <li>Shorter sessions with more breaks (remote fatigue — 90-minute blocks max)</li>
+  <li>Explicit "cameras on, applications closed" rule to combat multitasking</li>
+  <li>Use facilitation techniques: assign specific people to go first, use breakout rooms for small-group work</li>
+  <li>Pre-seed the board with some example events to lower the barrier to entry</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Running a 4-hour remote session without breaks</li>
+  <li>Accepting low participation as inevitable</li>
+  <li>Not adapting facilitation technique for the medium</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Remote Event Storming requires different facilitation. Adjustments: (1) Shorter blocks — 90 minutes maximum with breaks; energy crashes faster online. (2) Cameras on, Slack/email closed — state this explicitly at the start. (3) Assign speaking turns: "Sarah, what happens after the claim is filed?" prevents the loudest person dominating while others hide behind muted microphones. (4) Use breakout rooms for small-group brainstorming (3-4 people), then merge findings on the main board — smaller groups increase participation. (5) Pre-seed with 5-10 example events so people see the expected format and lower their inhibition to contribute. (6) Timebox more aggressively and use polls/votes to maintain engagement. Accept that remote will produce 70% of in-person quality — but 70% shared understanding is vastly better than zero.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>After your Event Storming session, you need to document the discovered "Policy Administration" bounded context using a Bounded Context Canvas. Walk through what goes in each section for this context.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Name: Policy Administration</li>
+  <li>Purpose: one sentence describing what it does (e.g., "Manages the lifecycle of insurance policies from quote to renewal")</li>
+  <li>Strategic Classification: Core Domain (if policy management IS the business)</li>
+  <li>Ubiquitous Language: key terms with precise definitions (Policy, Premium, Endorsement, Rider)</li>
+  <li>Inbound/Outbound Communication: who calls us (Agents, Portal), what events we emit (PolicyIssued, PremiumCalculated)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not being able to fill in the Canvas sections from Event Storming output</li>
+  <li>Vague purpose statement that could apply to any context</li>
+  <li>Not specifying inbound and outbound communication explicitly</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Bounded Context Canvas for Policy Administration: <strong>Name:</strong> Policy Administration. <strong>Purpose:</strong> Manages the complete lifecycle of insurance policies — from initial quote through binding, endorsements, renewals, and cancellations. <strong>Strategic Classification:</strong> Core Domain — this IS the product; competitive advantage lives here. <strong>Ubiquitous Language:</strong> Policy (bound insurance contract), Premium (periodic payment amount), Endorsement (mid-term modification), Rider (optional additional coverage), Underwriting Decision (accept/reject/modify). <strong>Business Decisions:</strong> Premium calculation rules, coverage eligibility, renewal terms. <strong>Inbound Communication:</strong> Commands from Agent Portal (CreateQuote, BindPolicy, RequestEndorsement). <strong>Outbound Communication:</strong> Events to Billing (PolicyBound, PremiumRecalculated), to Claims (PolicyTerms for adjudication). This canvas becomes the specification for the service that will replace the mainframe's policy functionality.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>During an Event Storming session, a pivotal event "Order Shipped" is identified. Participants disagree about where it belongs — Sales says it closes their process, Fulfillment says it opens theirs. What does this disagreement reveal?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>"Order Shipped" is a pivot point where responsibility transfers between bounded contexts</li>
+  <li>Pivotal events mark handoff points between contexts — they belong to neither context exclusively</li>
+  <li>This reveals the boundary between Sales context and Fulfillment context</li>
+  <li>The event is published by one context (Fulfillment — they did the shipping) and consumed by another (Sales — they mark the order complete)</li>
+  <li>This is a healthy discovery — disagreement about ownership reveals boundaries</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Forcing the event into one context arbitrarily</li>
+  <li>Not recognizing that pivotal events mark boundaries</li>
+  <li>Treating the disagreement as a problem rather than a valuable discovery</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This disagreement is gold — it reveals a bounded context boundary. "Order Shipped" is a pivotal event: a point where ownership transitions from one context to another. Fulfillment owns the act of shipping (they publish the event because THEY shipped it). Sales reacts to it (they close their process, trigger commission calculations). The event sits at the boundary between two contexts, published by Fulfillment and consumed by Sales. This is exactly how Event Storming surfaces boundaries — through these moments of "who owns this?" When participants from different areas disagree about ownership, you have found where one context ends and another begins. Document both contexts on the canvas with this event as their integration point.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>You have completed Event Storming and identified 8 bounded contexts. Your CTO wants to immediately create 8 microservices. What is your advice on pacing the decomposition?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Advises against creating all 8 simultaneously — too much risk, too many concurrent changes</li>
+  <li>Recommends prioritizing by benefit vs. ease-of-extraction (the quadrant from Week 3)</li>
+  <li>Start with 1-2 contexts that are low-risk and high-benefit to build confidence</li>
+  <li>The Event Storming output informs WHERE to cut, not WHEN to cut everything</li>
+  <li>Mentions that contexts can exist as well-defined modules within the monolith before extraction</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing to extract all 8 at once</li>
+  <li>Not applying prioritization criteria</li>
+  <li>Treating Event Storming output as an immediate implementation mandate</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Event Storming tells you WHERE the boundaries are — not that you should extract all 8 simultaneously. I advise: (1) Prioritize using the benefit vs. ease-of-extraction quadrant. Pick 1-2 contexts in the "easy + high-value" zone. (2) The remaining contexts can exist as well-defined modules within the monolith — enforce the boundaries in code (separate packages, explicit interfaces) even before physical extraction. (3) Extract incrementally, building team capability with each iteration. (4) Each extraction teaches lessons that improve the next one. Creating 8 services simultaneously means 8 concurrent migrations, 8 new operational concerns, and 8 potential failures — any one of which could undermine confidence in the entire program. Sequence for success: prove the pattern on 1-2 contexts, then accelerate.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>A skeptical engineering manager says: "Event Storming is just putting sticky notes on a wall. We could get the same information by reading the requirements documents." Counter this objection.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Requirements documents capture what someone WROTE DOWN — Event Storming surfaces tacit knowledge that was never documented</li>
+  <li>Requirements docs are read by individuals; Event Storming creates shared understanding through live conversation</li>
+  <li>The workshop format forces disagreements to surface in real-time (hot spots) rather than discovering them months later as bugs</li>
+  <li>Domain experts (claims processors, underwriters) will never write requirements documents — but they will put stickies on a wall</li>
+  <li>The value is alignment across domain experts AND developers simultaneously</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not articulating the difference between documented knowledge and tacit knowledge</li>
+  <li>Failing to explain why conversation-based discovery matters</li>
+  <li>Not addressing the participation problem (who writes requirements vs. who places stickies)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Requirements documents capture what one person thought to write down — typically incomplete, often outdated, and read by few. Event Storming surfaces tacit knowledge that exists only in people's heads — the claims processor who knows "we always handle auto claims differently after a flood year" but never wrote it down. Three differences that matter: (1) Requirements are solitary; Event Storming is collaborative — disagreements surface instantly as hot spots rather than becoming bugs 6 months later. (2) Domain experts who would never write a BRD will actively participate in putting stickies on a wall — the format is accessible and engaging. (3) The shared understanding is LIVE — developers and domain experts align simultaneously rather than playing telephone through written artifacts. The stickies are not the value; the conversation IS the value.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>You have run Event Storming and populated Bounded Context Canvases for each discovered context. An enterprise architect asks: "How do I use these artifacts to plan the actual modernization?" Connect the Event Storming outputs to technical execution.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>Bounded Context = migration unit (each becomes a strangler fig extraction target)</li>
+  <li>Events and commands on the wall = the API contract for the new service</li>
+  <li>Aggregates identified = the data ownership boundaries (what data each service owns)</li>
+  <li>Hot spots = risks and unknowns that need resolution before migration</li>
+  <li>Canvas "Inbound/Outbound Communication" = the integration contract between services</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not connecting Event Storming artifacts to migration planning</li>
+  <li>Treating them as documentation that lives on a shelf</li>
+  <li>Not using hot spots as risk indicators for prioritization</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The Event Storming outputs map directly to migration execution: <strong>Bounded Contexts</strong> → each becomes a strangler fig extraction target (one service per context). <strong>Events</strong> → define the integration events the new service will publish (the event contract). <strong>Commands</strong> → define the API the new service will expose (its inbound interface). <strong>Aggregates</strong> → define data ownership (which tables belong to which service). <strong>Canvas Strategic Classification</strong> → determines investment level (Core = refactor, Generic = repurchase). <strong>Canvas Inbound/Outbound</strong> → defines the routing rules for the strangler fig proxy. <strong>Hot Spots</strong> → become risks in the migration plan (resolve before extracting that context). <strong>Pivotal Events</strong> → mark integration points between services that need careful contract design. This is not documentation for a shelf — it is the blueprint for execution.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

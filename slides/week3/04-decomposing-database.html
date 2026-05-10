@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>04 - Decomposing the Database</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>04 - Decomposing the Database</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Monolith to Microservices</em> by Sam Newman, Ch. 4</p>
+        <aside class="notes">This lesson covers: 04 - Decomposing the Database. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <p>← Prev: Splitting the Monolith · Index · Next: Growing Pains →</p>
+<blockquote><strong>Source:</strong> <em>Monolith to Microservices</em> by Sam Newman, Ch. 4</blockquote>
+
+        <aside class="notes">← Prev: Splitting the Monolith · Index · Next: Growing Pains → Source: Monolith to Microservices by Sam Newman, Ch. 4</aside>
+      </section>
+
+      <section>
+        <h2>Why the Shared Database Is the Hardest Coupling to Break</h2>
+        <p>Microservices work best with information hiding — each service fully encapsulates its own data storage. But the database is typically the last thing teams tackle because:</p>
+<ul>
+  <li>Multiple services reading/writing the same schema creates <strong>invisible contracts</strong>. Unlike an API, there is no explicit interface definition — the coupling is implicit in SQL queries scattered across multiple codebases.</li>
+  <li>Business logic leaks across services (no cohesion of behavior + state). If the Order service and the Shipping service both read the <code>orders</code> table directly, business rules about order state transitions end up duplicated or inconsistent between them.</li>
+  <li>Schema changes become impossible without coordinating every consumer. Renaming a column requires finding and updating every service that references it — and you often do not know all of them.</li>
+  <li>You lose the safety net of ACID transactions once you split. A single database guarantees that debiting an account and crediting another happens atomically; two databases cannot provide this without distributed transaction protocols.</li>
+</ul>
+<blockquote>The database schema becomes a public-facing contract that cannot change. This is the core problem.</blockquote>
+
+        <aside class="notes">Microservices work best with information hiding — each service fully encapsulates its own data storage. But the database is typically the last thing teams tackle because: Multiple services reading/writing the same schema creates invisible contracts. Unlike an API, there is no explicit interface definition — the coupling is implicit in SQL queries scattered across multiple codebases. Business logic leaks across services (no cohesion of behavior + state). If the Order service and the Shipping service both read the orders table directly, business rules about order state transitions end up duplicated or inconsistent between them. Schema changes become impossible without coordinating every consumer. Renaming a column requires finding and updating every service that references it — and you often...</aside>
+      </section>
+
+      <section>
+        <h2>Pattern: Shared Database (Anti-Pattern)</h2>
+        <div class="mermaid">
+flowchart LR
+    A[Service A] --> DB[(Shared DB)]
+    B[Service B] --> DB
+    C[Service C] --> DB
+</div>
+<p>Multiple services access the same database directly. This is the state most monoliths start in, and it is the primary obstacle to independent deployability.</p>
+<table>
+<thead><tr><th>Aspect</th><th>Problem</th></tr></thead>
+<tbody>
+<tr><td>Coupling</td><td>Any schema change can break N services</td></tr>
+<tr><td>Ownership</td><td>Unclear who "controls" the data</td></tr>
+<tr><td>Information hiding</td><td>Impossible — everyone sees everything</td></tr>
+<tr><td>Independent deployability</td><td>Gone — locked by shared schema</td></tr>
+</tbody></table>
+
+        <aside class="notes">Multiple services access the same database directly. This is the state most monoliths start in, and it is the primary obstacle to independent deployability.</aside>
+      </section>
+
+      <section>
+        <p><strong>When it's acceptable (barely):</strong></p>
+<ol>
+  <li>Read-only static reference data (country codes, zip codes) — data that changes once per year and has no business logic attached to it.</li>
+  <li>Database performance concerns where splitting is genuinely impractical — but verify this with actual measurements, not assumptions.</li>
+</ol>
+<p>Otherwise, treat this as the anti-pattern it is.</p>
+
+        <aside class="notes">When it's acceptable (barely): Read-only static reference data (country codes, zip codes) — data that changes once per year and has no business logic attached to it. Database performance concerns where splitting is genuinely impractical — but verify this with actual measurements, not assumptions. Otherwise, treat this as the anti-pattern it is.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern: Database View</h2>
+        <p>Expose a read-only projection of the underlying schema to consumers. A view is like a controlled window: consumers can see specific data in a specific shape, but they cannot see or depend on the full underlying table structure.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Source Schema
+        T1[Full Tables]
+    end
+    subgraph View Schema
+        V[Projected View]
+    end
+    T1 --> V
+    Consumer[External Service] --> V
+</div>
+<ul>
+  <li>The view acts as a <strong>limited, controlled interface</strong> — information hiding via projection. You expose only the columns and joins that consumers need, hiding internal details.</li>
+  <li>Materialized views can be precomputed (cached) for performance. A materialized view stores the result set physically, so queries against it avoid recomputing expensive joins.</li>
+  <li>Treat published views as a service contract — maintain them as you would an API. If you change the view definition, you break consumers.</li>
+</ul>
+
+        <aside class="notes">Expose a read-only projection of the underlying schema to consumers. A view is like a controlled window: consumers can see specific data in a specific shape, but they cannot see or depend on the full underlying table structure. The view acts as a limited, controlled interface — information hiding via projection. You expose only the columns and joins that consumers need, hiding internal details. Materialized views can be precomputed (cached) for performance. A materialized view stores the result set physically, so queries against it avoid recomputing expensive joins. Treat published views as a service contract — maintain them as you would an API. If you change the view definition, you break consumers.</aside>
+      </section>
+
+      <section>
+        <p><strong>Limitations:</strong></p>
+<ul>
+  <li>Views are typically read-only (no writes back through the view).</li>
+  <li>Limited to what the database technology supports (some NoSQL has no concept of views).</li>
+  <li>Not all databases support views across different database engines.</li>
+  <li>Only a stepping stone — push toward proper schema decomposition.</li>
+</ul>
+<p><strong>When to use:</strong> When full schema decomposition is impractical <em>right now</em>, and you need to limit what external systems can see. This buys time by formalizing the contract while you plan proper separation.</p>
+
+        <aside class="notes">Limitations: Views are typically read-only (no writes back through the view). Limited to what the database technology supports (some NoSQL has no concept of views). Not all databases support views across different database engines. Only a stepping stone — push toward proper schema decomposition. When to use: When full schema decomposition is impractical right now, and you need to limit what external systems can see. This buys time by formalizing the contract while you plan proper separation.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern: Database Wrapping Service</h2>
+        <p>Wrap the database access behind a service with a proper API. Instead of consumers querying the database directly, they call a service that owns and mediates all access to that data.</p>
+<div class="mermaid">
+flowchart LR
+    A[Service A] -->|API call| WS[Wrapping Service]
+    B[Service B] -->|API call| WS
+    WS --> DB[(Database)]
+</div>
+<ul>
+  <li>Consumers shift from direct DB access to API calls. This makes the contract explicit and versioned.</li>
+  <li>The wrapping service controls what is shared and what is hidden. It can enforce business rules, rate limiting, and access control.</li>
+  <li>The schema can evolve independently behind the API layer. Columns can be renamed, tables split or merged — consumers see only the stable API.</li>
+  <li>Can accept both reads <strong>and writes</strong> (unlike views).</li>
+</ul>
+<p><strong>When to use:</strong> The underlying schema is too hard to decompose right now. This buys time by making the interface explicit while you plan proper decomposition underneath. It is especially useful when many consumers access the same data — instead of changing all of them at once, you introduce the wrapping service and migrate consumers one by one.</p>
+<blockquote>Ideally a stepping stone, not a permanent state.</blockquote>
+
+        <aside class="notes">Wrap the database access behind a service with a proper API. Instead of consumers querying the database directly, they call a service that owns and mediates all access to that data. Consumers shift from direct DB access to API calls. This makes the contract explicit and versioned. The wrapping service controls what is shared and what is hidden. It can enforce business rules, rate limiting, and access control. The schema can evolve independently behind the API layer. Columns can be renamed, tables split or merged — consumers see only the stable API. Can accept both reads and writes (unlike views). When to use: The underlying schema is too hard to decompose right now. This buys time by making the interface explicit while you plan proper decomposition underneath. It is especially useful when ...</aside>
+      </section>
+
+      <section>
+        <h2>Pattern: Database-as-a-Service Interface</h2>
+        <p>Provide a <strong>dedicated, read-only reporting database</strong> as the "API" for consumers who genuinely need database-level access (bulk queries, BI tools, etc.). Some consumers — data analysts, BI dashboards, batch reporting jobs — genuinely need SQL access and cannot work through a REST API efficiently.</p>
+<div class="mermaid">
+flowchart LR
+    Service[Owning Service] -->|CDC / ETL| RDB[(Reporting DB)]
+    BI[BI Tools] --> RDB
+    Analytics[Analytics] --> RDB
+</div>
+<ul>
+  <li>The reporting DB is a <strong>separate schema</strong> — decoupled from the internal service schema. The owning service controls what gets published and in what shape.</li>
+  <li>Populated via change data capture (CDC) or a mapping engine. The data flows one-way: from the owning service to the reporting database, never back.</li>
+  <li>The reporting schema can be optimized for read patterns (denormalized, star schema, etc.). This means the internal service schema can be normalized for writes while the reporting schema is shaped for analytics queries.</li>
+</ul>
+<p><strong>vs. Database Views:</strong> Views are projections on the same engine; Database-as-a-Service is a wholly separate database with its own schema, updated asynchronously. This means changes to the internal schema do not immediately break reporting consumers — the mapping layer absorbs the difference.</p>
+
+        <aside class="notes">Provide a dedicated, read-only reporting database as the &quot;API&quot; for consumers who genuinely need database-level access (bulk queries, BI tools, etc.). Some consumers — data analysts, BI dashboards, batch reporting jobs — genuinely need SQL access and cannot work through a REST API efficiently. The reporting DB is a separate schema — decoupled from the internal service schema. The owning service controls what gets published and in what shape. Populated via change data capture (CDC) or a mapping engine. The data flows one-way: from the owning service to the reporting database, never back. The reporting schema can be optimized for read patterns (denormalized, star schema, etc.). This means the internal service schema can be normalized for writes while the reporting schema is shaped for analyti...</aside>
+      </section>
+
+      <section>
+        <h2>Splitting the Database: Three Strategies</h2>
+        <p>When you decide to decompose, you must choose the order of operations. Each strategy front-loads different risks and benefits.</p>
+<div class="mermaid">
+flowchart TD
+    Q{What to split first?}
+    Q -->|1| DB_First[Split Database First]
+    Q -->|2| Code_First[Split Code First]
+    Q -->|3| Both[Split Both Together]
+</div>
+
+        <aside class="notes">When you decide to decompose, you must choose the order of operations. Each strategy front-loads different risks and benefits.</aside>
+      </section>
+
+      <section>
+        <h3>1. Split the Database First</h3>
+        <p>Separate the schemas while the code remains in the monolith. This means introducing separate logical databases (or schemas) for each bounded context while the application code still runs as a single process.</p>
+<table>
+<thead><tr><th>Pro</th><th>Con</th></tr></thead>
+<tbody>
+<tr><td>Exposes transactional boundaries early</td><td>More DB calls per operation (joins in memory)</td></tr>
+<tr><td>Lower risk — code still works as one unit</td><td>Breaking transactional integrity becomes visible</td></tr>
+<tr><td>Pattern: Repository per bounded context</td><td>May feel like added complexity with no payoff yet</td></tr>
+</tbody></table>
+<p>The key benefit is that splitting the database first makes transaction boundary problems visible immediately. If code that previously used a single SQL join now needs two queries and an in-memory merge, you discover this in a low-risk environment (single process) rather than after you have split the code into separate services.</p>
+<blockquote>Newman recommends this approach for <strong>new systems</strong>: organize schemas by bounded context even inside a monolith. It keeps options open for future extraction.</blockquote>
+
+        <aside class="notes">Separate the schemas while the code remains in the monolith. This means introducing separate logical databases (or schemas) for each bounded context while the application code still runs as a single process. The key benefit is that splitting the database first makes transaction boundary problems visible immediately. If code that previously used a single SQL join now needs two queries and an in-memory merge, you discover this in a low-risk environment (single process) rather than after you have split the code into separate services. Newman recommends this approach for new systems: organize schemas by bounded context even inside a monolith. It keeps options open for future extraction.</aside>
+      </section>
+
+      <section>
+        <h3>2. Split the Code First</h3>
+        <p>Extract the service code first; it still reads from the shared database.</p>
+<table>
+<thead><tr><th>Pro</th><th>Con</th></tr></thead>
+<tbody>
+<tr><td>Independent deployable artifact sooner</td><td>Shared DB remains — coupling persists</td></tr>
+<tr><td>Easier to see what data the service actually needs</td><td>Teams may stop here and never finish</td></tr>
+<tr><td>Pattern: Monolith as data access layer (expose API on monolith)</td><td></td></tr>
+</tbody></table>
+<p>This approach gives you a working microservice quickly, which is great for morale and proving the concept. The risk is that the shared database becomes a permanent arrangement — teams declare victory because they have "microservices" but still cannot independently evolve their schemas.</p>
+
+        <aside class="notes">Extract the service code first; it still reads from the shared database. This approach gives you a working microservice quickly, which is great for morale and proving the concept. The risk is that the shared database becomes a permanent arrangement — teams declare victory because they have &quot;microservices&quot; but still cannot independently evolve their schemas.</aside>
+      </section>
+
+      <section>
+        <h3>3. Split Both Together</h3>
+        <p>One big step: extract code + data simultaneously.</p>
+<table>
+<thead><tr><th>Pro</th><th>Con</th></tr></thead>
+<tbody>
+<tr><td>Fastest to "done"</td><td>Largest blast radius if something goes wrong</td></tr>
+<tr><td>No intermediate awkward states</td><td>Harder to troubleshoot failures</td></tr>
+</tbody></table>
+<blockquote>Newman's preference: split database first OR code first with a plan to finish. Splitting both at once is riskier for anything non-trivial. The combined approach works for very small, well-understood services but becomes dangerous as complexity grows.</blockquote>
+
+        <aside class="notes">One big step: extract code + data simultaneously. Newman's preference: split database first OR code first with a plan to finish. Splitting both at once is riskier for anything non-trivial. The combined approach works for very small, well-understood services but becomes dangerous as complexity grows.</aside>
+      </section>
+
+      <section>
+        <h2>Synchronizing Data During Migration</h2>
+        <p>When migrating data from old schema to new schema, you need a transition period. During this period, the system must continue to function correctly while data lives in (or flows between) two locations.</p>
+
+        <aside class="notes">When migrating data from old schema to new schema, you need a transition period. During this period, the system must continue to function correctly while data lives in (or flows between) two locations.</aside>
+      </section>
+
+      <section>
+        <h3>Pattern: Synchronize Data in Application</h3>
+        <p>A phased approach (used by Trifork for Danish medical records):</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Step 1
+        App1[App] -->|write| Old1[(Old DB)]
+        App1 -->|write| New1[(New DB)]
+        App1 -->|read| Old1
+    end
+</div>
+<p><strong>Step 1:</strong> Bulk synchronize data to new DB. Write to both, read from old. The old DB remains the source of truth, but the new DB is being populated. <strong>Step 2:</strong> Synchronize on write, read from new. Verify correctness. Now you are testing whether the new DB serves correct results. <strong>Step 3:</strong> New DB is source of truth. Old DB still synchronized as fallback. The switch has happened, but you can still roll back. <strong>Step 4:</strong> Remove old schema once confidence is established. Only after sustained production traffic against the new DB.</p>
+
+        <aside class="notes">A phased approach (used by Trifork for Danish medical records): Step 1: Bulk synchronize data to new DB. Write to both, read from old. The old DB remains the source of truth, but the new DB is being populated. Step 2: Synchronize on write, read from new. Verify correctness. Now you are testing whether the new DB serves correct results. Step 3: New DB is source of truth. Old DB still synchronized as fallback. The switch has happened, but you can still roll back. Step 4: Remove old schema once confidence is established. Only after sustained production traffic against the new DB.</aside>
+      </section>
+
+      <section>
+        <h3>Pattern: Tracer Write</h3>
+        <p>Move source of truth <strong>incrementally, field by field</strong>. Instead of migrating an entire table at once, you migrate one column (or one subset of data) at a time, reducing risk at each step.</p>
+<ol>
+  <li>Identify a subset of data to migrate.</li>
+  <li>Write that subset to both old and new locations.</li>
+  <li>Switch readers to the new source for that subset.</li>
+  <li>Repeat for next subset until migration is complete.</li>
+</ol>
+<blockquote>Used at Square for order/fulfillment decomposition. Background workers + feature flags control the sync. This approach allows the migration to proceed over weeks without a "big switch" moment.</blockquote>
+
+        <aside class="notes">Move source of truth incrementally, field by field. Instead of migrating an entire table at once, you migrate one column (or one subset of data) at a time, reducing risk at each step. Identify a subset of data to migrate. Write that subset to both old and new locations. Switch readers to the new source for that subset. Repeat for next subset until migration is complete. Used at Square for order/fulfillment decomposition. Background workers + feature flags control the sync. This approach allows the migration to proceed over weeks without a &quot;big switch&quot; moment.</aside>
+      </section>
+
+      <section>
+        <h3>Dual-Write Risks</h3>
+        <p>Dual-writing (writing the same data to two databases from application code) is inherently dangerous because you are trying to maintain consistency between two independent systems without a shared transaction coordinator.</p>
+<table>
+<thead><tr><th>Risk</th><th>Explanation</th></tr></thead>
+<tbody>
+<tr><td>Inconsistency window</td><td>Two writes are not atomic — one can succeed while the other fails</td></tr>
+<tr><td>No ordering guarantee</td><td>Concurrent writes to two DBs can arrive in different orders</td></tr>
+<tr><td>Error handling complexity</td><td>What do you do when write #1 succeeds but write #2 fails?</td></tr>
+</tbody></table>
+<p><strong>Mitigations:</strong> Use change data capture (CDC) instead of application-level dual-writes when possible. CDC reads from the DB transaction log — single source of truth, guaranteed ordering. This eliminates the "two writes can diverge" problem because there is only one write; the second database is populated from the log of the first.</p>
+
+        <aside class="notes">Dual-writing (writing the same data to two databases from application code) is inherently dangerous because you are trying to maintain consistency between two independent systems without a shared transaction coordinator. Mitigations: Use change data capture (CDC) instead of application-level dual-writes when possible. CDC reads from the DB transaction log — single source of truth, guaranteed ordering. This eliminates the &quot;two writes can diverge&quot; problem because there is only one write; the second database is populated from the log of the first.</aside>
+      </section>
+
+      <section>
+        <h2>Repository per Bounded Context</h2>
+        <p>Even inside a monolith, organize data access by bounded context. This is a preparatory pattern — you do it <em>before</em> splitting anything, so that when you are ready to extract a service, the data boundary already exists.</p>
+<div class="mermaid">
+flowchart TD
+    subgraph Monolith
+        FC[Finance Code] --> FR[Finance Repository]
+        CC[Catalog Code] --> CR[Catalog Repository]
+    end
+    FR --> FS[(Finance Schema)]
+    CR --> CS[(Catalog Schema)]
+</div>
+<ul>
+  <li>Each bounded context gets its own repository layer and logical schema. No code in the Catalog context directly queries Finance tables.</li>
+  <li>Makes future extraction trivial — the seams already exist. When you are ready to extract Finance into its own service, you already know exactly which tables it uses and which code accesses them.</li>
+  <li>Use tools like SchemaSpy to visualize hidden cross-schema dependencies (foreign keys, triggers). You might think the schemas are separate, but a foreign key from Catalog to Finance means they are still coupled at the database level.</li>
+</ul>
+
+        <aside class="notes">Even inside a monolith, organize data access by bounded context. This is a preparatory pattern — you do it before splitting anything, so that when you are ready to extract a service, the data boundary already exists. Each bounded context gets its own repository layer and logical schema. No code in the Catalog context directly queries Finance tables. Makes future extraction trivial — the seams already exist. When you are ready to extract Finance into its own service, you already know exactly which tables it uses and which code accesses them. Use tools like SchemaSpy to visualize hidden cross-schema dependencies (foreign keys, triggers). You might think the schemas are separate, but a foreign key from Catalog to Finance means they are still coupled at the database level.</aside>
+      </section>
+
+      <section>
+        <h3>What You Lose</h3>
+        <p>When a single ACID transaction spans two tables that are now in different databases, you lose guarantees that most developers take for granted:</p>
+<div class="mermaid">
+flowchart LR
+    Before[Single Transaction] -->|split| T1[Transaction 1<br/>Service A DB]
+    Before -->|split| T2[Transaction 2<br/>Service B DB]
+</div>
+<ul>
+  <li><strong>Atomicity</strong> — partial failures are now possible (one commits, other fails). Previously "transfer $100: debit account A and credit account B" was one atomic operation. Now debit can succeed while credit fails, leaving money in limbo.</li>
+  <li><strong>Isolation</strong> — no cross-service snapshot; intermediate states are visible. Other services can see "account A debited" before "account B credited" — an inconsistent state that the single transaction would have hidden.</li>
+  <li><strong>Consistency</strong> — must be enforced by application logic, not the DB. The database can no longer guarantee that invariants spanning two services hold. Your code must handle this.</li>
+</ul>
+
+        <aside class="notes">When a single ACID transaction spans two tables that are now in different databases, you lose guarantees that most developers take for granted: Atomicity — partial failures are now possible (one commits, other fails). Previously &quot;transfer $100: debit account A and credit account B&quot; was one atomic operation. Now debit can succeed while credit fails, leaving money in limbo. Isolation — no cross-service snapshot; intermediate states are visible. Other services can see &quot;account A debited&quot; before &quot;account B credited&quot; — an inconsistent state that the single transaction would have hidden. Consistency — must be enforced by application logic, not the DB. The database can no longer guarantee that invariants spanning two services hold. Your code must handle this.</aside>
+      </section>
+
+      <section>
+        <h3>Two-Phase Commit (2PC) — Why Not</h3>
+        <p>2PC is a distributed transaction protocol that attempts to preserve ACID across multiple databases. It works in theory but has severe practical problems that make it unsuitable for microservice architectures.</p>
+<table>
+<thead><tr><th>Problem</th><th>Impact</th></tr></thead>
+<tbody>
+<tr><td>Locks held during voting phase</td><td>Blocks all participants</td></tr>
+<tr><td>Coordinator is single point of failure</td><td>Whole system halts if coordinator dies</td></tr>
+<tr><td>Latency</td><td>Only as fast as slowest participant</td></tr>
+<tr><td>Not designed for long-lived operations</td><td>Locks escalate the longer it runs</td></tr>
+</tbody></table>
+<blockquote>"Distributed Transactions — Just Say No." — Newman</blockquote>
+
+        <aside class="notes">2PC is a distributed transaction protocol that attempts to preserve ACID across multiple databases. It works in theory but has severe practical problems that make it unsuitable for microservice architectures. &quot;Distributed Transactions — Just Say No.&quot; — Newman</aside>
+      </section>
+
+      <section>
+        <h3>How Sagas Help</h3>
+        <p>Sagas replace ACID with <strong>eventual consistency + compensating actions</strong>. Instead of one atomic transaction, you break the work into a sequence of local transactions, each of which can be "undone" by a compensating action if a later step fails. The system is eventually consistent — it may be temporarily in an intermediate state, but it will always reach a consistent final state.</p>
+<div class="mermaid">
+sequenceDiagram
+    participant OP as Order Processor
+    participant W as Warehouse
+    participant P as Payment
+    participant S as Shipping
+
+    OP->>W: Reserve Stock
+    W-->>OP: Reserved
+    OP->>P: Take Payment
+    P-->>OP: Payment Taken
+    OP->>S: Ship Order
+    S-->>OP: FAILED
+    OP->>P: Refund Payment (compensate)
+    OP->>W: Release Stock (compensate)
+</div>
+
+        <aside class="notes">Sagas replace ACID with eventual consistency + compensating actions. Instead of one atomic transaction, you break the work into a sequence of local transactions, each of which can be &quot;undone&quot; by a compensating action if a later step fails. The system is eventually consistent — it may be temporarily in an intermediate state, but it will always reach a consistent final state.</aside>
+      </section>
+
+      <section>
+        <h3>How Sagas Help (cont.)</h3>
+        <p>In this example, shipping fails after payment was already taken. Rather than rolling back a distributed transaction (impossible without 2PC), the saga runs compensating actions: refund the payment, release the stock reservation. The end state is consistent — no money taken, no stock reserved.</p>
+<p><strong>Two implementation styles:</strong></p>
+<table>
+<thead><tr><th>Style</th><th>How it works</th><th>Trade-off</th></tr></thead>
+<tbody>
+<tr><td><strong>Orchestrated</strong></td><td>Central coordinator (Order Processor) drives the flow</td><td>Easier to understand; higher domain coupling</td></tr>
+<tr><td><strong>Choreographed</strong></td><td>Services react to events; no central controller</td><td>Looser coupling; harder to see overall flow</td></tr>
+</tbody></table>
+<p>Orchestrated sagas are easier to reason about (you can look at one class and see the entire flow) but create a central point that knows about all participants. Choreographed sagas distribute the logic but make it harder to understand what happens end-to-end — you must trace events across multiple services.</p>
+<p><strong>Reordering tip:</strong> Place steps most likely to fail <em>earlier</em> in the saga — fewer compensating actions needed on failure. If payment fails 5% of the time and shipping fails 0.1% of the time, check payment first so you rarely need to compensate.</p>
+
+        <aside class="notes">In this example, shipping fails after payment was already taken. Rather than rolling back a distributed transaction (impossible without 2PC), the saga runs compensating actions: refund the payment, release the stock reservation. The end state is consistent — no money taken, no stock reserved. Two implementation styles: Orchestrated sagas are easier to reason about (you can look at one class and see the entire flow) but create a central point that knows about all participants. Choreographed sagas distribute the logic but make it harder to understand what happens end-to-end — you must trace events across multiple services. Reordering tip: Place steps most likely to fail earlier in the saga — fewer compensating actions needed on failure. If payment fails 5% of the time and shipping fails 0.1%...</aside>
+      </section>
+
+      <section>
+        <h3>Shared Static/Reference Data (e.g., country codes)</h3>
+        <p>Static reference data is data that rarely changes and has no complex business logic — things like country codes, currency codes, or product category hierarchies. There are multiple valid approaches depending on your consistency requirements.</p>
+<table>
+<thead><tr><th>Pattern</th><th>Approach</th><th>When</th></tr></thead>
+<tbody>
+<tr><td>Duplicate in each service</td><td>Each service has its own copy</td><td>Data changes rarely; inconsistency is tolerable</td></tr>
+<tr><td>Dedicated reference data schema</td><td>Single shared schema for all static data</td><td>Need guaranteed consistency; accept coupling</td></tr>
+<tr><td>Static reference data library</td><td>Package data as a versioned library/config file</td><td>Small data sets; want visibility of which version each service has</td></tr>
+<tr><td>Static reference data service</td><td>Dedicated microservice serving reference data</td><td>Need to manage lifecycle in code; want events on change</td></tr>
+</tbody></table>
+
+        <aside class="notes">Static reference data is data that rarely changes and has no complex business logic — things like country codes, currency codes, or product category hierarchies. There are multiple valid approaches depending on your consistency requirements.</aside>
+      </section>
+
+      <section>
+        <h3>Shared Mutable Data</h3>
+        <p>When two services need to write the same logical data, you have a harder problem because writes create contention and consistency challenges:</p>
+<ol>
+  <li><strong>Pick a single owner</strong> — other services go through its API (default choice). One service is the authority for that data; everyone else asks it for permission or information.</li>
+  <li><strong>Change data capture</strong> — one service owns the write; others subscribe to changes. The owner writes; consumers react to the resulting events.</li>
+  <li><strong>Saga</strong> — coordinate cross-service mutations via compensating transactions. When both services need to participate in a complex multi-step operation.</li>
+  <li><strong>Reconsider the boundary</strong> — if two services jointly own mutable data, the boundary may be wrong. This is the most important option to consider — joint ownership of mutable data is a strong signal that you have split too aggressively.</li>
+</ol>
+
+        <aside class="notes">When two services need to write the same logical data, you have a harder problem because writes create contention and consistency challenges: Pick a single owner — other services go through its API (default choice). One service is the authority for that data; everyone else asks it for permission or information. Change data capture — one service owns the write; others subscribe to changes. The owner writes; consumers react to the resulting events. Saga — coordinate cross-service mutations via compensating transactions. When both services need to participate in a complex multi-step operation. Reconsider the boundary — if two services jointly own mutable data, the boundary may be wrong. This is the most important option to consider — joint ownership of mutable data is a strong signal that you...</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>The shared database is the <strong>highest-friction coupling</strong> in monolith decomposition — tackle it deliberately.</li>
+  <li>Use views, wrapping services, or database-as-a-service as <strong>stepping stones</strong>, not permanent solutions.</li>
+  <li>Prefer splitting the database first (or at least organizing by bounded context) — it surfaces transactional problems early.</li>
+  <li>Dual-writes are dangerous; prefer CDC for data synchronization during migration.</li>
+  <li>You <strong>lose ACID</strong> when splitting databases — accept eventual consistency and implement sagas.</li>
+  <li>Orchestrated sagas for within-team flows; choreographed sagas for cross-team flows.</li>
+  <li>Static reference data has simple solutions (duplicate it, library, or dedicated service). Shared mutable data requires harder choices.</li>
+  <li>If two services jointly own the same mutable data, you probably drew the boundary wrong.</li>
+</ul>
+<p>← Prev: Splitting the Monolith · Index · Next: Growing Pains →</p>
+
+        <aside class="notes">The shared database is the highest-friction coupling in monolith decomposition — tackle it deliberately. Use views, wrapping services, or database-as-a-service as stepping stones, not permanent solutions. Prefer splitting the database first (or at least organizing by bounded context) — it surfaces transactional problems early. Dual-writes are dangerous; prefer CDC for data synchronization during migration. You lose ACID when splitting databases — accept eventual consistency and implement sagas. Orchestrated sagas for within-team flows; choreographed sagas for cross-team flows. Static reference data has simple solutions (duplicate it, library, or dedicated service). Shared mutable data requires harder choices. If two services jointly own the same mutable data, you probably drew the boundary...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/04-decomposing-database-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

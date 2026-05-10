@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Architectural Styles: Overview &amp; Foundations</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Architectural Styles: Overview &amp; Foundations</h1>
+        <p style="color:#8b949e;">9 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 9</span>
+        <h2>A startup CTO says "We're going with microservices from day one because we want to scale." Walk them through why this might be premature, using the style selection decision tree and the eight fallacies.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>The decision tree starts with domain partition vs. technical — not with "microservices"</li>
+  <li>Microservices incur all eight fallacies of distributed computing from day one (network unreliability, latency, etc.)</li>
+  <li>A startup likely doesn't know its domain boundaries well enough yet to decompose correctly</li>
+  <li>Alternative path: modular monolith gives domain partitioning without distributed complexity</li>
+  <li>"Scale" should be quantified — most startups don't need microservices-level scale initially</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing that microservices is the right default for new projects</li>
+  <li>Not mentioning the eight fallacies and their operational cost</li>
+  <li>Not offering a concrete alternative path (modular monolith, service-based)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd push back: "What scale problem are you solving today?" Most startups struggle to get 100 users, not 100 million. Microservices on day one means paying the tax of all eight fallacies immediately — network failures, latency, security boundaries, operational complexity — while your domain boundaries are still undefined. You'll decompose wrong and pay to recompose later. Instead, start with a modular monolith: domain-partitioned code in a single deployment. You get clean boundaries, easy extraction later, and zero distributed-systems tax. When you hit a specific scaling wall (one component needs 10x capacity while others don't), extract that component. Microservices is an optimization, not a starting point.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 9</span>
+        <h2>You're comparing architectural styles for a mid-sized insurance application. The business needs good performance, high reliability, moderate scalability, and the team has limited distributed-systems experience. Using the style ratings, which style(s) would you evaluate, and which would you eliminate immediately?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Eliminate styles that score 1-star on requirements: pure layered (1-star scalability), space-based (overkill complexity)</li>
+  <li>Service-based architecture fits: 4-star performance, 4-star reliability, 3-star scalability, moderate complexity</li>
+  <li>Event-driven gives 5-star performance/scalability but 2-star simplicity — bad fit for limited distributed experience</li>
+  <li>Team skill is a real constraint that star ratings don't capture — a theoretically perfect style the team can't operate is useless</li>
+  <li>Reference the decision tree: domain partition → not single deployable → mostly sync → no extreme elasticity → coarse granularity → service-based</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Choosing based on star ratings alone without considering team capability</li>
+  <li>Recommending event-driven or microservices to a team with limited distributed-systems experience</li>
+  <li>Not using the decision tree as a structured approach</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Walking through the decision tree: insurance is domain-partitioned, needs multiple deployables (different characteristics per domain), communication is mostly synchronous (claims processing is request/response), no extreme elasticity needed, and granularity should be coarse given team experience. That points to service-based architecture. Star ratings confirm: 4-star on performance, 4-star on reliability, 3-star on scalability — all meeting or exceeding needs. I'd eliminate event-driven (team lacks async debugging skills), microservices (operational complexity exceeds team maturity), and pure layered (can't meet scalability needs). Service-based is the pragmatic fit — enough distribution for scalability without overwhelming the team.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 9</span>
+        <h2>An architect on your team says "We chose event-driven architecture, so all communication must be asynchronous." Challenge this absolutist thinking using what you know about style combinations.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Real systems often combine styles — choosing a primary style doesn't mandate purity</li>
+  <li>Some operations legitimately need synchronous response (user clicks "Buy" and needs confirmation)</li>
+  <li>Event-driven internally doesn't preclude synchronous edges (API gateway → synchronous response, backed by async internal processing)</li>
+  <li>The decision tree shows styles as starting points to "tune via patterns & decisions"</li>
+  <li>Reference: a service-based architecture where one service uses event-driven internally is explicitly mentioned as valid</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing that style choice must be absolute and pure</li>
+  <li>Not recognizing that hybrid approaches are common and valid</li>
+  <li>Unable to articulate when synchronous is appropriate within an event-driven system</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Style choice is a default shape, not a religious commitment. Saying "we're event-driven" means our primary coordination mechanism is events — it doesn't mean every interaction must be async. User-facing API endpoints often need synchronous response (the user expects immediate confirmation). The pattern is: synchronous at the edge (request/reply to the client), event-driven internally (OrderPlaced event triggers inventory, email, analytics independently). Many real systems are "service-based with event-driven internals" or "microservices with synchronous API gateway." Purity for purity's sake leads to worse user experience and unnecessary complexity in simple operations.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 9</span>
+        <h2>Your organization is considering moving from a monolithic application to a distributed architecture. A senior manager asks "What will be harder that we should prepare for?" Frame your answer around the eight fallacies.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Network unreliability: calls between services can fail — need retry, circuit breaker, fallback strategies</li>
+  <li>Latency: what was a nanosecond function call becomes a millisecond network call — 1000x slower minimum</li>
+  <li>Security: every inter-service call crosses a trust boundary — need authentication/authorization between services</li>
+  <li>Operational complexity: monitoring, debugging, tracing across services requires new tooling and skills</li>
+  <li>Bandwidth and transport cost: data serialization, network usage, and infrastructure costs add up</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying "it will be fine with the right tools" without acknowledging fundamental difficulty</li>
+  <li>Not being able to name specific fallacies and their practical implications</li>
+  <li>Underestimating the cultural/skill shift required (not just a technology change)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd frame around the eight fallacies they'll violate: (1) Network isn't reliable — every call between services can fail, so you need retries, circuit breakers, and graceful degradation. (2) Latency isn't zero — what was a nanosecond in-process call is now milliseconds over the network, and those add up across call chains. (3) Network isn't secure — every inter-service hop needs authentication, creating a service mesh requirement. (4) Topology changes — services move, scale, and die; you need service discovery. (5) Transport cost isn't zero — serialization, bandwidth, and infrastructure cost real money. Prepare by investing in: distributed tracing, service mesh, circuit breakers, and team training on async patterns. This isn't a technology change — it's a paradigm shift.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 9</span>
+        <h2>A team has a layered monolith with 5-star simplicity and cost ratings but 1-star deployability and scalability. Business growth means they'll need better deployability within a year. What's the lowest-risk path forward?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Don't jump from layered to microservices — that's skipping multiple steps of complexity</li>
+  <li>First option: modular monolith — domain-partition the code within the same deployment, preserving simplicity</li>
+  <li>Second option: service-based — extract 4-6 coarse-grained domain services while keeping shared DB for transactional safety</li>
+  <li>The modular monolith is the intermediate step that improves deployability (independent modules can be released separately with feature flags) while preserving the cost/simplicity strengths</li>
+  <li>Reference the style ratings: service-based gives 3-star deployability (significant improvement) without going to 2-star simplicity (event-driven)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Jumping straight to microservices without considering intermediate steps</li>
+  <li>Not offering a phased approach</li>
+  <li>Ignoring that style ratings show service-based as a natural step up from layered</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The lowest-risk path is two phases: First, re-partition the monolith by domain instead of technical layer — become a modular monolith. This gives you clean domain boundaries (preparing for future extraction) and enables independent module deployment via feature flags, all without distributed-systems complexity. Second, if the monolith's single-deployment constraint is still blocking you, extract the most deployment-bottlenecked domains as coarse-grained services (service-based architecture). This gives 3-star deployability with moderate complexity. Each phase is reversible and builds on the previous one. Jumping directly to microservices from a layered monolith is a triple-jump that overwhelms most teams.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 9</span>
+        <h2>You need to choose between monolithic and distributed for a system that has strong ACID transaction requirements across multiple business domains. How does this constraint influence your style selection?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>ACID across domains is trivial in a monolith (single DB transaction) but hard in distributed (sagas, compensation, eventual consistency)</li>
+  <li>This constraint pushes toward monolithic styles (layered, modular monolith) or service-based with shared DB</li>
+  <li>If you go distributed with per-service databases, you pay for saga complexity and lose strong consistency</li>
+  <li>The trade-off: monolithic simplifies transactions but limits independent scalability and deployability</li>
+  <li>Service-based with shared DB is the pragmatic middle: some service independence while preserving ACID</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Recommending microservices without acknowledging the ACID transaction challenge</li>
+  <li>Not knowing that distributed transactions require sagas/compensation</li>
+  <li>Treating ACID as a nice-to-have rather than a hard constraint that drives architectural choice</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Strong ACID across domains is the strongest argument for staying monolithic or choosing service-based with a shared database. In a monolith, cross-domain transactions are just database transactions — simple, proven, atomic. In microservices with per-service DBs, you need sagas (sequences of local transactions with compensating actions on failure), which are complex to implement, hard to debug, and provide only eventual consistency. My recommendation: if ACID is truly non-negotiable across these domains, use service-based architecture with a shared database. You get independent deployment and domain isolation while preserving transactional integrity. Only go to per-service databases if you can prove the domains genuinely tolerate eventual consistency.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 9</span>
+        <h2>An architect presents a decision: "We're using technical partitioning because our team is organized by technical specialty (frontend team, backend team, DBA team)." Is this a valid justification? What concerns would you raise?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Conway's Law validates the alignment — architecture matching org structure reduces friction</li>
+  <li>But: Conway's Law is also a warning — this org structure may be the problem, not a given constraint</li>
+  <li>Technical partitioning means every new feature requires coordination across all three teams (frontend + backend + DB)</li>
+  <li>This creates delivery bottlenecks: a simple feature needs three teams' backlogs to align</li>
+  <li>Consider the "inverse Conway maneuver" — restructure teams by domain to enable domain-partitioned architecture</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting the justification uncritically because Conway's Law matches</li>
+  <li>Not recognizing that the org structure might need to change</li>
+  <li>Failing to articulate the delivery coordination problems technical partitioning creates</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Conway's Law means the architecture will naturally mirror the org structure — but that's an observation, not a recommendation. The concern: with technical team silos, every business feature (e.g., "add discount codes to checkout") requires coordination across frontend, backend, and DBA teams. Three backlogs must align, three teams must communicate, and delivery slows to the speed of the slowest team. If the business needs frequent feature delivery, I'd advocate for the inverse Conway maneuver: reorganize into cross-functional domain teams (each with frontend, backend, and DB skills) and then the architecture can naturally shift to domain partitioning. The org structure should serve the architecture strategy, not constrain it.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 9</span>
+        <h2>You've used the style decision tree and landed on "Event-Driven." But your team has never operated an event-driven system. What factors beyond the decision tree should influence your final decision?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Team skill and operational maturity are real constraints not captured in star ratings</li>
+  <li>A style the team can't operate is worse than a theoretically suboptimal style they can run well</li>
+  <li>Consider: time investment for training, tooling maturity, hiring difficulty, debugging capability</li>
+  <li>Options: adopt EDA with reduced scope (one service internally), hire experienced staff, choose service-based as interim</li>
+  <li>The decision tree gets you to a starting point — validate against practical constraints before committing</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Treating the decision tree output as final without considering human/organizational factors</li>
+  <li>Saying "we'll just learn on the job" without acknowledging the risk</li>
+  <li>Not proposing a graduated adoption path</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The decision tree identifies the architecturally optimal style — but optimal assumes the team can execute. For a team with no EDA experience, I'd ask: Can we afford the learning curve during delivery? Do we have budget to hire experienced staff? Can we invest in observability tooling (distributed tracing, DLQ monitoring, lag alerts) before we go live? If the answers are "no," I'd recommend service-based architecture as a stepping stone — it's achievable today while we build EDA capability. Or adopt EDA in a limited scope first: one service uses events internally while the overall system remains synchronous. Build confidence incrementally rather than betting the project on a paradigm shift the team can't yet deliver.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 9</span>
+        <h2>A vendor is pitching "our platform is style-agnostic — it works with any architecture." Using what you know about how styles set defaults, explain why this claim should be examined critically.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Style choice sets fundamental defaults for communication patterns, data management, deployment model, and failure modes</li>
+  <li>A platform that's truly "agnostic" likely excels at nothing — it can't optimize for the specific patterns of any style</li>
+  <li>Ask: does it handle async event processing? Synchronous request/reply? Saga coordination? In-process plug-in loading?</li>
+  <li>Different styles need different infrastructure: EDA needs message brokers, microservices need service mesh, microkernel needs plug-in registry</li>
+  <li>"Works with any architecture" often means "provides generic hosting" without style-specific optimization</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting the vendor's claim without examining what "works with" actually means</li>
+  <li>Not understanding that different styles need fundamentally different infrastructure support</li>
+  <li>Being unable to articulate what specific infrastructure each style requires</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd probe what "works with any architecture" means operationally. Event-driven needs message brokers with ordering guarantees, dead-letter queues, consumer group management. Microservices needs service discovery, circuit breakers, distributed tracing. Microkernel needs plug-in lifecycle management and registry services. Service-based needs API gateway and shared transaction support. A platform claiming to support all of these either provides only generic compute (and you build everything yourself), or it optimizes for one pattern and awkwardly supports the rest. I'd ask: "Show me how your platform handles saga compensation for failed distributed transactions, AND event replay from a topic, AND in-process plug-in hot-loading." If they can't demonstrate all three well, they support one style and tolerate others.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

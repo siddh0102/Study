@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Orchestration-Driven Service-Oriented Architecture (SOA)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Orchestration-Driven Service-Oriented Architecture (SOA)</h1>
+        <p style="color:#8b949e;">9 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 9</span>
+        <h2>You've joined a company that runs its entire order-to-cash process through a TIBCO ESB. The business wants faster feature delivery but every change takes 3 months because it touches the bus. How do you approach modernizing this system?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Identifies the ESB as the god-component that all changes flow through</li>
+  <li>Proposes a phased Strangler Fig approach: move logic from the ESB into individual services incrementally</li>
+  <li>Describes the three migration steps: (1) extract logic from ESB into services, (2) replace ESB routing with API gateway, (3) replace orchestration with sagas/Step Functions</li>
+  <li>Acknowledges that ESB logic is often undocumented and written in proprietary languages requiring reverse-engineering</li>
+  <li>Emphasizes that the hardest step is understanding what business rules are buried in transformation maps and routing rules</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Proposing a big-bang rewrite of the entire ESB at once</li>
+  <li>Not acknowledging the proprietary technology challenge (TIBCO BusinessWorks, Oracle BPEL)</li>
+  <li>Ignoring the organizational challenge — the ESB team currently owns the critical path</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd use a Strangler Fig approach, migrating one capability at a time out of the ESB. First, I'd reverse-engineer the business rules embedded in the ESB's transformation maps and routing logic — this is typically undocumented and written in proprietary formats. For each capability, I'd extract the logic into a proper service, route traffic through an API gateway instead of the bus, and replace the ESB's orchestration with lightweight workflow tools (Step Functions, Temporal). The key is doing this incrementally — the ESB continues handling unmigrated capabilities while we chip away at it, ensuring the business keeps running throughout.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 9</span>
+        <h2>A colleague argues that your company's ESB provides valuable centralized governance — service contracts, routing, monitoring, and security all in one place. They want to keep it. How do you respond?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Acknowledges the legitimate value of those capabilities (contracts, discovery, monitoring, security)</li>
+  <li>Explains why centralizing them in one component creates a bottleneck (single team owns critical path, every project waits on ESB changes)</li>
+  <li>Maps each SOA capability to its modern incarnation (contracts → OpenAPI/gRPC, discovery → Consul/K8s, routing → API gateway, security → service mesh)</li>
+  <li>Explains the principle: distribute the intelligence to the services rather than centralizing in one bus</li>
+  <li>Notes that the modern alternatives are individually simpler, independently deployable, and don't create a single point of failure</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Dismissing all ESB capabilities as worthless (they solved real problems)</li>
+  <li>Not offering concrete modern alternatives for each capability</li>
+  <li>Arguing purely on ideology ("ESBs are bad") without explaining the structural problems</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Your colleague is right that those capabilities have value — the mistake wasn't the capabilities themselves but centralizing them in one component. Every change touching routing, transformation, or security goes through one team and one codebase, making the ESB the bottleneck for every project. Modern architectures distribute these: service contracts via OpenAPI/gRPC schemas, discovery via Consul or K8s DNS, routing via lightweight API gateways, and cross-cutting concerns via service mesh sidecars. Each is independently deployable and owned by different teams, eliminating the single-team bottleneck while preserving the governance your colleague values.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 9</span>
+        <h2>You're inheriting a system with a service taxonomy (business services, enterprise services, application services, infrastructure services). Teams are spending weeks getting new services categorized and approved. How do you address this without losing all structure?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Identifies the governance overhead as the core problem — classification bottleneck slows delivery</li>
+  <li>Explains why SOA's rigid taxonomy created organizational bottlenecks (every service needed categorization before deployment)</li>
+  <li>Proposes replacing the taxonomy with bounded contexts and team ownership (DDD-aligned)</li>
+  <li>Suggests lightweight governance: service catalog (not taxonomy), API standards, but no approval gates for categorization</li>
+  <li>Retains the useful parts: clear ownership, interface contracts, cross-cutting standards</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Eliminating all governance ("just let teams do whatever they want")</li>
+  <li>Keeping the full taxonomy but trying to "speed it up" — the process itself is the problem</li>
+  <li>Not distinguishing between useful standards (API contracts) and bureaucratic overhead (service categorization)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The SOA service taxonomy was designed for maximum reuse but creates an approval bottleneck that kills delivery speed. I'd replace the rigid four-layer classification with team-owned bounded contexts — each team owns their services without needing architectural review board approval for categorization. What we keep: API contract standards (OpenAPI specs), a service catalog for discoverability, and shared infrastructure services (auth, logging). What we drop: the requirement that every service be classified as "enterprise," "business," or "application" before it can exist. Structure comes from domain boundaries and team ownership, not governance committees.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 9</span>
+        <h2>During a post-mortem, you discover that an ESB outage took down 47 services for 2 hours because all inter-service communication routed through it. How do you explain this failure mode to leadership and propose a fix?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Explains the ESB as a single point of failure — all communication flows through one component</li>
+  <li>Frames for leadership: the ESB is like a single highway interchange that all traffic must pass through; when it fails, everything stops</li>
+  <li>Proposes moving toward direct service-to-service communication (with service mesh for cross-cutting concerns)</li>
+  <li>Acknowledges this can't be fixed overnight — it requires the phased migration approach</li>
+  <li>Discusses interim mitigations: ESB high-availability clustering, circuit breakers on the client side</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Only proposing "make the ESB more reliable" without addressing the fundamental architectural flaw</li>
+  <li>Not acknowledging this is a systemic problem (not an operations failure)</li>
+  <li>Proposing immediate removal of the ESB without a migration plan</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The ESB is architecturally a single point of failure — all 47 services route every message through it, so its failure is a total system failure by design. I'd explain to leadership that this isn't an operations problem we can fix with more hardware; it's a structural problem where one component is the critical path for everything. Short-term: improve ESB high-availability (active-passive clustering). Medium-term: begin migrating services to direct communication with resilience patterns (circuit breakers, retries) and a service mesh for cross-cutting concerns. The goal is eliminating the single-component dependency so that any one failure has bounded blast radius.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 9</span>
+        <h2>You're evaluating whether to migrate a legacy SOA system to microservices directly or to an intermediate service-based architecture. What factors drive your decision?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Considers team DevOps maturity — microservices require CI/CD, observability, and on-call culture</li>
+  <li>Considers the number of teams and their independence needs</li>
+  <li>Recommends service-based as the default intermediate step (4-12 services, simpler ops)</li>
+  <li>Explains that jumping from ESB-SOA to 50 microservices skips the learning curve</li>
+  <li>Lists criteria for going further to microservices: many independent teams, different scale needs per capability, mature platform team</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Defaulting to microservices without assessing team maturity</li>
+  <li>Not considering service-based as a valid stopping point (it often is!)</li>
+  <li>Ignoring the operational gap between running an ESB and running 30+ microservices</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The key factor is organizational maturity. Migrating from ESB-SOA directly to microservices means going from "one team manages everything" to "every team manages their own infrastructure" — that's a massive operational leap. I'd default to service-based (4-12 coarse-grained services) as the intermediate target, which gives independent deployment and scaling without the full microservices tax. We'd only plan for microservices if we have 10+ independent product teams, significantly different scaling needs per capability, a platform team to provide shared infrastructure, and CI/CD maturity across all teams. Service-based is often the right permanent destination, not just a waypoint.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 9</span>
+        <h2>The ESB in your legacy system performs message transformation (converting between SOAP, JMS, and REST formats) for all inter-service communication. You need to eliminate the ESB but services speak different protocols. What's your strategy?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Identifies protocol bridging as a legitimate capability that needs replacement, not elimination</li>
+  <li>Proposes standardizing on one protocol for new communication (e.g., gRPC or REST/JSON)</li>
+  <li>For legacy services that can't change: use lightweight protocol adapters (sidecar or adapter microservices) per legacy endpoint</li>
+  <li>Distinguishes between the ESB doing transformation centrally (bad) and each service owning its own translation (good)</li>
+  <li>Plans for gradual migration: legacy services get adapters, new services communicate natively</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying "just make all services speak REST" without a migration plan for legacy SOAP/JMS services</li>
+  <li>Recreating a centralized transformation layer (that's just rebuilding the ESB)</li>
+  <li>Not acknowledging that some legacy services cannot be modified</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The ESB's protocol bridging solved a real problem — services speaking different protocols need translation. But centralizing it creates the bottleneck we're trying to eliminate. I'd standardize new communication on a single protocol (gRPC for internal service-to-service, REST for external APIs). For legacy services that can't be modified, I'd deploy lightweight adapter sidecars that translate between the legacy protocol and the new standard — each adapter is small, independently deployable, and owned by the team responsible for that legacy service. This distributes the transformation responsibility to the edges rather than concentrating it in one place.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 9</span>
+        <h2>Your organization has invested $5M in ESB middleware licensing (IBM WebSphere, TIBCO). Management wants to know the ROI of migrating away. How do you build the business case?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Quantifies the current total cost: licensing + support contracts + the dedicated ESB team + opportunity cost of slow delivery</li>
+  <li>Calculates delivery velocity cost: if every feature takes 3x longer due to ESB coordination, that's engineering time wasted</li>
+  <li>Includes risk cost: single-point-of-failure outages and their business impact</li>
+  <li>Compares against modern alternatives (open-source service mesh, API gateway) with lower licensing but migration cost</li>
+  <li>Presents as a phased investment with incremental value delivery, not a single large expenditure</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Only comparing licensing costs (missing the operational and velocity costs)</li>
+  <li>Proposing the entire migration cost upfront without showing incremental value</li>
+  <li>Not acknowledging the sunk-cost fallacy that management will feel</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The business case has three components. First, ongoing cost: $5M licensing + $2M/year support + a 6-person ESB team ($1.5M/year) = significant annual spend. Second, velocity tax: if ESB coordination adds 6 weeks to every feature (quantify from actual project data), multiply by engineering cost and feature volume. Third, risk: calculate the cost of 2-3 major outages per year caused by ESB as a single point of failure. Compare this against migration cost (phased over 18 months) and the target state cost (open-source tooling, distributed ownership). Present it as incremental: each migrated capability immediately reduces ESB load and delivers faster from that point forward, so ROI begins accruing before the full migration completes.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 9</span>
+        <h2>A team proposes building a new "lightweight ESB" using Apache Camel to handle routing between your new microservices. They argue it's different from the old ESB because it's open-source and simpler. How do you respond?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Identifies that the architectural problem was centralization of routing logic, not the specific technology</li>
+  <li>Explains that even a "lightweight" central router becomes a coordination bottleneck and single point of failure over time</li>
+  <li>Points out that smart endpoints and dumb pipes is the microservices principle — intelligence belongs in services, not middleware</li>
+  <li>Proposes alternatives: API gateway for edge routing, service mesh for cross-cutting concerns, direct service-to-service for internal communication</li>
+  <li>Acknowledges the team's intent (wanting consistent routing) while redirecting to distributed solutions</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting the proposal because "it's not technically an ESB"</li>
+  <li>Rejecting it purely on naming ("ESB bad") without explaining the structural argument</li>
+  <li>Not offering a concrete alternative that addresses the team's actual concern</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The problem with the original ESB wasn't the technology (IBM vs. open-source) — it was the architectural pattern of centralizing routing intelligence in one component. An Apache Camel "lightweight ESB" will accumulate routing rules over time and eventually become the same coordination bottleneck and single point of failure, just with better syntax. The microservices principle is "smart endpoints, dumb pipes": each service knows how to reach its collaborators, and infrastructure (service mesh, DNS-based discovery) handles the plumbing. If the team wants consistent routing behavior, a service mesh gives that without centralizing logic. If they want edge routing for external consumers, an API gateway serves that specific purpose without becoming a god-component.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 9</span>
+        <h2>You're planning the migration sequence for a system with 30 services all communicating through an ESB. Some services are critical (payment processing) and some are low-risk (reporting). How do you prioritize what to migrate first?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Starts with low-risk, low-dependency services to build migration muscle and prove the pattern</li>
+  <li>Does NOT start with the most critical services (too risky to learn on)</li>
+  <li>Considers dependency graph: migrate leaf services first (few ESB routing rules), then work inward</li>
+  <li>Plans to keep the ESB running for unmigrated services throughout — parallel operation</li>
+  <li>Identifies metrics for success at each stage before proceeding to riskier migrations</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Starting with the most complex/critical service ("let's do payment first to prove value")</li>
+  <li>Proposing a big-bang cutover date</li>
+  <li>Not considering the dependency relationships between services through the ESB</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd start with low-risk, leaf services — those with minimal ESB routing rules and low business criticality (e.g., reporting, notifications). This lets us build migration muscle, validate the target architecture, and establish patterns the team can repeat. We work inward on the dependency graph: services with few ESB interactions first, then services with moderate routing complexity, then core services like payment processing last — once the team has proven the patterns 10 times over. The ESB continues running for unmigrated services throughout; we route traffic gradually using feature flags. Each migration has clear success criteria (latency, error rates, deployment frequency) that must be met before we proceed to the next tier.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

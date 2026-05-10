@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>27 - Choosing the Appropriate Architecture Style: Full Decision Framework</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>27 - Choosing the Appropriate Architecture Style: Full Decision Framework</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 18 — "Choosing the Appropriate Architecture Style"</p>
+        <aside class="notes">This lesson covers: 27 - Choosing the Appropriate Architecture Style: Full Decision Framework. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 18 — "Choosing the Appropriate Architecture Style"</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 18 — &quot;Choosing the Appropriate Architecture Style&quot;</aside>
+      </section>
+
+      <section>
+        <h2>The Shifting Sands Problem</h2>
+        <p>There is no "best" architecture style. The industry shifts every decade — mainframe → client/server → web → SOA → microservices. Each era's "default" becomes the next era's legacy.</p>
+<p><strong>Implication:</strong> Any framework for choosing a style must be rooted in <em>current context</em>, not permanent truths. A style that is perfect today may become a liability in 3 years as the domain, team, or market shifts.</p>
+<p>This is why "what architecture should we use?" has no universal answer. The same system, built by the same team, might correctly choose a different style depending on whether it is 2015 or 2025 — because the ecosystem (tooling, cloud services, team skills, industry patterns) has evolved. Frameworks help you reason about the choice; they do not provide a permanent answer.</p>
+
+        <aside class="notes">There is no &quot;best&quot; architecture style. The industry shifts every decade — mainframe → client/server → web → SOA → microservices. Each era's &quot;default&quot; becomes the next era's legacy. Implication: Any framework for choosing a style must be rooted in current context, not permanent truths. A style that is perfect today may become a liability in 3 years as the domain, team, or market shifts. This is why &quot;what architecture should we use?&quot; has no universal answer. The same system, built by the same team, might correctly choose a different style depending on whether it is 2015 or 2025 — because the ecosystem (tooling, cloud services, team skills, industry patterns) has evolved. Frameworks help you reason about the choice; they do not provide a permanent answer.</aside>
+      </section>
+
+      <section>
+        <h2>Decision Criteria</h2>
+        <p>Six forces drive style selection. Evaluate all six — skipping one creates blind spots. Teams commonly focus on the first two (domain and characteristics) and neglect the others, leading to architectures that are technically excellent but organizationally undeliverable.</p>
+<div class="mermaid">
+flowchart TD
+    Decision[Architecture Style Decision]
+    Decision --> D[Domain]
+    Decision --> AC[Architecture Characteristics]
+    Decision --> DA[Data Architecture]
+    Decision --> OF[Organizational Factors]
+    Decision --> PT[Process & Team]
+    Decision --> KN[Knowledge & Experience]
+</div>
+
+        <aside class="notes">Six forces drive style selection. Evaluate all six — skipping one creates blind spots. Teams commonly focus on the first two (domain and characteristics) and neglect the others, leading to architectures that are technically excellent but organizationally undeliverable.</aside>
+      </section>
+
+      <section>
+        <h3>1. Domain</h3>
+        <p>What does the system <em>do</em>? How complex is the problem space?</p>
+<p>The domain drives complexity more than any technical factor. A system with 3 simple CRUD entities is fundamentally different from one with 40 bounded contexts and complex business rules. Match architectural complexity to domain complexity — over-architecting a simple domain wastes effort; under-architecting a complex domain creates unmaintainable chaos.</p>
+<ul>
+  <li>Simple CRUD with limited rules → monolithic styles suffice.</li>
+  <li>Complex domain with many bounded contexts → distributed styles.</li>
+  <li>Heavy integration with external systems → service-based or event-driven.</li>
+</ul>
+
+        <aside class="notes">What does the system do? How complex is the problem space? The domain drives complexity more than any technical factor. A system with 3 simple CRUD entities is fundamentally different from one with 40 bounded contexts and complex business rules. Match architectural complexity to domain complexity — over-architecting a simple domain wastes effort; under-architecting a complex domain creates unmaintainable chaos. Simple CRUD with limited rules → monolithic styles suffice. Complex domain with many bounded contexts → distributed styles. Heavy integration with external systems → service-based or event-driven.</aside>
+      </section>
+
+      <section>
+        <h3>2. Architecture Characteristics (the &quot;-ilities&quot;)</h3>
+        <p>Identify the <strong>top 3–7</strong> driving characteristics. More than 7 means you haven't prioritized — everything can't be #1.</p>
+<p>Prioritization is the hard part. Every stakeholder will say their characteristic is critical. Your job is to force-rank — "if we could only optimize for 3 things, which 3?" This is where architecture meets politics: you are making explicit trade-offs that some stakeholders will resist.</p>
+
+        <aside class="notes">Identify the top 3–7 driving characteristics. More than 7 means you haven't prioritized — everything can't be #1. Prioritization is the hard part. Every stakeholder will say their characteristic is critical. Your job is to force-rank — &quot;if we could only optimize for 3 things, which 3?&quot; This is where architecture meets politics: you are making explicit trade-offs that some stakeholders will resist.</aside>
+      </section>
+
+      <section>
+        <h3>3. Data Architecture</h3>
+        <ul>
+  <li>Monolithic database vs polyglot persistence?</li>
+  <li>Strict ACID requirements vs eventual consistency tolerance?</li>
+  <li>Data partitioning needs (multi-tenant, multi-region)?</li>
+  <li>Read/write ratio extremes?</li>
+</ul>
+<p>Data architecture often constrains style choice more than people realize. If you need strong consistency across multiple entities, microservices become expensive (you need sagas). If you have a 1000:1 read-to-write ratio, event-sourcing or CQRS patterns become attractive regardless of your other criteria.</p>
+
+        <aside class="notes">Monolithic database vs polyglot persistence? Strict ACID requirements vs eventual consistency tolerance? Data partitioning needs (multi-tenant, multi-region)? Read/write ratio extremes? Data architecture often constrains style choice more than people realize. If you need strong consistency across multiple entities, microservices become expensive (you need sagas). If you have a 1000:1 read-to-write ratio, event-sourcing or CQRS patterns become attractive regardless of your other criteria.</aside>
+      </section>
+
+      <section>
+        <h3>4. Organizational Factors</h3>
+        <ul>
+  <li>Budget and timeline constraints.</li>
+  <li>Regulatory / compliance requirements (SOX, HIPAA, PCI).</li>
+  <li>Vendor relationships and existing contracts.</li>
+  <li>Political realities (don't ignore these — a technically perfect architecture that leadership will not fund is useless).</li>
+</ul>
+
+        <aside class="notes">Budget and timeline constraints. Regulatory / compliance requirements (SOX, HIPAA, PCI). Vendor relationships and existing contracts. Political realities (don't ignore these — a technically perfect architecture that leadership will not fund is useless).</aside>
+      </section>
+
+      <section>
+        <h3>5. Process &amp; Team Structure</h3>
+        <ul>
+  <li>Number of teams and their autonomy.</li>
+  <li>Deployment cadence expectations (weekly? hourly?).</li>
+  <li>DevOps maturity.</li>
+  <li>Conway's Law: your architecture will mirror your org chart whether you want it to or not. If you have one team, you will get one deployable unit no matter what your diagrams say.</li>
+</ul>
+
+        <aside class="notes">Number of teams and their autonomy. Deployment cadence expectations (weekly? hourly?). DevOps maturity. Conway's Law: your architecture will mirror your org chart whether you want it to or not. If you have one team, you will get one deployable unit no matter what your diagrams say.</aside>
+      </section>
+
+      <section>
+        <h3>6. Knowledge of the Development Team</h3>
+        <ul>
+  <li>What does the team <em>already know</em>?</li>
+  <li>Adopting microservices with a team that has never operated distributed systems is a recipe for failure. The learning curve is measured in months of production incidents, not training courses.</li>
+  <li>Prefer styles the team can execute on <em>today</em> while investing in future capability. Stretch goals are fine; leaps of faith are not.</li>
+</ul>
+
+        <aside class="notes">What does the team already know? Adopting microservices with a team that has never operated distributed systems is a recipe for failure. The learning curve is measured in months of production incidents, not training courses. Prefer styles the team can execute on today while investing in future capability. Stretch goals are fine; leaps of faith are not.</aside>
+      </section>
+
+      <section>
+        <h2>The &quot;Star Rating&quot; Approach</h2>
+        <p>Richards & Ford compare styles by rating each on a 1–5 star scale for common characteristics. This makes trade-offs explicit and visual.</p>
+<p>Use this table as a quick-elimination tool: if your top characteristic is scalability, you can immediately eliminate Layered and Microkernel. If simplicity is paramount, Microservices and Space-Based are poor fits. The table does not tell you what to choose — it tells you what NOT to choose.</p>
+<table>
+<thead><tr><th>Characteristic</th><th>Layered</th><th>Microkernel</th><th>Service-Based</th><th>Event-Driven</th><th>Microservices</th><th>Space-Based</th></tr></thead>
+<tbody>
+<tr><td>Scalability</td><td>★</td><td>★</td><td>★★★</td><td>★★★★★</td><td>★★★★★</td><td>★★★★★</td></tr>
+<tr><td>Simplicity</td><td>★★★★★</td><td>★★★★</td><td>★★★</td><td>★★</td><td>★</td><td>★</td></tr>
+<tr><td>Deployability</td><td>★</td><td>★★★</td><td>★★★★</td><td>★★★</td><td>★★★★★</td><td>★★★</td></tr>
+<tr><td>Fault tolerance</td><td>★</td><td>★</td><td>★★★★</td><td>★★★★★</td><td>★★★★★</td><td>★★★</td></tr>
+<tr><td>Evolutionary</td><td>★</td><td>★★★★★</td><td>★★★</td><td>★★★★★</td><td>★★★★★</td><td>★★★</td></tr>
+<tr><td>Performance</td><td>★★</td><td>★★★</td><td>★★★</td><td>★★★★★</td><td>★★</td><td>★★★★★</td></tr>
+<tr><td>Cost</td><td>★★★★★</td><td>★★★★★</td><td>★★★★</td><td>★★★</td><td>★</td><td>★★</td></tr>
+<tr><td>Testability</td><td>★★</td><td>★★★★★</td><td>★★★★</td><td>★★</td><td>★★★★</td><td>★★</td></tr>
+</tbody></table>
+<blockquote><strong>How to use:</strong> Circle your top 3 characteristics. Eliminate styles that score ★ or ★★ on any of them. The remaining candidates are your shortlist. If multiple styles survive elimination, use the weighted decision matrix below for the final call.</blockquote>
+
+        <aside class="notes">Richards &amp; Ford compare styles by rating each on a 1–5 star scale for common characteristics. This makes trade-offs explicit and visual. Use this table as a quick-elimination tool: if your top characteristic is scalability, you can immediately eliminate Layered and Microkernel. If simplicity is paramount, Microservices and Space-Based are poor fits. The table does not tell you what to choose — it tells you what NOT to choose. How to use: Circle your top 3 characteristics. Eliminate styles that score ★ or ★★ on any of them. The remaining candidates are your shortlist. If multiple styles survive elimination, use the weighted decision matrix below for the final call.</aside>
+      </section>
+
+      <section>
+        <h2>Decision Matrix Technique</h2>
+        <p>A more rigorous version: score each candidate style against your prioritized characteristics.</p>
+<p>This is the same technique from 26 — Trade-Off Analysis applied specifically to architecture style selection. The value is twofold: it forces you to be explicit about priorities, and it produces a documentable rationale for your ADR.</p>
+<p><strong>Steps:</strong></p>
+<ol>
+  <li>List your top 5–7 architecture characteristics.</li>
+  <li>Weight them (e.g., scalability = 5, simplicity = 3, cost = 4).</li>
+  <li>Score each candidate style 1–5 for each characteristic.</li>
+  <li>Multiply score × weight, sum per style.</li>
+  <li>Highest total wins — but <em>examine close scores</em> for hidden risks. A 2-point difference between first and second place means qualitative factors should tip the decision.</li>
+</ol>
+<table>
+<thead><tr><th>Characteristic</th><th>Weight</th><th>Service-Based</th><th>Event-Driven</th><th>Microservices</th></tr></thead>
+<tbody>
+<tr><td>Scalability</td><td>5</td><td>3 (15)</td><td>5 (25)</td><td>5 (25)</td></tr>
+<tr><td>Deployability</td><td>4</td><td>4 (16)</td><td>3 (12)</td><td>5 (20)</td></tr>
+<tr><td>Cost</td><td>4</td><td>4 (16)</td><td>3 (12)</td><td>1 (4)</td></tr>
+<tr><td>Fault tolerance</td><td>3</td><td>4 (12)</td><td>5 (15)</td><td>5 (15)</td></tr>
+<tr><td>Simplicity</td><td>2</td><td>3 (6)</td><td>2 (4)</td><td>1 (2)</td></tr>
+<tr><td><strong>Total</strong></td><td></td><td><strong>65</strong></td><td><strong>68</strong></td><td><strong>66</strong></td></tr>
+</tbody></table>
+
+        <aside class="notes">A more rigorous version: score each candidate style against your prioritized characteristics. This is the same technique from 26 — Trade-Off Analysis applied specifically to architecture style selection. The value is twofold: it forces you to be explicit about priorities, and it produces a documentable rationale for your ADR. Steps: List your top 5–7 architecture characteristics. Weight them (e.g., scalability = 5, simplicity = 3, cost = 4). Score each candidate style 1–5 for each characteristic. Multiply score × weight, sum per style. Highest total wins — but examine close scores for hidden risks. A 2-point difference between first and second place means qualitative factors should tip the decision.</aside>
+      </section>
+
+      <section>
+        <p>In this example, event-driven narrowly wins — but the close scores demand a deeper look at operational readiness and team experience before committing. Microservices scores highest on scalability and deployability but its terrible cost score (weight 4) drags it down. This is exactly the kind of insight a matrix surfaces that intuition misses.</p>
+
+        <aside class="notes">In this example, event-driven narrowly wins — but the close scores demand a deeper look at operational readiness and team experience before committing. Microservices scores highest on scalability and deployability but its terrible cost score (weight 4) drags it down. This is exactly the kind of insight a matrix surfaces that intuition misses.</aside>
+      </section>
+
+      <section>
+        <h2>Greenfield vs Brownfield</h2>
+        <p>The starting point of your project constrains style choice as much as any technical factor. Greenfield projects face the paradox of choice; brownfield projects face the tyranny of the existing.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Greenfield[Greenfield 🌱]
+        G1[Full freedom of choice]
+        G2[Risk: over-engineering]
+        G3[Danger: resume-driven development]
+    end
+    subgraph Brownfield[Brownfield 🏗️]
+        B1[Existing constraints dominate]
+        B2[Incremental migration only]
+        B3[Must coexist with legacy]
+    end
+    Greenfield --> Q{Which matters more?}
+    Brownfield --> Q
+    Q --> Output[Style choice is constrained<br/>by starting point]
+</div>
+
+        <aside class="notes">The starting point of your project constrains style choice as much as any technical factor. Greenfield projects face the paradox of choice; brownfield projects face the tyranny of the existing.</aside>
+      </section>
+
+      <section>
+        <p><strong>Greenfield:</strong></p>
+<ul>
+  <li>You <em>can</em> pick anything — which is dangerous. More choices = more paralysis.</li>
+  <li>Anchor on characteristics and domain, not hype. Ask "what does this system need?" not "what is trending on Hacker News?"</li>
+  <li>Guard against "resume-driven architecture" (picking tech for career benefit, not project fit). This is surprisingly common and often unacknowledged.</li>
+</ul>
+<p><strong>Brownfield:</strong></p>
+<ul>
+  <li>The existing system constrains your choices more than any other factor. You cannot choose microservices if your CI/CD pipeline cannot deploy independently, your team cannot operate distributed systems, and your monitoring cannot trace distributed requests.</li>
+  <li>Strangler Fig pattern for migration (incremental, not big-bang). Extract one capability at a time, prove it works, then extract the next.</li>
+  <li>Often the right answer is "improve the current style" rather than "adopt a new one." A well-modularized monolith may serve better than a poorly-operated microservices architecture.</li>
+</ul>
+
+        <aside class="notes">Greenfield: You can pick anything — which is dangerous. More choices = more paralysis. Anchor on characteristics and domain, not hype. Ask &quot;what does this system need?&quot; not &quot;what is trending on Hacker News?&quot; Guard against &quot;resume-driven architecture&quot; (picking tech for career benefit, not project fit). This is surprisingly common and often unacknowledged. Brownfield: The existing system constrains your choices more than any other factor. You cannot choose microservices if your CI/CD pipeline cannot deploy independently, your team cannot operate distributed systems, and your monitoring cannot trace distributed requests. Strangler Fig pattern for migration (incremental, not big-bang). Extract one capability at a time, prove it works, then extract the next. Often the right answer is &quot;improve t...</aside>
+      </section>
+
+      <section>
+        <h2>Monolith-First vs Microservices-First</h2>
+        <p>This is one of the most debated questions in software architecture. The answer depends primarily on how well you understand your domain boundaries and how experienced your team is with distributed systems.</p>
+<table>
+<thead><tr><th>Approach</th><th>Argument</th><th>Risk</th></tr></thead>
+<tbody>
+<tr><td><strong>Monolith-first</strong></td><td>Start simple, split when you <em>know</em> the boundaries. You'll learn the domain before committing to distributed complexity.</td><td>May never split ("it works!"). Boundaries harden around the wrong seams.</td></tr>
+<tr><td><strong>Microservices-first</strong></td><td>If you know you'll need independent deployability and scale, paying the cost upfront avoids a painful migration later.</td><td>Premature distribution. Wrong boundaries committed to early. Higher day-1 cost.</td></tr>
+</tbody></table>
+<blockquote><strong>Richards & Ford's position:</strong> For most teams, monolith-first (specifically <em>modular</em> monolith) is safer. You can always decompose later. You cannot easily re-compose services that were split on wrong boundaries.</blockquote>
+<p>The key phrase is "modular monolith" — not a big ball of mud, but a monolith with well-defined module boundaries, clear internal APIs, and separate data models per module. This gives you 80% of the benefit of service boundaries (clear ownership, independent development within modules) without the operational cost of distribution.</p>
+<p><strong>Exception:</strong> If the team has strong distributed-systems experience AND the domain is well-understood with clear bounded contexts, starting distributed is defensible. Netflix can start with microservices; a 4-person startup probably should not.</p>
+
+        <aside class="notes">This is one of the most debated questions in software architecture. The answer depends primarily on how well you understand your domain boundaries and how experienced your team is with distributed systems. Richards &amp; Ford's position: For most teams, monolith-first (specifically modular monolith) is safer. You can always decompose later. You cannot easily re-compose services that were split on wrong boundaries. The key phrase is &quot;modular monolith&quot; — not a big ball of mud, but a monolith with well-defined module boundaries, clear internal APIs, and separate data models per module. This gives you 80% of the benefit of service boundaries (clear ownership, independent development within modules) without the operational cost of distribution. Exception: If the team has strong distributed-systems ...</aside>
+      </section>
+
+      <section>
+        <h2>Conway's Law in Style Selection</h2>
+        <blockquote><em>"Organizations which design systems are constrained to produce designs which are copies of the communication structures of these organizations."</em> — Melvin Conway, 1967</blockquote>
+<p>This isn't just an observation — it's a force. Your architecture will converge toward your org structure over time, regardless of what you intended on the whiteboard. You can either:</p>
+<ol>
+  <li><strong>Accept it:</strong> Choose a style that matches your current org structure. This is pragmatic and avoids fighting gravity.</li>
+  <li><strong>Inverse Conway Maneuver:</strong> Restructure your org to match the architecture you <em>want</em>. This is powerful but requires executive sponsorship and organizational will.</li>
+</ol>
+<div class="mermaid">
+flowchart LR
+    subgraph Current[Current Org]
+        T1[Team Alpha<br/>8 people, full-stack]
+        T2[Team Beta<br/>4 people, data]
+    end
+    subgraph Arch[Viable Architectures]
+        A1[2–3 services max]
+        A2[Monolith with modules]
+    end
+    Current --> Arch
+    Note[Don't pick 12 microservices<br/>with 2 teams]
+</div>
+
+        <aside class="notes">&quot;Organizations which design systems are constrained to produce designs which are copies of the communication structures of these organizations.&quot; — Melvin Conway, 1967 This isn't just an observation — it's a force. Your architecture will converge toward your org structure over time, regardless of what you intended on the whiteboard. You can either: Accept it: Choose a style that matches your current org structure. This is pragmatic and avoids fighting gravity. Inverse Conway Maneuver: Restructure your org to match the architecture you want. This is powerful but requires executive sponsorship and organizational will.</aside>
+      </section>
+
+      <section>
+        <p><strong>Practical implication:</strong> If you propose microservices but the org has 2 teams, you're proposing an org change too — make that explicit. An architecture proposal that requires org changes is actually two proposals: one technical, one organizational. Both must be approved.</p>
+
+        <aside class="notes">Practical implication: If you propose microservices but the org has 2 teams, you're proposing an org change too — make that explicit. An architecture proposal that requires org changes is actually two proposals: one technical, one organizational. Both must be approved.</aside>
+      </section>
+
+      <section>
+        <h2>Practical Output: Presenting Your Style Choice</h2>
+        <p>Whether in an interview, an ADR, or a design review, follow this structure:</p>
+
+        <aside class="notes">Whether in an interview, an ADR, or a design review, follow this structure:</aside>
+      </section>
+
+      <section>
+        <h3>The 5-Part Defense</h3>
+        <p>This structure works because it preemptively answers every question a reviewer or interviewer will ask: What did you choose? Why? What did you give up? How do you manage the downsides?</p>
+<ol>
+  <li><strong>"We chose [STYLE] because..."</strong> — name the style explicitly.</li>
+  <li><strong>"Our top characteristics are..."</strong> — cite the 3–5 driving "-ilities."</li>
+  <li><strong>"This style scores highest on those because..."</strong> — reference the matrix.</li>
+  <li><strong>"The trade-offs are..."</strong> — name what you're giving up.</li>
+  <li><strong>"We mitigate those trade-offs by..."</strong> — specific patterns or practices.</li>
+</ol>
+
+        <aside class="notes">This structure works because it preemptively answers every question a reviewer or interviewer will ask: What did you choose? Why? What did you give up? How do you manage the downsides? &quot;We chose [STYLE] because...&quot; — name the style explicitly. &quot;Our top characteristics are...&quot; — cite the 3–5 driving &quot;-ilities.&quot; &quot;This style scores highest on those because...&quot; — reference the matrix. &quot;The trade-offs are...&quot; — name what you're giving up. &quot;We mitigate those trade-offs by...&quot; — specific patterns or practices.</aside>
+      </section>
+
+      <section>
+        <h3>Example (Interview Answer)</h3>
+        <blockquote>"For this e-commerce platform, I'd choose a service-based architecture. Our top characteristics are deployability, fault tolerance, and cost — we have 3 teams and a moderate budget. Service-based scores well on all three without the operational overhead of full microservices. The trade-off is scalability at extreme load — we mitigate that with a space-based caching layer for the product catalog, which is our hottest read path."</blockquote>
+<p>Notice how this answer names the style, the driving characteristics, the trade-off accepted, and the mitigation — all in four sentences. Practice until you can deliver this structure naturally.</p>
+
+        <aside class="notes">&quot;For this e-commerce platform, I'd choose a service-based architecture. Our top characteristics are deployability, fault tolerance, and cost — we have 3 teams and a moderate budget. Service-based scores well on all three without the operational overhead of full microservices. The trade-off is scalability at extreme load — we mitigate that with a space-based caching layer for the product catalog, which is our hottest read path.&quot; Notice how this answer names the style, the driving characteristics, the trade-off accepted, and the mitigation — all in four sentences. Practice until you can deliver this structure naturally.</aside>
+      </section>
+
+      <section>
+        <h3>ADR Format</h3>
+        <p>Reference 16-adrs.md for the full template. Your "Decision" section should include:</p>
+<ul>
+  <li>The style chosen.</li>
+  <li>The characteristics that drove it.</li>
+  <li>Alternatives considered and why they were rejected.</li>
+</ul>
+
+        <aside class="notes">Reference 16-adrs.md for the full template. Your &quot;Decision&quot; section should include: The style chosen. The characteristics that drove it. Alternatives considered and why they were rejected.</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>There is no universally "best" style — context determines the answer. Anyone who says otherwise is selling something (usually consulting or a product).</li>
+  <li>Evaluate six dimensions: domain, characteristics, data, org, process/team, knowledge. Skipping any one creates a blind spot that manifests as a surprise later.</li>
+  <li>Use the star-rating table to eliminate poor fits quickly; use the weighted decision matrix for close calls. Elimination is faster and more reliable than selection.</li>
+  <li>Greenfield freedom is dangerous — anchor on characteristics, not hype. The most expensive architecture is one chosen for resume value rather than project fit.</li>
+  <li>Monolith-first is safer for most teams; microservices-first requires proven domain knowledge AND distributed-systems experience. "Modular monolith" gives you decomposition readiness without distribution cost.</li>
+  <li>Conway's Law is a force, not a suggestion — either align to your org or explicitly propose org changes. Ignoring it means your architecture will drift toward your org structure over time anyway.</li>
+  <li>Always present your choice as: style + driving characteristics + trade-offs + mitigations.</li>
+</ul>
+
+        <aside class="notes">There is no universally &quot;best&quot; style — context determines the answer. Anyone who says otherwise is selling something (usually consulting or a product). Evaluate six dimensions: domain, characteristics, data, org, process/team, knowledge. Skipping any one creates a blind spot that manifests as a surprise later. Use the star-rating table to eliminate poor fits quickly; use the weighted decision matrix for close calls. Elimination is faster and more reliable than selection. Greenfield freedom is dangerous — anchor on characteristics, not hype. The most expensive architecture is one chosen for resume value rather than project fit. Monolith-first is safer for most teams; microservices-first requires proven domain knowledge AND distributed-systems experience. &quot;Modular monolith&quot; gives you decompo...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/27-choosing-style-framework-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

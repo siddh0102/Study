@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>09 - API Gateway</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>09 - API Gateway</h1>
+        <p style="font-size:0.7em;color:#8b949e;">microservices.io/patterns/apigateway.html</p>
+        <aside class="notes">This lesson covers: 09 - API Gateway. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> microservices.io/patterns/apigateway.html</blockquote>
+
+        <aside class="notes">Source: microservices.io/patterns/apigateway.html</aside>
+      </section>
+
+      <section>
+        <h2>The Problem</h2>
+        <p>Clients (web, mobile, third-party) need data that lives in many microservices. Calling each one directly creates several problems:</p>
+<div class="mermaid">
+flowchart LR
+    Mobile -- 6 round trips --> S1[Product]
+    Mobile --> S2[Pricing]
+    Mobile --> S3[Inventory]
+    Mobile --> S4[Reviews]
+    Mobile --> S5[Recommendations]
+    Mobile --> S6[Orders]
+    style Mobile fill:#fdd
+</div>
+<p>Without a gateway, a mobile client loading a product page must make 6 separate HTTP calls over a high-latency cellular network. Each call incurs connection setup, TLS handshake, and network round-trip time — cumulatively adding seconds of delay.</p>
+<ul>
+  <li>Granularity mismatch — each service exposes fine-grained APIs; clients want one cohesive call. The service boundaries exist for backend decomposition reasons, not because the UI naturally maps to them.</li>
+  <li>Mobile networks suffer from many round-trips. High latency per request + many requests = terrible user experience.</li>
+  <li>Client must know about service partitioning (which moves over time). If you split the Product service into Product + Catalog, every client must update.</li>
+  <li>Cross-cutting concerns (auth, rate limiting) repeated in every client. Each mobile app, web app, and partner integration would need to implement auth token handling independently.</li>
+  <li>Different clients need different data shapes. Mobile wants a minimal payload; web wants richer data; partner APIs want a stable contract.</li>
+</ul>
+
+        <aside class="notes">Clients (web, mobile, third-party) need data that lives in many microservices. Calling each one directly creates several problems: Without a gateway, a mobile client loading a product page must make 6 separate HTTP calls over a high-latency cellular network. Each call incurs connection setup, TLS handshake, and network round-trip time — cumulatively adding seconds of delay. Granularity mismatch — each service exposes fine-grained APIs; clients want one cohesive call. The service boundaries exist for backend decomposition reasons, not because the UI naturally maps to them. Mobile networks suffer from many round-trips. High latency per request + many requests = terrible user experience. Client must know about service partitioning (which moves over time). If you split the Product service into...</aside>
+      </section>
+
+      <section>
+        <h2>The Solution</h2>
+        <p>A <strong>single front door</strong> in front of the microservices that:</p>
+<ul>
+  <li>Routes requests to the right service.</li>
+  <li>Composes responses across multiple services.</li>
+  <li>Translates protocols.</li>
+  <li>Handles auth, rate limiting, logging, etc.</li>
+</ul>
+<div class="mermaid">
+flowchart LR
+    Clients --> Gw[API Gateway]
+    Gw --> S1[Product]
+    Gw --> S2[Pricing]
+    Gw --> S3[Inventory]
+    Gw --> S4[Reviews]
+</div>
+
+        <aside class="notes">A single front door in front of the microservices that: Routes requests to the right service. Composes responses across multiple services. Translates protocols. Handles auth, rate limiting, logging, etc.</aside>
+      </section>
+
+      <section>
+        <p>The gateway acts as a facade: the client makes one call, the gateway fans out to the relevant services, assembles the response, and returns a single, cohesive payload. This moves the complexity of service composition from the client (where it's hard to change) to the server (where you control deployment).</p>
+
+        <aside class="notes">The gateway acts as a facade: the client makes one call, the gateway fans out to the relevant services, assembles the response, and returns a single, cohesive payload. This moves the complexity of service composition from the client (where it's hard to change) to the server (where you control deployment).</aside>
+      </section>
+
+      <section>
+        <h2>Responsibilities</h2>
+        <p>The following table lists the cross-cutting concerns that a gateway typically handles. These are responsibilities that would otherwise be duplicated across every service or every client.</p>
+<table>
+<thead><tr><th>Concern</th><th>What the gateway does</th></tr></thead>
+<tbody>
+<tr><td><strong>Routing</strong></td><td>Map URL → backend service. Based on path, header, or query params.</td></tr>
+<tr><td><strong>Composition</strong></td><td>Fan out + aggregate (single call → many). Parallel calls to independent services, merged into one response.</td></tr>
+<tr><td><strong>Protocol translation</strong></td><td>gRPC ↔ REST, WebSockets ↔ HTTP. Services can use efficient internal protocols while exposing standard HTTP to clients.</td></tr>
+<tr><td><strong>Authentication</strong></td><td>Verify JWTs / OAuth tokens once. The gateway validates the token and passes a trusted identity header to backend services.</td></tr>
+<tr><td><strong>Authorization</strong></td><td>Enforce coarse permissions. Block requests that clearly don't have access before they reach backend services.</td></tr>
+<tr><td><strong>Rate limiting</strong></td><td>Per client / per route. Protect backends from abuse by throttling excessive requests at the edge.</td></tr>
+<tr><td><strong>TLS termination</strong></td><td>One cert, internal traffic plaintext or mTLS. Simplifies certificate management — one external cert at the gateway, internal mesh handles service-to-service encryption.</td></tr>
+<tr><td><strong>Request/response transformation</strong></td><td>Field renaming, version bridging. Transform between the client's expected format and the backend's actual format.</td></tr>
+<tr><td><strong>Caching</strong></td><td>Edge cache for hot reads. Frequently-accessed, rarely-changing data can be served from the gateway without hitting backends.</td></tr>
+<tr><td><strong>Observability</strong></td><td>Centralized request logging, metrics, traces. Every request passes through the gateway, making it the natural point to collect access logs and inject trace headers.</td></tr>
+<tr><td><strong>Circuit breaking / retry</strong></td><td>Per-route resilience. If a downstream service is failing, the gateway can fail fast or return a cached/default response.</td></tr>
+</tbody></table>
+
+        <aside class="notes">The following table lists the cross-cutting concerns that a gateway typically handles. These are responsibilities that would otherwise be duplicated across every service or every client.</aside>
+      </section>
+
+      <section>
+        <h2>What a Gateway Should NOT Do</h2>
+        <div class="mermaid">
+flowchart LR
+    G[Gateway] -. ❌ business logic .-> X
+    G -. ❌ data ownership .-> X
+    G -. ❌ deep validation .-> X
+</div>
+<p>The gateway is <strong>infrastructure</strong>, not a service. Putting business logic in the gateway recreates the SOA ESB anti-pattern — the Enterprise Service Bus that became an unmaintainable monolith of routing rules, transformations, and business decisions. This happened because the ESB was "the easy place to put things," and it ended up owning logic that belonged in services.</p>
+<blockquote><strong>Rule of thumb:</strong> if removing the gateway would change the system's <em>behavior</em>, you've put too much in it. The gateway should be transparent to business logic — it routes, composes, and secures, but never makes business decisions.</blockquote>
+
+        <aside class="notes">The gateway is infrastructure, not a service. Putting business logic in the gateway recreates the SOA ESB anti-pattern — the Enterprise Service Bus that became an unmaintainable monolith of routing rules, transformations, and business decisions. This happened because the ESB was &quot;the easy place to put things,&quot; and it ended up owning logic that belonged in services. Rule of thumb: if removing the gateway would change the system's behavior, you've put too much in it. The gateway should be transparent to business logic — it routes, composes, and secures, but never makes business decisions.</aside>
+      </section>
+
+      <section>
+        <h3>Composition</h3>
+        <div class="mermaid">
+sequenceDiagram
+    Client->>Gw: GET /product/123
+    Gw->>Product: GET /product/123
+    Gw->>Pricing: GET /price/123
+    Gw->>Reviews: GET /reviews/123
+    Product-->>Gw: ...
+    Pricing-->>Gw: ...
+    Reviews-->>Gw: ...
+    Gw-->>Client: combined JSON
+</div>
+<ul>
+  <li>Use <strong>parallel</strong> fan-out where calls are independent. If Product and Pricing don't depend on each other, call them simultaneously to minimize total latency.</li>
+  <li>Use <strong>timeouts and degradation</strong> — return partial data if one downstream is slow. If Reviews takes 3 seconds, return the product page without reviews rather than making the user wait.</li>
+  <li>Use <strong>circuit breakers</strong> per downstream. If a service is consistently failing, stop calling it temporarily to prevent resource waste and let it recover.</li>
+</ul>
+
+        <aside class="notes">Use parallel fan-out where calls are independent. If Product and Pricing don't depend on each other, call them simultaneously to minimize total latency. Use timeouts and degradation — return partial data if one downstream is slow. If Reviews takes 3 seconds, return the product page without reviews rather than making the user wait. Use circuit breakers per downstream. If a service is consistently failing, stop calling it temporarily to prevent resource waste and let it recover.</aside>
+      </section>
+
+      <section>
+        <h3>Aggregation Anti-Pattern</h3>
+        <p>If your gateway is doing <strong>chained orchestration with business decisions</strong>, you've built a saga inside the gateway. Example: "if inventory > 0, then call pricing with discount logic, then create an order." That's business workflow, not API routing. Move it to a dedicated orchestrator service (or Step Functions / Temporal).</p>
+
+        <aside class="notes">If your gateway is doing chained orchestration with business decisions, you've built a saga inside the gateway. Example: &quot;if inventory &gt; 0, then call pricing with discount logic, then create an order.&quot; That's business workflow, not API routing. Move it to a dedicated orchestrator service (or Step Functions / Temporal).</aside>
+      </section>
+
+      <section>
+        <h2>Common Implementations</h2>
+        <table>
+<thead><tr><th>Gateway</th><th>Strengths</th></tr></thead>
+<tbody>
+<tr><td><strong>AWS API Gateway</strong></td><td>Managed, integrates with Lambda, IAM, WAF. No infrastructure to run — AWS handles scaling, availability, and patching.</td></tr>
+<tr><td><strong>Kong</strong></td><td>Plugin-rich, on-prem or cloud, OSS core. Extensible via Lua plugins for custom logic.</td></tr>
+<tr><td><strong>Spring Cloud Gateway</strong></td><td>Java-native, dynamic routing. Good fit for teams already in the Spring ecosystem.</td></tr>
+<tr><td><strong>Traefik</strong></td><td>Container-native, auto-discovery. Automatically discovers services in Docker/Kubernetes.</td></tr>
+<tr><td><strong>NGINX / OpenResty</strong></td><td>Mature, scriptable, very fast. Battle-tested at massive scale.</td></tr>
+<tr><td><strong>Envoy</strong></td><td>Used as a sidecar AND a gateway; foundation of Istio. Highly configurable, supports gRPC natively.</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Common Implementations</aside>
+      </section>
+
+      <section>
+        <h2>Single Gateway vs BFF</h2>
+        <p>A single gateway can grow unwieldy when clients diverge sharply (mobile vs web vs partner APIs). The <strong>Backends for Frontends (BFF)</strong> variant deploys <em>one gateway per client type</em>. Detailed in next file → BFF.</p>
+<div class="mermaid">
+flowchart LR
+    Mobile --> MBff[Mobile BFF]
+    Web --> WBff[Web BFF]
+    Partner --> PBff[Partner BFF]
+    MBff & WBff & PBff --> S[Microservices]
+</div>
+<p>The trigger for switching from a single gateway to BFFs is when you find the gateway team becoming a bottleneck — every client change requires gateway coordination, and the gateway code is full of <code>if (client == mobile)</code> branches.</p>
+
+        <aside class="notes">A single gateway can grow unwieldy when clients diverge sharply (mobile vs web vs partner APIs). The Backends for Frontends (BFF) variant deploys one gateway per client type. Detailed in next file → BFF. The trigger for switching from a single gateway to BFFs is when you find the gateway team becoming a bottleneck — every client change requires gateway coordination, and the gateway code is full of if (client == mobile) branches.</aside>
+      </section>
+
+      <section>
+        <h3>Benefits</h3>
+        <ul>
+  <li>✅ <strong>One client contract</strong> — client doesn't care how services are partitioned. Backend teams can split, merge, or rename services without client changes.</li>
+  <li>✅ <strong>Cross-cutting concerns</strong> centralized. Implement auth, rate limiting, and logging once, not per-service.</li>
+  <li>✅ <strong>Reduced mobile round trips</strong> — composition at edge. One round-trip to the gateway replaces N round-trips to individual services.</li>
+  <li>✅ <strong>Versioning</strong> — gateway shields clients from internal changes. You can version the external API while freely refactoring internal services.</li>
+  <li>✅ <strong>Security</strong> — single authentication boundary. Only the gateway needs to be internet-facing; services live in a private network.</li>
+</ul>
+
+        <aside class="notes">✅ One client contract — client doesn't care how services are partitioned. Backend teams can split, merge, or rename services without client changes. ✅ Cross-cutting concerns centralized. Implement auth, rate limiting, and logging once, not per-service. ✅ Reduced mobile round trips — composition at edge. One round-trip to the gateway replaces N round-trips to individual services. ✅ Versioning — gateway shields clients from internal changes. You can version the external API while freely refactoring internal services. ✅ Security — single authentication boundary. Only the gateway needs to be internet-facing; services live in a private network.</aside>
+      </section>
+
+      <section>
+        <h3>Drawbacks</h3>
+        <ul>
+  <li>❌ <strong>Extra hop</strong> — adds (small) latency. Typically 1-5ms within the same datacenter — negligible compared to the savings from composition.</li>
+  <li>❌ <strong>Single point of failure</strong> — must be HA itself. The gateway must be at least as available as your most critical service.</li>
+  <li>❌ <strong>Bottleneck</strong> — high-traffic systems need horizontal-scale gateways. The gateway sees ALL traffic, so it must be sized accordingly.</li>
+  <li>❌ <strong>Coupling risk</strong> — every client change can hit the gateway. If not managed carefully, the gateway becomes a coordination bottleneck for releases.</li>
+  <li>❌ <strong>Operations</strong> — yet another tier. Another thing to monitor, scale, and maintain.</li>
+</ul>
+
+        <aside class="notes">❌ Extra hop — adds (small) latency. Typically 1-5ms within the same datacenter — negligible compared to the savings from composition. ❌ Single point of failure — must be HA itself. The gateway must be at least as available as your most critical service. ❌ Bottleneck — high-traffic systems need horizontal-scale gateways. The gateway sees ALL traffic, so it must be sized accordingly. ❌ Coupling risk — every client change can hit the gateway. If not managed carefully, the gateway becomes a coordination bottleneck for releases. ❌ Operations — yet another tier. Another thing to monitor, scale, and maintain.</aside>
+      </section>
+
+      <section>
+        <h2>Related Patterns</h2>
+        <ul>
+  <li><strong>Service discovery</strong> — gateway needs to know where backends live. Tools like Consul, Kubernetes DNS, or AWS Cloud Map provide this.</li>
+  <li><strong>Circuit breaker</strong> — protect downstream during degradation. The gateway should stop calling a failing service rather than piling on more requests.</li>
+  <li><strong>Access tokens</strong> — auth flows that gateway can validate cheaply. JWTs can be verified without calling an auth service on every request.</li>
+  <li><strong>API composition</strong> — alternative to client-side joining. The gateway aggregates data so the client doesn't have to.</li>
+</ul>
+
+        <aside class="notes">Service discovery — gateway needs to know where backends live. Tools like Consul, Kubernetes DNS, or AWS Cloud Map provide this. Circuit breaker — protect downstream during degradation. The gateway should stop calling a failing service rather than piling on more requests. Access tokens — auth flows that gateway can validate cheaply. JWTs can be verified without calling an auth service on every request. API composition — alternative to client-side joining. The gateway aggregates data so the client doesn't have to.</aside>
+      </section>
+
+      <section>
+        <h2>When to Adopt</h2>
+        <table>
+<thead><tr><th>Scenario</th><th>Gateway?</th></tr></thead>
+<tbody>
+<tr><td>3 services, 1 client</td><td>Skip — direct calls. The overhead isn't justified for a simple setup.</td></tr>
+<tr><td>Many services, multiple client types</td><td>Yes. The composition and cross-cutting benefits outweigh the extra hop.</td></tr>
+<tr><td>Public API for partners</td><td>Yes — strong contract & security needed. Partners need stable endpoints, versioning, and rate limiting.</td></tr>
+<tr><td>Internal service-to-service only</td><td>No — use service mesh instead. Gateways are for client-facing traffic.</td></tr>
+</tbody></table>
+<blockquote>Gateway = <strong>client-facing</strong>. Service mesh = <strong>service-to-service</strong>. Different tools, different jobs. A gateway sits at the edge of your system facing the outside world; a mesh operates invisibly between internal services.</blockquote>
+
+        <aside class="notes">Gateway = client-facing. Service mesh = service-to-service. Different tools, different jobs. A gateway sits at the edge of your system facing the outside world; a mesh operates invisibly between internal services.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/09-api-gateway-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>21 - Distributed Data Access Patterns</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>21 - Distributed Data Access Patterns</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Software Architecture: The Hard Parts</em>, Ch. 10 — "Distributed Data Access"</p>
+        <aside class="notes">This lesson covers: 21 - Distributed Data Access Patterns. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Software Architecture: The Hard Parts</em>, Ch. 10 — "Distributed Data Access"</blockquote>
+
+        <aside class="notes">Source: Software Architecture: The Hard Parts, Ch. 10 — &quot;Distributed Data Access&quot;</aside>
+      </section>
+
+      <section>
+        <h2>The Core Problem</h2>
+        <p>Once you decompose a monolith, data is partitioned by service boundary. Inevitably, <strong>Service B needs data that Service A owns</strong>. You cannot just JOIN across databases anymore.</p>
+<p>In a monolith, getting a customer's name while processing an order is a trivial database join. In a distributed system, that join is now a network call across two independent databases owned by different teams. This is one of the most common and painful consequences of decomposition — you traded a millisecond in-memory call for a multi-step distributed data retrieval problem.</p>
+<div class="mermaid">
+flowchart LR
+    B[Service B<br/>needs customer name] -->|???| A[(Service A's DB<br/>owns customer table)]
+</div>
+<p>The book identifies four patterns to solve this. Each trades off coupling, latency, data freshness, and operational complexity differently.</p>
+
+        <aside class="notes">Once you decompose a monolith, data is partitioned by service boundary. Inevitably, Service B needs data that Service A owns. You cannot just JOIN across databases anymore. In a monolith, getting a customer's name while processing an order is a trivial database join. In a distributed system, that join is now a network call across two independent databases owned by different teams. This is one of the most common and painful consequences of decomposition — you traded a millisecond in-memory call for a multi-step distributed data retrieval problem. The book identifies four patterns to solve this. Each trades off coupling, latency, data freshness, and operational complexity differently.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern 1 — Inter-Service Communication</h2>
+        <p>Service B makes a <strong>synchronous call</strong> to Service A's API to get the data at request time.</p>
+<p>This is the simplest approach and the one most teams reach for first. Think of it like calling a colleague on the phone every time you need a piece of information they own — you always get the latest answer, but you are blocked until they pick up, and if they are unavailable, you are stuck.</p>
+<div class="mermaid">
+sequenceDiagram
+    participant Client
+    participant B as Service B
+    participant A as Service A
+
+    Client->>B: request
+    B->>A: GET /customers/42
+    A-->>B: {name, email}
+    B-->>Client: response
+</div>
+<p><strong>How it works:</strong> B calls A every time it needs the data. No duplication. A remains the single source of truth.</p>
+
+        <aside class="notes">Service B makes a synchronous call to Service A's API to get the data at request time. This is the simplest approach and the one most teams reach for first. Think of it like calling a colleague on the phone every time you need a piece of information they own — you always get the latest answer, but you are blocked until they pick up, and if they are unavailable, you are stuck. How it works: B calls A every time it needs the data. No duplication. A remains the single source of truth.</aside>
+      </section>
+
+      <section>
+        <p>The table below highlights that this pattern optimizes for simplicity and data freshness, at the cost of availability and latency. If Service A is down or slow, Service B inherits that problem directly.</p>
+<table>
+<thead><tr><th>Pros</th><th>Cons</th></tr></thead>
+<tbody>
+<tr><td>No data duplication</td><td>Runtime coupling (B depends on A being up)</td></tr>
+<tr><td>Always fresh data</td><td>Added latency per request</td></tr>
+<tr><td>Clear ownership</td><td>A becomes a bottleneck at scale</td></tr>
+<tr><td>Simple to implement</td><td>Network failures cascade</td></tr>
+</tbody></table>
+
+        <aside class="notes">The table below highlights that this pattern optimizes for simplicity and data freshness, at the cost of availability and latency. If Service A is down or slow, Service B inherits that problem directly.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern 2 — Column Schema Replication</h2>
+        <p>Duplicate the <strong>specific columns</strong> Service B needs into Service B's own database.</p>
+<p>This is like keeping a sticky note on your desk with a colleague's phone extension — you copied just the information you need so you do not have to call them every time. The trade-off is that if they change their extension, your sticky note is stale until someone tells you.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Service A
+        A_DB[(customer table<br/>id, name, email, phone, addr)]
+    end
+    subgraph Service B
+        B_DB[(order table<br/>order_id, customer_id, customer_name)]
+    end
+    A_DB -.sync via events.-> B_DB
+</div>
+<p><strong>How it works:</strong> When Service A updates a customer name, it publishes an event. Service B captures the change and updates its local copy of the <code>customer_name</code> column.</p>
+
+        <aside class="notes">Duplicate the specific columns Service B needs into Service B's own database. This is like keeping a sticky note on your desk with a colleague's phone extension — you copied just the information you need so you do not have to call them every time. The trade-off is that if they change their extension, your sticky note is stale until someone tells you. How it works: When Service A updates a customer name, it publishes an event. Service B captures the change and updates its local copy of the customer_name column.</aside>
+      </section>
+
+      <section>
+        <p>Notice that B only replicates the columns it actually uses (e.g., <code>customer_name</code>), not the entire customer record. This minimizes the coupling surface while still removing the runtime dependency.</p>
+<table>
+<thead><tr><th>Pros</th><th>Cons</th></tr></thead>
+<tbody>
+<tr><td>No runtime dependency on A</td><td>Data can be stale (eventual consistency)</td></tr>
+<tr><td>Fast local reads</td><td>Schema coupling — B must know A's structure</td></tr>
+<tr><td>B stays available if A is down</td><td>Duplicate storage</td></tr>
+<tr><td></td><td>Sync logic adds complexity</td></tr>
+</tbody></table>
+
+        <aside class="notes">Notice that B only replicates the columns it actually uses (e.g., customer_name), not the entire customer record. This minimizes the coupling surface while still removing the runtime dependency.</aside>
+      </section>
+
+      <section>
+        <h2>Pattern 3 — Replicated Caching</h2>
+        <p>Service B maintains a <strong>local cache</strong> of Service A's data, populated asynchronously.</p>
+<p>This pattern is similar to Column Schema Replication, but instead of embedding foreign data in your own database tables, you keep it in a purpose-built cache layer (Redis, in-memory store, etc.). The distinction matters: caches have TTL policies, eviction strategies, and warm-up concerns that database columns do not.</p>
+<div class="mermaid">
+flowchart LR
+    A[Service A] -->|publishes events| MQ[Message Broker]
+    MQ -->|consumes| B[Service B]
+    B --> Cache[(Local Cache<br/>e.g. Redis)]
+    B --> B_DB[(Service B DB)]
+</div>
+<p><strong>How it works:</strong> B subscribes to data-change events from A and maintains a local cache (in-memory, Redis, etc.). Reads hit the cache; the cache is refreshed asynchronously.</p>
+<p>This is the go-to pattern when Service B needs sub-millisecond reads at high throughput and can tolerate data that is seconds or minutes old. The cold-start problem (cache is empty on first boot) is typically solved by a "cache priming" step that backfills from Service A on startup.</p>
+<table>
+<thead><tr><th>Pros</th><th>Cons</th></tr></thead>
+<tbody>
+<tr><td>Very fast reads (local)</td><td>Stale data (bounded by cache TTL + event lag)</td></tr>
+<tr><td>Fault-tolerant (cache survives A outage)</td><td>Cache invalidation complexity</td></tr>
+<tr><td>No schema coupling in B's core DB</td><td>Memory/storage overhead for cache</td></tr>
+<tr><td>Scales independently</td><td>Cold-start problem (empty cache)</td></tr>
+</tbody></table>
+
+        <aside class="notes">Service B maintains a local cache of Service A's data, populated asynchronously. This pattern is similar to Column Schema Replication, but instead of embedding foreign data in your own database tables, you keep it in a purpose-built cache layer (Redis, in-memory store, etc.). The distinction matters: caches have TTL policies, eviction strategies, and warm-up concerns that database columns do not. How it works: B subscribes to data-change events from A and maintains a local cache (in-memory, Redis, etc.). Reads hit the cache; the cache is refreshed asynchronously. This is the go-to pattern when Service B needs sub-millisecond reads at high throughput and can tolerate data that is seconds or minutes old. The cold-start problem (cache is empty on first boot) is typically solved by a &quot;cache pr...</aside>
+      </section>
+
+      <section>
+        <h2>Pattern 4 — Data Domain</h2>
+        <p>Create a <strong>dedicated shared service</strong> (or shared database) that owns the data both A and B need.</p>
+<p>Sometimes the data that multiple services need does not truly "belong" to any one of them — it is a shared concept (like "product catalog" or "customer profile") that deserves its own bounded context. The Data Domain pattern recognizes this by extracting the shared data into a first-class service rather than forcing one service to be the "owner" that everyone else calls.</p>
+<div class="mermaid">
+flowchart TD
+    A[Service A] --> DD[Data Domain Service<br/>owns shared data]
+    B[Service B] --> DD
+    DD --> DB[(Shared DB)]
+</div>
+<p><strong>How it works:</strong> Extract the jointly-needed data into its own bounded context with a service wrapper. Both A and B call the data domain service.</p>
+<p>This is architecturally significant because discovering a need for a Data Domain often means your original service boundaries were drawn incorrectly — the shared concept was a missing bounded context all along.</p>
+<table>
+<thead><tr><th>Pros</th><th>Cons</th></tr></thead>
+<tbody>
+<tr><td>Single source of truth</td><td>Introduces a new service to operate</td></tr>
+<tr><td>Clear ownership of shared data</td><td>Both A and B now have runtime dependency on DD</td></tr>
+<tr><td>Decouples A and B from each other</td><td>Can become a bottleneck / single point of failure</td></tr>
+<tr><td>Good for genuinely shared concepts</td><td>Over-engineering if only 2 services need it</td></tr>
+</tbody></table>
+
+        <aside class="notes">Create a dedicated shared service (or shared database) that owns the data both A and B need. Sometimes the data that multiple services need does not truly &quot;belong&quot; to any one of them — it is a shared concept (like &quot;product catalog&quot; or &quot;customer profile&quot;) that deserves its own bounded context. The Data Domain pattern recognizes this by extracting the shared data into a first-class service rather than forcing one service to be the &quot;owner&quot; that everyone else calls. How it works: Extract the jointly-needed data into its own bounded context with a service wrapper. Both A and B call the data domain service. This is architecturally significant because discovering a need for a Data Domain often means your original service boundaries were drawn incorrectly — the shared concept was a missing bounded...</aside>
+      </section>
+
+      <section>
+        <h2>Trade-off Comparison</h2>
+        <p>The following table is the key decision aid. Read it by column: pick the quality that matters most for your situation, then see which pattern scores best there. No pattern wins every column — that is the fundamental tension this chapter teaches.</p>
+<table>
+<thead><tr><th>Pattern</th><th>Coupling</th><th>Latency</th><th>Data Freshness</th><th>Fault Tolerance</th><th>Complexity</th></tr></thead>
+<tbody>
+<tr><td><strong>Inter-Service Communication</strong></td><td>High (runtime)</td><td>High (sync call)</td><td>Real-time</td><td>Low (cascading failure)</td><td>Low</td></tr>
+<tr><td><strong>Column Schema Replication</strong></td><td>Medium (schema)</td><td>Low (local read)</td><td>Eventual</td><td>High</td><td>Medium</td></tr>
+<tr><td><strong>Replicated Caching</strong></td><td>Low</td><td>Very low</td><td>Eventual (bounded)</td><td>High</td><td>Medium-High</td></tr>
+<tr><td><strong>Data Domain</strong></td><td>Medium (runtime)</td><td>Medium</td><td>Real-time</td><td>Medium</td><td>High</td></tr>
+</tbody></table>
+
+        <aside class="notes">The following table is the key decision aid. Read it by column: pick the quality that matters most for your situation, then see which pattern scores best there. No pattern wins every column — that is the fundamental tension this chapter teaches.</aside>
+      </section>
+
+      <section>
+        <h2>When to Use Each</h2>
+        <p>Use this table as a quick lookup. Match your scenario on the left to get a starting recommendation, then validate with the trade-off comparison above.</p>
+<table>
+<thead><tr><th>Scenario</th><th>Recommended Pattern</th></tr></thead>
+<tbody>
+<tr><td>Data is rarely needed, low volume</td><td>Inter-Service Communication</td></tr>
+<tr><td>A few specific columns needed frequently, staleness OK</td><td>Column Schema Replication</td></tr>
+<tr><td>High-throughput reads, millisecond latency required</td><td>Replicated Caching</td></tr>
+<tr><td>Multiple services share a core business concept (e.g., "product catalog")</td><td>Data Domain</td></tr>
+<tr><td>Data must always be real-time and A is highly available</td><td>Inter-Service Communication</td></tr>
+<tr><td>Service B must survive if Service A goes down</td><td>Replicated Caching or Column Replication</td></tr>
+</tbody></table>
+
+        <aside class="notes">Use this table as a quick lookup. Match your scenario on the left to get a starting recommendation, then validate with the trade-off comparison above.</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>There is no free lunch: every pattern trades coupling for staleness or complexity.</li>
+  <li><strong>Start with inter-service communication</strong> (simplest), escalate only when you hit latency/availability walls. This follows the principle of deferring complexity until it is proven necessary.</li>
+  <li>Column schema replication is underrated for simple cases (just add a column + event handler). It works especially well when the replicated data changes rarely (e.g., customer names change far less often than order statuses).</li>
+  <li>Replicated caching is the go-to for high-throughput reads where eventual consistency is acceptable. Think product catalogs, pricing tiers, or feature flags — data read thousands of times per second but updated minutes apart.</li>
+  <li>Data domain pattern signals you may have discovered a <strong>missing bounded context</strong> — that's valuable architectural insight. If three or more services all need the same data, stop treating it as "Service A's data that others borrow" and give it a proper home.</li>
+  <li>Combine patterns: use caching for reads, inter-service for writes that must be consistent. Real systems rarely use just one pattern — a single service might use Pattern 1 for some data and Pattern 3 for other data.</li>
+</ul>
+
+        <aside class="notes">There is no free lunch: every pattern trades coupling for staleness or complexity. Start with inter-service communication (simplest), escalate only when you hit latency/availability walls. This follows the principle of deferring complexity until it is proven necessary. Column schema replication is underrated for simple cases (just add a column + event handler). It works especially well when the replicated data changes rarely (e.g., customer names change far less often than order statuses). Replicated caching is the go-to for high-throughput reads where eventual consistency is acceptable. Think product catalogs, pricing tiers, or feature flags — data read thousands of times per second but updated minutes apart. Data domain pattern signals you may have discovered a missing bounded context — ...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/21-distributed-data-access-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

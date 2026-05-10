@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — The C4 Model</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>The C4 Model</h1>
+        <p style="color:#8b949e;">9 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 9</span>
+        <h2>You walk into a meeting with the CTO to discuss a new platform initiative. They ask you to "show me the architecture." You have a C4 model with all four levels. Which diagram do you pull up and why?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Selects Level 1 (System Context) for a CTO audience</li>
+  <li>Explains why: CTO cares about what the system does, who uses it, and what it integrates with — not internal implementation</li>
+  <li>Notes that technology choices, data flows, and class details are irrelevant at this level</li>
+  <li>Mentions that the system is shown as one box surrounded by users and external systems</li>
+  <li>Connects to the "audience-aware" principle: match diagram level to viewer</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Showing a Container or Component diagram to a CTO</li>
+  <li>Including technology choices in a strategic discussion</li>
+  <li>Not knowing which C4 level maps to which audience</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd show the Level 1 System Context diagram. The CTO cares about strategic questions: what does this system do, who are its users, and what other systems does it depend on or integrate with? The entire platform is one box, surrounded by actors (customers, partners, internal teams) and external systems (payment gateway, regulatory reporting, email service). No technology choices, no internal structure — just the system's place in the broader ecosystem. If they want to zoom in on a specific area, I can drill down to Level 2 (Container), but I'd never start with implementation details in a strategic conversation.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 9</span>
+        <h2>A new engineer joins your team and says they're confused by the architecture diagrams because "some boxes are whole systems and others are classes, and I can't tell which is which." How do you address this?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Identifies the problem as conflating levels of abstraction — exactly what C4 solves</li>
+  <li>Explains the four levels: System Context, Container, Component, Code</li>
+  <li>Uses the Google Maps analogy: country, city, neighborhood, street</li>
+  <li>Emphasizes that each diagram must have a title with its level and a legend</li>
+  <li>Recommends the engineer start with Container (Level 2) for daily onboarding</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying "just read the diagrams more carefully" without providing structure</li>
+  <li>Not recognizing this as a systemic documentation problem</li>
+  <li>Creating more diagrams without fixing the abstraction confusion</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is exactly the problem C4 solves — when diagrams conflate levels of abstraction, nobody knows if a box represents an entire system, a database, or a class. I'd introduce the C4 hierarchy: Level 1 (System Context) shows our system as one box with users and external systems. Level 2 (Container) shows the major deployable parts — APIs, databases, queues. Level 3 (Component) zooms into one container to show its building blocks. Level 4 (Code) is class diagrams, almost always skipped. Think of it like Google Maps zoom levels — you never show streets on a country map. For onboarding, I'd start them with our Level 2 Container diagram, which shows the runtime topology and tech stack decisions. Each diagram is always titled with its level so there's never ambiguity about what a box represents.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 9</span>
+        <h2>Your team maintains 15 architecture diagrams but they're all outdated because nobody updates them when the system changes. How do you make architecture documentation sustainable?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Recommends maintaining only Level 1 and Level 2 diagrams as living documents (they change rarely)</li>
+  <li>Suggests diagrams-as-code (Structurizr DSL, PlantUML) stored in the repo alongside the code</li>
+  <li>Explains that Level 3 (Component) should be generated on demand, not maintained permanently</li>
+  <li>Notes that Level 4 (Code) should never be manually maintained — IDEs generate this</li>
+  <li>Proposes putting diagram updates in the definition of done for architectural changes</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting more manual diagrams</li>
+  <li>Not recognizing that most diagrams go stale because they're maintained separately from code</li>
+  <li>Trying to maintain all four levels permanently</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The problem is maintaining too many diagrams that change too frequently. C4's guidance is: maintain Level 1 (System Context) and Level 2 (Container) as living documents — these change rarely (new external systems, new containers are infrequent events) and provide outsized onboarding value. Level 3 (Component) is generated on demand during design discussions, not permanently maintained. Level 4 (Code) is never maintained — IDEs generate it. For sustainability, use diagrams-as-code: Structurizr DSL or PlantUML stored in the same repo as the code, reviewed in the same PRs that add new containers or integrations. This means the architecture diagram gets the same review process as code, and it's discoverable right next to what it describes.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 9</span>
+        <h2>You're drawing a Container diagram (Level 2) for your system. A teammate insists on including the class structure of the API service and the deployment topology (AWS regions, AZs). Why is this wrong and how do you push back?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Identifies that class structure belongs at Level 3/4, not Level 2</li>
+  <li>Identifies that deployment topology belongs in a Deployment supplementary diagram, not Level 2</li>
+  <li>Explains the principle: each level has a specific purpose and mixing levels creates the confusion C4 was designed to prevent</li>
+  <li>States what Level 2 SHOULD contain: major deployable/runnable units with technology choices and communication styles</li>
+  <li>References the "What NOT to put" rule: Container level shouldn't include class-level details or deploy specifics</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accommodating the request to "just add it" for completeness</li>
+  <li>Not knowing what belongs at which level</li>
+  <li>Creating one giant diagram that tries to show everything</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>A Container diagram shows the major deployable units — web apps, APIs, databases, queues — and how they communicate. Adding class structure pollutes it with Level 3/4 detail that obscures the runtime topology. Adding AWS regions pollutes it with deployment detail that belongs in a separate Deployment diagram. The whole point of C4 is that each level serves one audience at one zoom level. If we mix them, we're back to the "everything on one diagram" problem that confuses everyone. I'd say: "Great instincts — those are both important, but they're separate diagrams. Let's create a Component diagram for the API's internals and a Deployment diagram for the infrastructure topology. Each diagram stays focused and useful."</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 9</span>
+        <h2>Your organization has 50 microservices. A new VP asks for "one diagram showing the full architecture." How do you handle this request without creating an unreadable mess?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Recognizes that 50 services on one diagram would be unreadable</li>
+  <li>Proposes the System Landscape supplementary diagram (zoom out from Level 1) for the enterprise view</li>
+  <li>Suggests grouping services into bounded contexts/domains and showing domains as Level 1 system boxes</li>
+  <li>Offers to drill into any domain with a Level 2 Container diagram on request</li>
+  <li>Explains the layered approach: landscape → context per domain → containers within a domain</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Drawing all 50 services on one diagram</li>
+  <li>Refusing the VP's request without an alternative</li>
+  <li>Not knowing about the System Landscape supplementary diagram</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Fifty services on one diagram would be unreadable and useless. Instead, I'd present a System Landscape diagram — a C4 supplementary view that shows the system-of-systems. I'd group our 50 services into 8-10 domain boundaries (Order, Customer, Catalog, Fulfillment, etc.) and show each domain as a single box at the System Context level, with the relationships between domains clearly labeled. This gives the VP the "full architecture" view they need for strategic planning. For any domain they want to explore further, I can drill into a Container diagram showing the 4-6 services within that domain. The principle is hierarchical zoom — not everything at once.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 9</span>
+        <h2>A team is designing a new service and wants to communicate its internal structure to other teams for review. They've drawn a diagram showing controllers, services, repositories, and their interactions. Is this the right approach?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Identifies this as a Level 3 Component diagram — appropriate for design discussions within/across teams</li>
+  <li>Validates the approach: Level 3 is exactly for "major building blocks inside one container"</li>
+  <li>Notes that components should be logical groupings (not individual classes) — controllers, services, repositories are good examples</li>
+  <li>Reminds that this diagram should reference one specific container from the Level 2 diagram</li>
+  <li>Suggests adding notation rules: name + type + description for each box, labeled arrows with direction and purpose</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Confusing Component (Level 3) with Code (Level 4)</li>
+  <li>Saying this diagram is "too detailed" when it's actually the right level for a design review</li>
+  <li>Not noting the distinction between components (groupings) and classes</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is exactly right — they're drawing a Level 3 Component diagram, which shows the major building blocks inside one container. Controllers, services, and repositories are good component-level abstractions (each represents a group of related classes, not individual classes). For the review, I'd ensure they follow C4 notation: each box has a name, type, and description (e.g., "Claims Component [Spring Service] — Handles claim submission and adjudication"), and every arrow has a direction and purpose label. This diagram should clearly reference which container from the Level 2 diagram it's zooming into. It's temporary — useful for the design discussion but doesn't need permanent maintenance.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 9</span>
+        <h2>You've adopted C4 and teams are using Structurizr DSL stored in git. However, different teams use different notation styles — some use colors for different types, others use shapes, and none have legends. How do you standardize?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Emphasizes C4's key notation rule: every diagram needs a legend/key</li>
+  <li>Proposes a shared Structurizr workspace or theme that enforces consistent styling</li>
+  <li>Lists the three mandatory notation rules: (1) every box has name + type + description, (2) every line has direction + purpose, (3) every diagram has a legend</li>
+  <li>Notes that C4 is notation-agnostic but consistency within an organization matters</li>
+  <li>Suggests treating the notation standard like a coding standard — documented and reviewed in PRs</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Being too prescriptive about tool choice (C4 works with any tool)</li>
+  <li>Ignoring the legend requirement — this is a hard rule, not a suggestion</li>
+  <li>Not acknowledging that without consistency, diagrams lose their communication value</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>C4's three hard rules are: (1) every box has name, type, and description, (2) every line has direction and purpose, (3) every diagram has a legend. If teams violate these, the diagrams lose their value — a box without a type could mean anything. I'd create a shared Structurizr theme/workspace that enforces consistent colors and shapes (e.g., blue for our services, grey for external systems, green for databases), publish a one-page "architecture diagram standard" with examples, and add diagram review to the PR process for any architectural change. The consistency doesn't need to be complex — it just needs to be agreed-upon and followed, so anyone in the organization can read any team's diagrams without a translation guide.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 9</span>
+        <h2>A junior developer tells you they spent 3 days creating detailed UML class diagrams (Level 4) for an entire service. How do you mentor them on appropriate use of C4 levels?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Gently explains that Level 4 (Code) diagrams are almost always skipped in C4</li>
+  <li>Gives the reason: code changes too fast for diagrams to stay current — they'll be outdated in a week</li>
+  <li>Notes that IDEs generate this view on demand, making manual diagrams wasteful</li>
+  <li>Redirects their energy to the more valuable levels (2 and 3)</li>
+  <li>Acknowledges their effort while teaching the principle of sustainable documentation</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Harshly criticizing the effort without acknowledging the intent</li>
+  <li>Not explaining WHY Level 4 is a waste (just saying "don't do it")</li>
+  <li>Not redirecting to more valuable documentation activities</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I appreciate the thoroughness, but I'd mentor them that Level 4 (Code) diagrams are almost always the wrong investment. The reason: code changes with every PR, so these diagrams will be outdated within days. IDEs already generate class diagrams on demand — your IDE shows the same information dynamically and it's always current. The valuable C4 investment is Level 2 (Container — shows how our services, databases, and queues fit together) and Level 3 (Component — shows the major building blocks inside a service for design discussions). I'd redirect their documentation energy to updating our Container diagram or writing an ADR for a recent design decision — both have much longer shelf lives and help more people.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 9</span>
+        <h2>You're onboarding to a new company that has no architecture diagrams at all. You have limited time and need to create documentation that provides maximum value. What do you create first and how do you sequence the effort?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Starts with Level 1 (System Context) — takes 30 minutes, immediately valuable for everyone</li>
+  <li>Then creates Level 2 (Container) for the core system — shows the runtime topology new engineers need most</li>
+  <li>Skips Level 3 and Level 4 initially — they're less urgent and change more frequently</li>
+  <li>Uses diagrams-as-code from day one so diagrams live in the repo</li>
+  <li>Notes these two diagrams serve 90% of the documentation needs (stakeholders, onboarding, design context)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Starting with detailed class diagrams or component diagrams</li>
+  <li>Creating diagrams in a tool that's disconnected from the codebase</li>
+  <li>Trying to document everything at once rather than prioritizing by value</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Maximum value with minimum effort: start with Level 1 System Context and Level 2 Container — these two diagrams together take maybe 2-3 hours and serve 90% of documentation needs. Level 1 first: draw the system as one box, add users and external systems it integrates with. Takes 30 minutes and immediately answers "what does this system do and what does it talk to?" for any stakeholder. Level 2 next: zoom into the system, show the major deployable parts (APIs, databases, workers, queues) with technology choices and communication patterns. This is the diagram every new engineer needs on day one. Both go into the repo as Structurizr DSL or PlantUML so they're version-controlled and discoverable. Skip Level 3 and 4 entirely until a specific design discussion requires them.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

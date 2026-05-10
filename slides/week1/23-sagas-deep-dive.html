@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>23 - Transactional Sagas (Deep Dive)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>23 - Transactional Sagas (Deep Dive)</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Software Architecture: The Hard Parts</em>, Ch. 12 — "Transactional Sagas"</p>
+        <aside class="notes">This lesson covers: 23 - Transactional Sagas (Deep Dive). Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Software Architecture: The Hard Parts</em>, Ch. 12 — "Transactional Sagas"</blockquote>
+
+        <aside class="notes">Source: Software Architecture: The Hard Parts, Ch. 12 — &quot;Transactional Sagas&quot;</aside>
+      </section>
+
+      <section>
+        <h2>Context</h2>
+        <p>This note covers the <strong>implementation mechanics</strong> of sagas as presented in the Hard Parts book. For the pattern-level overview (microservices.io-style), see Week 2 — Saga Pattern. This goes deeper: state machines, the SEC, compensation rules, and error recovery strategies.</p>
+<p>A saga solves a specific problem: how do you maintain data consistency across multiple services when you cannot use a distributed transaction (2PC)? The answer is to break the operation into a sequence of local transactions, each of which can be "undone" by a compensating transaction if a later step fails. This is weaker than ACID (you get eventual consistency, not immediate consistency), but it is the only practical approach at scale.</p>
+
+        <aside class="notes">This note covers the implementation mechanics of sagas as presented in the Hard Parts book. For the pattern-level overview (microservices.io-style), see Week 2 — Saga Pattern. This goes deeper: state machines, the SEC, compensation rules, and error recovery strategies. A saga solves a specific problem: how do you maintain data consistency across multiple services when you cannot use a distributed transaction (2PC)? The answer is to break the operation into a sequence of local transactions, each of which can be &quot;undone&quot; by a compensating transaction if a later step fails. This is weaker than ACID (you get eventual consistency, not immediate consistency), but it is the only practical approach at scale.</aside>
+      </section>
+
+      <section>
+        <h2>Saga State Machine</h2>
+        <p>Every saga instance is a finite state machine. Each state represents "what has successfully completed so far."</p>
+<p>The diagram below is the core mental model for any saga. Follow the top path for the happy case (everything succeeds). Follow the bottom path for the failure case (something breaks and we unwind). A saga must always reach a terminal state — it cannot get stuck in the middle permanently (though timeout detection is needed to enforce this).</p>
+<div class="mermaid">
+stateDiagram-v2
+    [*] --> Started
+    Started --> InventoryReserved: reserve_inventory OK
+    Started --> Failed: reserve_inventory FAIL
+
+    InventoryReserved --> PaymentCharged: charge_payment OK
+    InventoryReserved --> Compensating_Inventory: charge_payment FAIL
+
+    PaymentCharged --> ShipmentScheduled: schedule_shipment OK
+    PaymentCharged --> Compensating_Payment: schedule_shipment FAIL
+
+    ShipmentScheduled --> Completed: done
+
+    Compensating_Payment --> Compensating_Inventory: refund done
+    Compensating_Inventory --> Failed: release done
+
+    Completed --> [*]
+    Failed --> [*]
+</div>
+
+        <aside class="notes">Every saga instance is a finite state machine. Each state represents &quot;what has successfully completed so far.&quot; The diagram below is the core mental model for any saga. Follow the top path for the happy case (everything succeeds). Follow the bottom path for the failure case (something breaks and we unwind). A saga must always reach a terminal state — it cannot get stuck in the middle permanently (though timeout detection is needed to enforce this).</aside>
+      </section>
+
+      <section>
+        <p>Key properties:</p>
+<ul>
+  <li><strong>Forward path</strong> (top): each step advances the saga on success.</li>
+  <li><strong>Backward path</strong> (bottom): each compensation step unwinds in reverse order. This reverse ordering is critical — you undo the most recent step first because earlier steps may depend on it.</li>
+  <li><strong>Terminal states</strong>: <code>Completed</code> or <code>Failed</code> — a saga must always reach one. If it does not, you have a stuck saga (a bug that requires timeout detection and manual intervention).</li>
+</ul>
+
+        <aside class="notes">Key properties: Forward path (top): each step advances the saga on success. Backward path (bottom): each compensation step unwinds in reverse order. This reverse ordering is critical — you undo the most recent step first because earlier steps may depend on it. Terminal states: Completed or Failed — a saga must always reach one. If it does not, you have a stuck saga (a bug that requires timeout detection and manual intervention).</aside>
+      </section>
+
+      <section>
+        <h2>Orchestrated Sagas</h2>
+        <p>A <strong>Saga Execution Coordinator (SEC)</strong> drives the saga. It is a stateful service that:</p>
+<ol>
+  <li>Persists the saga state machine instance (so it survives crashes).</li>
+  <li>Sends commands to participants (telling them what to do).</li>
+  <li>Listens for responses (success or failure from each participant).</li>
+  <li>Advances or compensates based on results (the decision logic).</li>
+</ol>
+<p>The SEC is essentially a workflow engine specialized for the saga pattern. You can build one yourself (a service with a state table and a message consumer) or use a framework like Temporal, Camunda, or AWS Step Functions.</p>
+<div class="mermaid">
+sequenceDiagram
+    participant SEC as Saga Execution Coordinator
+    participant Inv as Inventory Service
+    participant Pay as Payment Service
+    participant Ship as Shipping Service
+
+    SEC->>Inv: ReserveInventory (command)
+    Inv-->>SEC: InventoryReserved (reply)
+    SEC->>Pay: ChargePayment (command)
+    Pay-->>SEC: PaymentCharged (reply)
+    SEC->>Ship: ScheduleShipment (command)
+    Ship-->>SEC: ShipmentFailed (reply)
+    Note over SEC: Trigger compensation
+    SEC->>Pay: RefundPayment (compensate)
+    Pay-->>SEC: PaymentRefunded
+    SEC->>Inv: ReleaseInventory (compensate)
+    Inv-->>SEC: InventoryReleased
+    SEC->>SEC: Mark saga FAILED
+</div>
+
+        <aside class="notes">A Saga Execution Coordinator (SEC) drives the saga. It is a stateful service that: Persists the saga state machine instance (so it survives crashes). Sends commands to participants (telling them what to do). Listens for responses (success or failure from each participant). Advances or compensates based on results (the decision logic). The SEC is essentially a workflow engine specialized for the saga pattern. You can build one yourself (a service with a state table and a message consumer) or use a framework like Temporal, Camunda, or AWS Step Functions.</aside>
+      </section>
+
+      <section>
+        <h3>SEC Implementation Concerns</h3>
+        <p>These are the non-obvious engineering challenges that separate a toy SEC from a production-grade one. Each concern is a failure mode you will hit in production if not addressed upfront.</p>
+<table>
+<thead><tr><th>Concern</th><th>Approach</th></tr></thead>
+<tbody>
+<tr><td><strong>Persistence</strong></td><td>Store saga state in a durable DB (not in-memory). If the SEC crashes mid-saga, it must be able to resume from where it left off on restart.</td></tr>
+<tr><td><strong>Idempotency</strong></td><td>Participants must handle duplicate commands gracefully. The SEC may retry a command after a timeout even though the participant already processed it. Design commands to be safe to execute twice (e.g., "reserve inventory with reservation-id X" — if X already exists, return success).</td></tr>
+<tr><td><strong>Timeout detection</strong></td><td>SEC polls or uses timers; stuck sagas get compensated. Without timeouts, a participant that silently fails leaves the saga orphaned forever.</td></tr>
+<tr><td><strong>Crash recovery</strong></td><td>On restart, SEC reads incomplete sagas from DB and resumes. This is why persistence is non-negotiable — the SEC must pick up exactly where it left off.</td></tr>
+<tr><td><strong>Concurrency</strong></td><td>One saga instance = one SEC thread/process at a time (use DB locks or single-writer). Two processes advancing the same saga simultaneously causes duplicate commands and state corruption.</td></tr>
+</tbody></table>
+
+        <aside class="notes">These are the non-obvious engineering challenges that separate a toy SEC from a production-grade one. Each concern is a failure mode you will hit in production if not addressed upfront.</aside>
+      </section>
+
+      <section>
+        <h2>Choreographed Sagas</h2>
+        <p>No coordinator. Each participant:</p>
+<ol>
+  <li>Performs its step.</li>
+  <li>Publishes a success or failure event.</li>
+  <li>Listens for upstream failure events to trigger its own compensation.</li>
+</ol>
+<p>The key difference from orchestrated sagas: each service must independently know "if event X (a failure) arrives, I need to undo my previous work." This knowledge is distributed across all participants rather than centralized in one place. For 2-3 services, this is manageable. For 8+ services, each service needs to understand failure scenarios from many others — the complexity grows exponentially.</p>
+<div class="mermaid">
+sequenceDiagram
+    participant Inv as Inventory Service
+    participant MQ as Event Bus
+    participant Pay as Payment Service
+    participant Ship as Shipping Service
+
+    Inv->>MQ: InventoryReserved
+    MQ->>Pay: InventoryReserved
+    Pay->>MQ: PaymentCharged
+    MQ->>Ship: PaymentCharged
+    Ship->>MQ: ShipmentFailed
+    MQ->>Pay: ShipmentFailed
+    Pay->>MQ: PaymentRefunded
+    MQ->>Inv: PaymentRefunded
+    Inv->>MQ: InventoryReleased
+</div>
+
+        <aside class="notes">No coordinator. Each participant: Performs its step. Publishes a success or failure event. Listens for upstream failure events to trigger its own compensation. The key difference from orchestrated sagas: each service must independently know &quot;if event X (a failure) arrives, I need to undo my previous work.&quot; This knowledge is distributed across all participants rather than centralized in one place. For 2-3 services, this is manageable. For 8+ services, each service needs to understand failure scenarios from many others — the complexity grows exponentially.</aside>
+      </section>
+
+      <section>
+        <p>Each service owns its compensation trigger logic. No central state.</p>
+
+        <aside class="notes">Each service owns its compensation trigger logic. No central state.</aside>
+      </section>
+
+      <section>
+        <h2>Orchestrated vs Choreographed — Detailed Trade-offs</h2>
+        <p>This table is your decision guide. The most important row is "Complexity growth" — this is why orchestrated sagas are strongly preferred once workflows exceed 3-4 steps.</p>
+<table>
+<thead><tr><th>Dimension</th><th>Orchestrated</th><th>Choreographed</th></tr></thead>
+<tbody>
+<tr><td><strong>State visibility</strong></td><td>Centralized — query the SEC</td><td>Distributed — must correlate events</td></tr>
+<tr><td><strong>Coupling</strong></td><td>SEC coupled to all participants</td><td>Services coupled only to event schemas</td></tr>
+<tr><td><strong>Error handling</strong></td><td>SEC knows the full picture, compensates systematically</td><td>Each service must know which failures require its compensation</td></tr>
+<tr><td><strong>Adding new steps</strong></td><td>Modify the SEC</td><td>Add a new subscriber (minimal impact)</td></tr>
+<tr><td><strong>Debugging</strong></td><td>Look at SEC logs + saga state table</td><td>Trace events across N services</td></tr>
+<tr><td><strong>Single point of failure</strong></td><td>SEC (mitigate with HA / clustering)</td><td>None (but harder to detect stuck sagas)</td></tr>
+<tr><td><strong>Complexity growth</strong></td><td>Linear (add step to SEC)</td><td>Exponential (each new service must handle all relevant failure events)</td></tr>
+<tr><td><strong>Team autonomy</strong></td><td>Low (SEC team must coordinate with all)</td><td>High (each team owns their piece)</td></tr>
+<tr><td><strong>Best for</strong></td><td>Complex workflows (5+ steps), strict ordering</td><td>Simple workflows (2-3 steps), loosely coupled domains</td></tr>
+</tbody></table>
+
+        <aside class="notes">This table is your decision guide. The most important row is &quot;Complexity growth&quot; — this is why orchestrated sagas are strongly preferred once workflows exceed 3-4 steps.</aside>
+      </section>
+
+      <section>
+        <h2>Compensating Transactions</h2>
+        <p>A compensating transaction <strong>semantically undoes</strong> a completed step. It does NOT rollback — the original transaction already committed.</p>
+<p>This distinction is fundamental: a database rollback erases history as if the operation never happened. A compensation creates new history that counteracts the effect. The customer's credit card statement will show both the charge AND the refund — not a blank line. This has real implications for auditing, reporting, and user experience.</p>
+
+        <aside class="notes">A compensating transaction semantically undoes a completed step. It does NOT rollback — the original transaction already committed. This distinction is fundamental: a database rollback erases history as if the operation never happened. A compensation creates new history that counteracts the effect. The customer's credit card statement will show both the charge AND the refund — not a blank line. This has real implications for auditing, reporting, and user experience.</aside>
+      </section>
+
+      <section>
+        <h3>Rules</h3>
+        <ol>
+  <li><strong>Compensations are not inverses.</strong> "Refund" is not the same as "never charged." The charge happened; the refund is a new action. Financial systems, audit logs, and customer notifications all reflect both events.</li>
+  <li><strong>Compensations must be idempotent.</strong> They may execute more than once (retries, duplicate events). A refund that executes twice must not double-refund the customer.</li>
+  <li><strong>Compensations must always succeed.</strong> If a compensation fails, you need a retry mechanism or human intervention. A compensation that can fail permanently leaves the system in an inconsistent state — money charged but never refunded, inventory reserved but never released.</li>
+  <li><strong>Order matters.</strong> Compensate in reverse order of the forward steps. If you charged payment after reserving inventory, refund payment before releasing inventory. This prevents transient states where inventory is available but the customer still thinks they are charged.</li>
+  <li><strong>Some steps are non-compensable.</strong> Sending an email, firing a webhook to a third party — these cannot be undone. Place non-compensable steps <strong>last</strong> in the saga so that compensation never needs to reach them (if they fail, nothing earlier needs undoing; if an earlier step fails, the non-compensable step was never reached).</li>
+</ol>
+
+        <aside class="notes">Compensations are not inverses. &quot;Refund&quot; is not the same as &quot;never charged.&quot; The charge happened; the refund is a new action. Financial systems, audit logs, and customer notifications all reflect both events. Compensations must be idempotent. They may execute more than once (retries, duplicate events). A refund that executes twice must not double-refund the customer. Compensations must always succeed. If a compensation fails, you need a retry mechanism or human intervention. A compensation that can fail permanently leaves the system in an inconsistent state — money charged but never refunded, inventory reserved but never released. Order matters. Compensate in reverse order of the forward steps. If you charged payment after reserving inventory, refund payment before releasing inventory. Thi...</aside>
+      </section>
+
+      <section>
+        <h3>Compensation Patterns</h3>
+        <p>The table below shows that compensations range from "clean" (release inventory) to "imperfect" (send correction email). Accept that some compensations are inherently lossy — the goal is semantic consistency, not perfection.</p>
+<table>
+<thead><tr><th>Forward Step</th><th>Compensation</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Reserve inventory</td><td>Release inventory</td><td>Clean undo</td></tr>
+<tr><td>Charge credit card</td><td>Issue refund</td><td>New transaction, not a rollback</td></tr>
+<tr><td>Send email</td><td>Send correction email</td><td>Imperfect — user already saw original</td></tr>
+<tr><td>Ship physical goods</td><td>Initiate return</td><td>Costly, imperfect</td></tr>
+<tr><td>Write to external API</td><td>Call cancellation API (if exists)</td><td>May not be possible</td></tr>
+</tbody></table>
+
+        <aside class="notes">The table below shows that compensations range from &quot;clean&quot; (release inventory) to &quot;imperfect&quot; (send correction email). Accept that some compensations are inherently lossy — the goal is semantic consistency, not perfection.</aside>
+      </section>
+
+      <section>
+        <h3>Backward Recovery (default)</h3>
+        <p>When a step fails, compensate all previously completed steps in reverse. The saga ends in <code>Failed</code> state.</p>
+<p>This is the default because it is simpler and safer — you cleanly undo everything and return to the starting state. The business operation did not happen, and the customer can try again.</p>
+<div class="mermaid">
+flowchart LR
+    S1[Step 1 ✓] --> S2[Step 2 ✓] --> S3[Step 3 ✗]
+    S3 -.compensate.-> C2[Comp 2]
+    C2 -.compensate.-> C1[Comp 1]
+    C1 --> Failed[FAILED]
+</div>
+<p><strong>Use when:</strong> The operation is optional or can be retried later by the user.</p>
+
+        <aside class="notes">When a step fails, compensate all previously completed steps in reverse. The saga ends in Failed state. This is the default because it is simpler and safer — you cleanly undo everything and return to the starting state. The business operation did not happen, and the customer can try again. Use when: The operation is optional or can be retried later by the user.</aside>
+      </section>
+
+      <section>
+        <h3>Forward Recovery</h3>
+        <p>When a step fails, <strong>retry it</strong> (with backoff) until it succeeds. The saga pushes forward, never compensates.</p>
+<p>This is used when the business requires that the operation must eventually complete — for example, a financial settlement that is legally required, or a regulatory report that must be filed. You are choosing to never give up, which means you need robust retry policies, dead-letter queues for persistent failures, and alerting for operations teams.</p>
+<div class="mermaid">
+flowchart LR
+    S1[Step 1 ✓] --> S2[Step 2 ✓] --> S3[Step 3 ✗]
+    S3 -->|retry| S3
+    S3 -->|eventual success| S4[Step 4]
+    S4 --> Completed[COMPLETED]
+</div>
+<p><strong>Use when:</strong> The operation <em>must</em> eventually complete (e.g., regulatory requirement, financial settlement).</p>
+
+        <aside class="notes">When a step fails, retry it (with backoff) until it succeeds. The saga pushes forward, never compensates. This is used when the business requires that the operation must eventually complete — for example, a financial settlement that is legally required, or a regulatory report that must be filed. You are choosing to never give up, which means you need robust retry policies, dead-letter queues for persistent failures, and alerting for operations teams. Use when: The operation must eventually complete (e.g., regulatory requirement, financial settlement).</aside>
+      </section>
+
+      <section>
+        <h3>Choosing Recovery Strategy</h3>
+        <p>In practice, many sagas use a hybrid: retry a few times (forward), and if retries are exhausted, fall back to compensation (backward). The table below helps you choose the primary strategy.</p>
+<table>
+<thead><tr><th>Factor</th><th>Backward</th><th>Forward</th></tr></thead>
+<tbody>
+<tr><td>Business allows failure</td><td>Yes</td><td>No</td></tr>
+<tr><td>Steps are compensable</td><td>Required</td><td>Not needed</td></tr>
+<tr><td>Transient failures expected</td><td>Less suitable</td><td>Ideal</td></tr>
+<tr><td>Must eventually complete</td><td>No</td><td>Yes</td></tr>
+<tr><td>Complexity</td><td>Lower</td><td>Higher (retry policies, dead-letter queues)</td></tr>
+</tbody></table>
+
+        <aside class="notes">In practice, many sagas use a hybrid: retry a few times (forward), and if retries are exhausted, fall back to compensation (backward). The table below helps you choose the primary strategy.</aside>
+      </section>
+
+      <section>
+        <h2>Local ACID Within Saga Steps</h2>
+        <p>Each saga step is <strong>itself a local transaction</strong>. Within a single service, you still use ACID:</p>
+<p>This is a common source of confusion: sagas abandon distributed ACID, but they absolutely require local ACID. Each participant must commit its step atomically — either the inventory reservation fully succeeds or fully fails. What sagas give up is the ability to atomically commit across multiple services simultaneously.</p>
+<div class="mermaid">
+flowchart TD
+    subgraph Saga Step - Payment Service
+        T1[BEGIN TRANSACTION]
+        T2[INSERT INTO payments...]
+        T3[UPDATE account SET balance = ...]
+        T4[COMMIT]
+        T1 --> T2 --> T3 --> T4
+    end
+</div>
+<p>Rules:</p>
+<ul>
+  <li>Each participant uses local transactions for its step. The step either fully commits or fully rolls back locally.</li>
+  <li>The saga provides <strong>global eventual consistency</strong> across services. At any given instant, the system may be in a partially-completed state — but it will eventually reach either Completed or Failed.</li>
+  <li>Never hold a local transaction open waiting for another service's response (that's distributed 2PC in disguise). If you keep a transaction open waiting for a remote call, you are blocking a database connection and re-introducing the exact distributed locking that sagas are designed to avoid.</li>
+  <li>If the local transaction fails, the step fails, the saga compensates — no partial writes within a step.</li>
+</ul>
+
+        <aside class="notes">Each saga step is itself a local transaction. Within a single service, you still use ACID: This is a common source of confusion: sagas abandon distributed ACID, but they absolutely require local ACID. Each participant must commit its step atomically — either the inventory reservation fully succeeds or fully fails. What sagas give up is the ability to atomically commit across multiple services simultaneously. Rules: Each participant uses local transactions for its step. The step either fully commits or fully rolls back locally. The saga provides global eventual consistency across services. At any given instant, the system may be in a partially-completed state — but it will eventually reach either Completed or Failed. Never hold a local transaction open waiting for another service's response...</aside>
+      </section>
+
+      <section>
+        <h2>Saga Anti-Patterns</h2>
+        <p>These are mistakes teams commonly make when implementing sagas. Each one leads to production incidents that are difficult to diagnose and resolve.</p>
+<table>
+<thead><tr><th>Anti-Pattern</th><th>Problem</th></tr></thead>
+<tbody>
+<tr><td><strong>Long-running sagas</strong> (hours/days)</td><td>State grows stale; compensation becomes meaningless. If you compensate an inventory reservation 24 hours later, the inventory picture has changed completely. Keep sagas short (seconds to minutes).</td></tr>
+<tr><td><strong>Nested sagas</strong></td><td>Extremely hard to reason about compensation chains. If Saga A triggers Saga B as one of its steps, compensating Saga A now requires compensating Saga B, which may have its own partial state. Flatten instead.</td></tr>
+<tr><td><strong>Compensations that can permanently fail</strong></td><td>System gets stuck in inconsistent state. A refund API that can return "permanently rejected" leaves you charged with no recourse except manual intervention.</td></tr>
+<tr><td><strong>Non-compensable steps in the middle</strong></td><td>Cannot unwind past that point. If step 2 (send email) cannot be undone and step 3 fails, you cannot fully compensate — the email is already sent. Always put non-compensable steps last.</td></tr>
+<tr><td><strong>Mixing sync and async</strong> without clear boundaries</td><td>Deadlocks, timeouts, confusion. If the SEC calls one participant synchronously and another asynchronously, timeout behavior differs and error handling becomes inconsistent.</td></tr>
+</tbody></table>
+
+        <aside class="notes">These are mistakes teams commonly make when implementing sagas. Each one leads to production incidents that are difficult to diagnose and resolve.</aside>
+      </section>
+
+      <section>
+        <h2>Relation to Week 2 Coverage</h2>
+        <table>
+<thead><tr><th>Aspect</th><th>Week 2 <code>06-saga.md</code></th><th>This note (23)</th></tr></thead>
+<tbody>
+<tr><td>Focus</td><td>Pattern definition, when to use</td><td>Implementation mechanics</td></tr>
+<tr><td>Depth</td><td>Conceptual</td><td>State machines, SEC internals, recovery strategies</td></tr>
+<tr><td>Source</td><td>microservices.io, general</td><td>Hard Parts Ch. 12</td></tr>
+<tr><td>Audience</td><td>"What is a saga?"</td><td>"How do I build one correctly?"</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Relation to Week 2 Coverage</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>A saga is a <strong>state machine</strong> — model it explicitly with states, transitions, and terminal states. Do not let saga logic live implicitly in scattered if/else code.</li>
+  <li>The <strong>SEC</strong> (orchestrated) or <strong>event subscriptions</strong> (choreographed) drive the state machine forward. The SEC approach is strongly preferred for workflows with 4+ steps due to linear complexity growth.</li>
+  <li>Compensating transactions are <strong>new forward actions</strong> that semantically undo, not rollbacks. They create history; they do not erase it.</li>
+  <li>Compensations must be <strong>idempotent</strong> and <strong>must always succeed</strong> (or retry until they do). If a compensation can permanently fail, your system can get permanently stuck.</li>
+  <li>Place <strong>non-compensable steps last</strong> in the saga sequence. This guarantees that you never need to undo something that cannot be undone.</li>
+  <li>Choose <strong>backward recovery</strong> when failure is acceptable; <strong>forward recovery</strong> when the operation must complete. Most sagas use backward; forward is reserved for "must complete" regulatory/financial scenarios.</li>
+  <li>Each saga step uses <strong>local ACID</strong> — the saga itself provides only eventual consistency across services. This is the fundamental trade-off: you gain scalability and service independence at the cost of immediate cross-service consistency.</li>
+  <li>Orchestrated sagas scale linearly in complexity; choreographed sagas scale exponentially with step count.</li>
+  <li>Prefer orchestrated for workflows with 4+ steps or complex error handling; choreographed for simple 2-3 step flows.</li>
+</ul>
+
+        <aside class="notes">A saga is a state machine — model it explicitly with states, transitions, and terminal states. Do not let saga logic live implicitly in scattered if/else code. The SEC (orchestrated) or event subscriptions (choreographed) drive the state machine forward. The SEC approach is strongly preferred for workflows with 4+ steps due to linear complexity growth. Compensating transactions are new forward actions that semantically undo, not rollbacks. They create history; they do not erase it. Compensations must be idempotent and must always succeed (or retry until they do). If a compensation can permanently fail, your system can get permanently stuck. Place non-compensable steps last in the saga sequence. This guarantees that you never need to undo something that cannot be undone. Choose backward rec...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/23-sagas-deep-dive-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

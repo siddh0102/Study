@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Modularity, Coupling, Cohesion, Connascence</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Modularity, Coupling, Cohesion, Connascence</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>You inherit a legacy system where a single "Utils" class is imported by 80% of the codebase. Developers complain it's hard to change anything without breaking something else. Diagnose the problem using modularity concepts, and propose a remediation strategy.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Identify the Utils class as having coincidental cohesion (unrelated methods dumped together)</li>
+  <li>Identify extremely high afferent coupling (Ca) — many modules depend on it</li>
+  <li>Recognize it's in the Zone of Pain: concrete and stable (everyone depends on it, but it has no abstraction layer)</li>
+  <li>Propose decomposition: group related methods into purpose-specific modules with functional cohesion</li>
+  <li>Discuss incremental migration strategy (introduce new modules, deprecate Utils, migrate consumers gradually)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting to just "refactor the Utils class" without articulating why it's problematic in modularity terms</li>
+  <li>Not recognizing the Zone of Pain pattern</li>
+  <li>Proposing a big-bang rewrite instead of incremental decomposition</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a textbook Zone of Pain situation: a concrete module (no abstraction) with extremely high afferent coupling (Ca). The Utils class has coincidental cohesion — its methods are unrelated but co-located by convenience. The fix is to decompose it into functionally cohesive modules (StringFormatting, DateConversion, ValidationHelpers), introduce interfaces where appropriate to move toward the healthy diagonal (stable + abstract), and migrate consumers incrementally. Each new module should have a single reason to change, and the old Utils class gets deprecated once empty.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>Two microservices both check <code>if (status == 3)</code> to determine if a payment failed. What type of connascence is this, why is it dangerous across service boundaries, and how would you fix it?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Identify as connascence of meaning (CoM) — agreement on what magic values mean</li>
+  <li>Explain why it's especially dangerous across service boundaries (no compiler enforcement, silent breakage)</li>
+  <li>Propose converting to connascence of name (shared enum, schema definition, or domain event like PaymentFailed)</li>
+  <li>Reference the rule: weaken strength (meaning -> name) or reduce degree (fewer touchpoints)</li>
+  <li>Mention that tooling can track connascence of name but not connascence of meaning</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not being able to name the specific connascence type</li>
+  <li>Suggesting "just document what the numbers mean" without changing the coupling type</li>
+  <li>Not recognizing that crossing service boundaries makes any connascence more dangerous (locality rule)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is connascence of meaning — two services agree on an implicit convention that <code>3</code> means "payment failed." It's particularly dangerous across service boundaries because there's no compiler or type system enforcing the agreement; one team can change the mapping and the other won't know until production breaks. The fix is to convert it to connascence of name: define a shared contract (an enum type in an API schema, a protobuf enum, or a named domain event <code>PaymentFailed</code>) so that both services reference a name rather than a magic number. Tooling can then track and enforce the dependency.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>Your team is debating whether to extract a shared library used by three services. The library contains authentication logic, string utilities, and date formatting. What modularity principles guide your decision?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>The shared library likely has logical cohesion (grouped by "shared" rather than purpose) — needs decomposition</li>
+  <li>Extracting it increases afferent coupling (Ca) for the library — it must be very stable</li>
+  <li>Consider splitting into separate libraries by functional cohesion: auth lib, string lib, date lib</li>
+  <li>Evaluate instability: a shared auth library should have low instability (stable, abstract) since many depend on it</li>
+  <li>Discuss the trade-off: shared library reduces duplication but creates coupling — DRY vs. independence</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Treating "share everything" or "share nothing" as absolute rules</li>
+  <li>Not recognizing that a shared library with mixed concerns has the same problem as a Utils class</li>
+  <li>Ignoring the stability implications of a highly depended-upon module</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The library as described has logical cohesion — things grouped because they're "shared," not because they belong together. I'd split it into functionally cohesive libraries: an auth library (security concern), a string utilities library, and a date formatting library. Each should be evaluated independently: the auth library will have high afferent coupling, so it needs strong abstraction (interface-based) and high stability — you can't break 3 services with an auth change. The utility libraries should be small, stable, and independently versioned. The broader question is whether shared libraries are the right mechanism at all, or whether each service should own its own copy to maximize independence.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>A developer says "Our module has great cohesion — everything that runs at startup is together in the InitModule." Challenge this claim using the cohesion spectrum.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Identify this as temporal cohesion (related only by when it executes, not by purpose)</li>
+  <li>Explain that temporal cohesion is weak — it's near the bottom of the quality spectrum</li>
+  <li>Contrast with functional cohesion: a StartupModule that only handles application lifecycle is better</li>
+  <li>Point out that "everything at startup" likely includes unrelated concerns (DB init, cache warming, config loading)</li>
+  <li>Suggest refactoring: each concern gets its own module, and a thin orchestrator calls them in order</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing that co-location by timing equals good cohesion</li>
+  <li>Not knowing the cohesion spectrum or where temporal falls</li>
+  <li>Unable to articulate what functional cohesion would look like for this case</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>That's temporal cohesion — things grouped because they execute at the same time, not because they're conceptually related. It's one of the weaker forms. An InitModule containing database connection setup, cache warming, feature flag loading, and logging configuration has no functional relationship between those concerns. If your database configuration changes, you're editing the same module as your logging setup. I'd refactor to functionally cohesive modules (DatabaseModule, CacheModule, ConfigModule) each responsible for their own initialization, then have a thin startup orchestrator invoke them in the right order. Now each module has one reason to change.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>You're measuring the health of your codebase and find a module with Instability (I) = 0.0 and Abstractness (A) = 0.0. What does this tell you, and what's the risk?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>I=0 means purely stable (everyone depends on it, it depends on nothing) — high Ca, zero Ce</li>
+  <li>A=0 means purely concrete (no interfaces or abstractions)</li>
+  <li>This puts it squarely in the Zone of Pain (distance D = |0 + 0 - 1| = 1.0, maximum distance)</li>
+  <li>The risk: it's hard to change (many dependents) AND has no abstraction layer to protect consumers from changes</li>
+  <li>Solution: introduce abstractions (interfaces) to increase A toward the main sequence</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not recognizing Zone of Pain from the metrics</li>
+  <li>Confusing instability with fragility</li>
+  <li>Not knowing what the main sequence is or how distance is calculated</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This module sits at the worst possible position — the Zone of Pain. Instability of 0 means everyone depends on it (high Ca, zero Ce). Abstractness of 0 means it's entirely concrete — no interfaces shielding consumers from implementation details. The distance from the main sequence is 1.0 (maximum). The risk: when you inevitably need to change this module (bug fix, new requirement), every consumer is directly coupled to concrete implementation and may break. The remedy is introducing interfaces (raising A toward 1.0) so consumers depend on abstractions rather than implementations, moving the module toward the healthy diagonal.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>During a code review, you notice that two services serialize/deserialize using a custom binary format they both implement independently. What connascence type is this, and what's your recommendation?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Identify as connascence of algorithm (CoA) — both must implement the same serialization algorithm</li>
+  <li>Explain the danger: if one side updates the algorithm, the other silently produces corrupt data</li>
+  <li>The locality rule makes this worse: across services, there's no shared compile step to catch drift</li>
+  <li>Options: extract to a shared library (reduces locality, makes it connascence of name on the library), or switch to a standard format (JSON, protobuf) with schema validation</li>
+  <li>Preference for schema-validated standard formats that make the contract explicit and tooling-verifiable</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Confusing this with connascence of meaning or type</li>
+  <li>Suggesting "just document the format" without structural change</li>
+  <li>Not considering that standard formats with schema validation are superior to custom formats</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is connascence of algorithm — both services must independently implement the same binary serialization logic, and if either drifts, data corruption occurs silently. Across service boundaries (bad locality), this is extremely dangerous because there's no shared compilation or type check. I'd recommend switching to a schema-validated standard format (protobuf, Avro, or JSON Schema) that makes the contract explicit, versioned, and tooling-verifiable. If the custom format exists for performance reasons, at minimum extract it to a shared library so changes happen in one place, converting algorithm connascence to name connascence on the library dependency.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>A team argues that their microservices are "loosely coupled" because they communicate via REST APIs. But every time Service A's response format changes, Services B, C, and D break. What's actually happening?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>REST doesn't automatically mean loose coupling — they have strong connascence across boundaries</li>
+  <li>Likely connascence of type (CoT) and possibly position (CoP) if consumers parse responses positionally</li>
+  <li>The high degree (3 consumers) makes this urgent per the third rule of connascence</li>
+  <li>Suggest consumer-driven contracts (Pact), tolerant reader pattern, or schema versioning</li>
+  <li>Distinction: the transport mechanism (REST) doesn't determine coupling strength — the contract's rigidity does</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Equating REST with loose coupling</li>
+  <li>Not identifying the specific connascence types at play</li>
+  <li>Suggesting the fix is "better documentation" rather than structural changes to the contract</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>They're confusing transport mechanism with coupling strength. Using REST doesn't make you loosely coupled — the coupling lives in the contract, not the protocol. They have connascence of type (response shape expectations) with high degree (3 consumers), violating the locality rule (across services). I'd introduce contract versioning (breaking changes get new API versions), adopt the tolerant reader pattern (consumers ignore fields they don't understand), and implement consumer-driven contract testing (Pact) so Service A knows what B, C, and D actually depend on. The goal is to reduce the contract surface that constitutes coupling.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>You're decomposing a monolith and must decide: should OrderValidation live in the same module as OrderProcessing, or be a separate module? Walk me through your reasoning using cohesion and coupling.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Assess cohesion: are validation and processing functionally related (both about Orders) or coincidentally co-located?</li>
+  <li>Consider sequential/communicational cohesion: validation output feeds processing input — this suggests they belong together</li>
+  <li>Assess coupling implications of splitting: would they need to share data structures, call each other synchronously?</li>
+  <li>Apply the change-cadence heuristic: do they change together or independently?</li>
+  <li>If they always change together and share data, keeping them together gives higher cohesion without meaningful coupling reduction</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Defaulting to "always split for smaller modules" without analyzing the trade-offs</li>
+  <li>Not considering that splitting tightly coupled code just creates distributed coupling</li>
+  <li>Ignoring the practical test: do they change at the same time for the same reasons?</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd ask three questions: (1) Do they change together? If every time validation rules change, processing logic also changes, they have sequential cohesion and belong together. (2) Would splitting them create high coupling? If the separate ValidationModule needs OrderProcessing's internal data structures, splitting just moves complexity across a boundary. (3) What's the independent scaling/deployment need? If none, keeping them together in a single Order module gives functional cohesion without coupling costs. My default: keep them together unless they have demonstrably different change cadences, different scalability needs, or different team ownership.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>Your architecture has a "data transfer object" (DTO) that's shared across 12 services. Every time a field is added, all 12 services must update. Analyze this using the three rules of connascence, and propose a path forward.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Identify connascence of type (CoT) with extremely high degree (12 services)</li>
+  <li>Apply Rule 1 (strength): type connascence is relatively weak, but still painful at this degree</li>
+  <li>Apply Rule 2 (locality): across 12 services, even weak connascence is dangerous</li>
+  <li>Apply Rule 3 (degree): 12 touchpoints makes coordination combinatorially expensive</li>
+  <li>Solutions: per-service DTOs with mapping, tolerant reader pattern, or event-carried state transfer to break the shared type</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not applying all three rules systematically</li>
+  <li>Suggesting "just version the DTO" without addressing the fundamental degree problem</li>
+  <li>Not recognizing that a shared DTO across 12 services is a distributed monolith smell</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>By the three rules: Strength — it's connascence of type, which is moderate. Locality — spanning 12 services makes even moderate strength dangerous. Degree — 12 touchpoints means every change requires coordinating 12 teams. The degree and locality make this urgent despite the moderate strength. The fix: break the shared DTO. Each service should define its own representation of the data it needs (per-service DTOs), accepting only the fields it cares about (tolerant reader). Alternatively, move to event-carried state transfer where each service maintains its own projection of the data. Either approach converts one high-degree coupling into twelve independent, locally-managed data models.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>During a modernization effort, you discover that a COBOL batch job and a Java service both hardcode the same business rule: "orders over $10,000 require manager approval." Neither references the other. How do you categorize this dependency, and what's your remediation strategy?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>Identify as connascence of meaning (CoM) — implicit agreement on a business rule threshold</li>
+  <li>Note it's also arguably connascence of values (CoV) — the $10,000 must match in both places</li>
+  <li>Extremely dangerous because neither system knows the other exists — no tooling can detect drift</li>
+  <li>Remediation: extract the rule to a single authoritative source (rules engine, shared config, domain service)</li>
+  <li>This is a textbook "legacy modernization pain" — exactly what the study material warns about</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not recognizing this as connascence (since there's no direct dependency between the systems)</li>
+  <li>Suggesting to "just make sure both are updated" without structural change</li>
+  <li>Not appreciating that this kind of hidden coupling is the most dangerous kind</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is connascence of meaning — both systems independently encode the business rule that "$10,000 = requires approval" without any structural link between them. It's invisible to tooling, undetectable by compilers, and will drift silently when one side changes and the other doesn't. This is the exact legacy modernization pain the study material highlights. The fix: extract the business rule to a single authoritative source — a rules engine, a configuration service, or a domain service that both systems query. This converts invisible connascence of meaning into explicit connascence of name (both reference "ApprovalThresholdService"), making the dependency visible, trackable, and maintainable.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

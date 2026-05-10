@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>11 - Event Storming &amp; Bounded Context Canvas</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>11 - Event Storming &amp; Bounded Context Canvas</h1>
+        
+        <aside class="notes">This lesson covers: 11 - Event Storming &amp; Bounded Context Canvas. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Sources:</strong> Alberto Brandolini, <em>EventStorming.com</em>; DDD Crew, <em>Bounded Context Canvas</em> (github.com/ddd-crew/bounded-context-canvas)</blockquote>
+
+        <aside class="notes">Sources: Alberto Brandolini, EventStorming.com; DDD Crew, Bounded Context Canvas (github.com/ddd-crew/bounded-context-canvas)</aside>
+      </section>
+
+      <section>
+        <h2>What Is Event Storming?</h2>
+        <p>A <strong>collaborative workshop technique</strong> for rapid domain discovery. A room full of domain experts and developers covers a wall with colored sticky notes to model an entire business process in hours — not months.</p>
+<p>The power of Event Storming comes from getting the right people in one room and forcing them to make knowledge explicit. Domain experts carry years of business understanding that has never been written down. Developers carry assumptions about the system that may be wrong. The workshop forces both groups to externalize their mental models and reconcile differences in real time.</p>
+<p>Key properties:</p>
+<ul>
+  <li>No UML, no tooling — just stickies and a long wall. The low-tech format is intentional: it removes tooling barriers and keeps the focus on conversation.</li>
+  <li>Designed to surface <strong>hidden domain knowledge</strong> from the people who do the work. The workshop format encourages participation from people who would never write a requirements document.</li>
+  <li>Output is a shared mental model, not a formal spec. The value is alignment and understanding, not documentation. The stickies on the wall are a byproduct of the conversation.</li>
+  <li>Created by Alberto Brandolini as a lightweight alternative to traditional requirements gathering. Traditional approaches (interviews, use cases, BRDs) are slow, produce documents nobody reads, and miss the tacit knowledge that only surfaces in discussion.</li>
+</ul>
+
+        <aside class="notes">A collaborative workshop technique for rapid domain discovery. A room full of domain experts and developers covers a wall with colored sticky notes to model an entire business process in hours — not months. The power of Event Storming comes from getting the right people in one room and forcing them to make knowledge explicit. Domain experts carry years of business understanding that has never been written down. Developers carry assumptions about the system that may be wrong. The workshop forces both groups to externalize their mental models and reconcile differences in real time. Key properties: No UML, no tooling — just stickies and a long wall. The low-tech format is intentional: it removes tooling barriers and keeps the focus on conversation. Designed to surface hidden domain knowledge ...</aside>
+      </section>
+
+      <section>
+        <h2>The Sticky Note Color Code</h2>
+        <p>Each color represents a specific DDD concept. The color code creates a visual language that everyone in the room can read at a glance — you can scan the wall and immediately see where commands cluster, where events flow, and where hot spots indicate confusion or disagreement.</p>
+<table>
+<thead><tr><th>Color</th><th>Represents</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><strong>Orange</strong></td><td>Domain Event (past tense)</td><td><code>Order Placed</code>, <code>Payment Received</code></td></tr>
+<tr><td><strong>Blue</strong></td><td>Command (imperative)</td><td><code>Place Order</code>, <code>Ship Package</code></td></tr>
+<tr><td><strong>Yellow</strong></td><td>Aggregate (consistency boundary)</td><td><code>Order</code>, <code>Customer Account</code></td></tr>
+<tr><td><strong>Lilac/Purple</strong></td><td>Policy / Process Manager</td><td>"When payment received, then ship"</td></tr>
+<tr><td><strong>Green</strong></td><td>Read Model / View</td><td>Order Status Dashboard</td></tr>
+<tr><td><strong>Pink</strong></td><td>External System</td><td>Payment Gateway, Legacy ERP</td></tr>
+<tr><td><strong>Red</strong></td><td>Hot Spot / Question</td><td>"Who owns this data?"</td></tr>
+</tbody></table>
+<div class="mermaid">
+flowchart LR
+    subgraph Legend
+        E[🟧 Domain Event]
+        C[🟦 Command]
+        A[🟨 Aggregate]
+        P[🟪 Policy]
+        R[🟩 Read Model]
+        X[🩷 External System]
+    end
+</div>
+
+        <aside class="notes">Each color represents a specific DDD concept. The color code creates a visual language that everyone in the room can read at a glance — you can scan the wall and immediately see where commands cluster, where events flow, and where hot spots indicate confusion or disagreement.</aside>
+      </section>
+
+      <section>
+        <p>Red stickies (hot spots) are particularly valuable — they mark places where nobody agrees, where knowledge is missing, or where the process breaks down. These become follow-up action items after the workshop.</p>
+
+        <aside class="notes">Red stickies (hot spots) are particularly valuable — they mark places where nobody agrees, where knowledge is missing, or where the process breaks down. These become follow-up action items after the workshop.</aside>
+      </section>
+
+      <section>
+        <h2>Workshop Flow</h2>
+        <p>The flow progresses from unstructured brainstorming to structured domain modeling. Each phase adds a layer of structure on top of the previous one, gradually building up a complete picture of the domain.</p>
+<div class="mermaid">
+flowchart LR
+    A[1. Chaotic<br/>Exploration] --> B[2. Enforce<br/>Timeline]
+    B --> C[3. Add<br/>Commands]
+    C --> D[4. Identify<br/>Aggregates]
+    D --> E[5. Draw Bounded<br/>Context Boundaries]
+    E --> F[6. Identify<br/>Policies & Views]
+</div>
+
+        <aside class="notes">The flow progresses from unstructured brainstorming to structured domain modeling. Each phase adds a layer of structure on top of the previous one, gradually building up a complete picture of the domain.</aside>
+      </section>
+
+      <section>
+        <h3>Phase Details</h3>
+        <table>
+<thead><tr><th>Phase</th><th>Activity</th><th>Output</th></tr></thead>
+<tbody>
+<tr><td><strong>1. Chaotic Exploration</strong></td><td>Everyone writes domain events on orange stickies; no ordering</td><td>Raw event universe</td></tr>
+<tr><td><strong>2. Enforce Timeline</strong></td><td>Arrange events left-to-right chronologically; identify pivotal events</td><td>Linear flow with swim lanes</td></tr>
+<tr><td><strong>3. Add Commands</strong></td><td>What triggers each event? Add blue stickies</td><td>Command → Event pairs</td></tr>
+<tr><td><strong>4. Identify Aggregates</strong></td><td>Which entity enforces the rules before accepting the command?</td><td>Yellow stickies grouping commands+events</td></tr>
+<tr><td><strong>5. Bounded Contexts</strong></td><td>Draw boundaries around clusters that share language and rules</td><td>Context map emerges</td></tr>
+<tr><td><strong>6. Policies & Views</strong></td><td>Add automation rules (lilac) and read models (green)</td><td>Complete domain model</td></tr>
+</tbody></table>
+<p>Phase 1 is intentionally unstructured — you want quantity over quality. Every event anyone can think of goes on the wall. Duplicates are fine; they get merged later. The goal is to get all knowledge out of people's heads and onto the wall where it can be discussed.</p>
+<p>Phase 2 introduces the first constraint: time. Arranging events chronologically forces participants to think about causality ("does this happen before or after that?") and reveals gaps ("wait, what happens between these two events?").</p>
+
+        <aside class="notes">Phase 1 is intentionally unstructured — you want quantity over quality. Every event anyone can think of goes on the wall. Duplicates are fine; they get merged later. The goal is to get all knowledge out of people's heads and onto the wall where it can be discussed. Phase 2 introduces the first constraint: time. Arranging events chronologically forces participants to think about causality (&quot;does this happen before or after that?&quot;) and reveals gaps (&quot;wait, what happens between these two events?&quot;).</aside>
+      </section>
+
+      <section>
+        <h2>Bridging to Bounded Context Identification</h2>
+        <p>Event Storming naturally reveals boundaries through three signals:</p>
+<ul>
+  <li><strong>Language shifts</strong> — when the same word means different things in different parts of the wall, you've found a context boundary. If "account" means "user credentials" on the left and "financial balance" on the right, those are different contexts.</li>
+  <li><strong>Pivotal events</strong> — events where ownership changes hands (e.g., <code>Order Shipped</code> moves from Sales to Fulfillment). Pivotal events mark handoff points where responsibility transfers from one team/context to another.</li>
+  <li><strong>Aggregate clusters</strong> — aggregates that interact heavily belong together; those that don't interact are in separate contexts. If the Order aggregate and Payment aggregate are always referenced together but never interact with the Catalog aggregate, you have found a boundary.</li>
+</ul>
+
+        <aside class="notes">Event Storming naturally reveals boundaries through three signals: Language shifts — when the same word means different things in different parts of the wall, you've found a context boundary. If &quot;account&quot; means &quot;user credentials&quot; on the left and &quot;financial balance&quot; on the right, those are different contexts. Pivotal events — events where ownership changes hands (e.g., Order Shipped moves from Sales to Fulfillment). Pivotal events mark handoff points where responsibility transfers from one team/context to another. Aggregate clusters — aggregates that interact heavily belong together; those that don't interact are in separate contexts. If the Order aggregate and Payment aggregate are always referenced together but never interact with the Catalog aggregate, you have found a boundary.</aside>
+      </section>
+
+      <section>
+        <h2>The Bounded Context Canvas</h2>
+        <p>A structured template for documenting each bounded context after discovery. While Event Storming is a discovery activity, the Canvas is a documentation activity — it captures the output of discovery in a reusable, shareable format that can be reviewed and updated over time.</p>
+
+        <aside class="notes">A structured template for documenting each bounded context after discovery. While Event Storming is a discovery activity, the Canvas is a documentation activity — it captures the output of discovery in a reusable, shareable format that can be reviewed and updated over time.</aside>
+      </section>
+
+      <section>
+        <h3>Canvas Sections</h3>
+        <table>
+<thead><tr><th>Section</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><strong>Name</strong></td><td>Clear, unambiguous name for this context</td></tr>
+<tr><td><strong>Purpose</strong></td><td>One-sentence description of what this context does</td></tr>
+<tr><td><strong>Strategic Classification</strong></td><td>Core / Supporting / Generic (from DDD strategic design)</td></tr>
+<tr><td><strong>Domain Roles</strong></td><td>What role does this context play? (execution, analysis, gateway, etc.)</td></tr>
+<tr><td><strong>Ubiquitous Language</strong></td><td>Key terms and their precise definitions within this context</td></tr>
+<tr><td><strong>Business Decisions</strong></td><td>Rules this context is responsible for enforcing</td></tr>
+<tr><td><strong>Inbound Communication</strong></td><td>Who calls us? What messages/queries do we accept?</td></tr>
+<tr><td><strong>Outbound Communication</strong></td><td>Who do we call? What events/commands do we emit?</td></tr>
+</tbody></table>
+<p>The "Inbound/Outbound Communication" sections are particularly important for microservice design because they define the service's API surface and its event contracts — exactly what you need to know before building.</p>
+
+        <aside class="notes">The &quot;Inbound/Outbound Communication&quot; sections are particularly important for microservice design because they define the service's API surface and its event contracts — exactly what you need to know before building.</aside>
+      </section>
+
+      <section>
+        <h3>Strategic Classification</h3>
+        <div class="mermaid">
+flowchart TD
+    BC[Bounded Context] --> Core[Core Domain<br/>competitive advantage]
+    BC --> Support[Supporting<br/>necessary but not differentiating]
+    BC --> Generic[Generic<br/>commodity, buy or outsource]
+</div>
+<p><strong>Core</strong> contexts get the best engineers and custom-built solutions. <strong>Generic</strong> contexts get COTS/SaaS. This classification drives build-vs-buy decisions and directly informs where you invest modernization effort. A team that spends 6 months custom-building authentication (generic) when they could have used Okta has spent 6 months not working on their core domain.</p>
+
+        <aside class="notes">Core contexts get the best engineers and custom-built solutions. Generic contexts get COTS/SaaS. This classification drives build-vs-buy decisions and directly informs where you invest modernization effort. A team that spends 6 months custom-building authentication (generic) when they could have used Okta has spent 6 months not working on their core domain.</aside>
+      </section>
+
+      <section>
+        <h2>Event Storming in Mainframe Modernization</h2>
+        <p>When the domain model is <strong>buried inside 30-year-old COBOL</strong>, Event Storming is the fastest way to extract it. The code itself is often impenetrable — densely written, poorly documented, and organized by technical concerns (JCL jobs, copybooks, CICS programs) rather than business concepts. But the people who use the system every day understand the domain intuitively.</p>
+<ol>
+  <li>Bring in the SMEs who actually understand the batch jobs and screens. These are often operations staff, claims processors, or underwriters — not developers.</li>
+  <li>Model the business process on the wall — ignore the code structure. Ask "what happens in the business?" not "what does the code do?"</li>
+  <li>The output reveals the <strong>true domain</strong> independent of the implementation. You discover that what looks like one monolithic batch job actually implements three distinct business processes that happen to run sequentially for historical reasons.</li>
+  <li>Use bounded context boundaries to plan strangler fig decomposition. Each context becomes a candidate for extraction.</li>
+  <li>Each context becomes a migration unit.</li>
+</ol>
+<blockquote>"The code is not the domain. The domain lives in the heads of the people who run the business." This is the most important insight for legacy modernization. The code is an implementation of the domain, possibly a poor or outdated one. The actual domain knowledge lives in tribal knowledge, business procedures, and the mental models of experienced staff.</blockquote>
+
+        <aside class="notes">When the domain model is buried inside 30-year-old COBOL, Event Storming is the fastest way to extract it. The code itself is often impenetrable — densely written, poorly documented, and organized by technical concerns (JCL jobs, copybooks, CICS programs) rather than business concepts. But the people who use the system every day understand the domain intuitively. Bring in the SMEs who actually understand the batch jobs and screens. These are often operations staff, claims processors, or underwriters — not developers. Model the business process on the wall — ignore the code structure. Ask &quot;what happens in the business?&quot; not &quot;what does the code do?&quot; The output reveals the true domain independent of the implementation. You discover that what looks like one monolithic batch job actually implem...</aside>
+      </section>
+
+      <section>
+        <h2>Practical Tips for Running a Session</h2>
+        <ul>
+  <li><strong>Wall space matters</strong> — book a room with 8+ meters of blank wall. Digital tools (Miro, Mural) work for remote teams but lose the tactile, high-energy quality of physical stickies.</li>
+  <li><strong>No laptops</strong> — participants must be present and writing stickies. Laptops lead to multitasking, which defeats the purpose of having everyone in one room.</li>
+  <li><strong>Invite the right people</strong> — domain experts + developers + one facilitator. The facilitator's job is to keep energy high, manage time, and ensure quieter voices are heard.</li>
+  <li><strong>Timebox</strong> — 2-4 hours for a focused session; full-day for Big Picture. Energy drops sharply after 4 hours without a break.</li>
+  <li><strong>Start with the happy path</strong> — add exceptions and edge cases in later passes. Getting the happy path right first gives everyone a shared foundation before diving into complexity.</li>
+  <li><strong>Use red stickies for hot spots</strong> — unresolved questions that need follow-up. These are gold — they mark the gaps in collective understanding that will become bugs if not resolved.</li>
+  <li><strong>Photograph everything</strong> — the wall is ephemeral; digitize immediately after. Stickies fall off, rooms get reclaimed, and memory fades. Photograph every section before leaving.</li>
+  <li><strong>Don't try to get it perfect</strong> — the goal is shared understanding, not a spec. A 80%-accurate shared model is infinitely more valuable than a 100%-accurate document that only one person read.</li>
+</ul>
+
+        <aside class="notes">Wall space matters — book a room with 8+ meters of blank wall. Digital tools (Miro, Mural) work for remote teams but lose the tactile, high-energy quality of physical stickies. No laptops — participants must be present and writing stickies. Laptops lead to multitasking, which defeats the purpose of having everyone in one room. Invite the right people — domain experts + developers + one facilitator. The facilitator's job is to keep energy high, manage time, and ensure quieter voices are heard. Timebox — 2-4 hours for a focused session; full-day for Big Picture. Energy drops sharply after 4 hours without a break. Start with the happy path — add exceptions and edge cases in later passes. Getting the happy path right first gives everyone a shared foundation before diving into complexity. Use r...</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Event Storming is a <strong>collaborative domain discovery</strong> technique, not a modeling notation</li>
+  <li>The color-coded stickies map directly to DDD tactical patterns (events, commands, aggregates, policies)</li>
+  <li>Workshop flow moves from chaos to structure: events → timeline → commands → aggregates → contexts</li>
+  <li>Bounded context boundaries emerge naturally from language shifts and aggregate clusters</li>
+  <li>The Bounded Context Canvas documents each context's purpose, language, classification, and communication</li>
+  <li>In modernization, Event Storming extracts the hidden domain model from legacy code through the people who use it</li>
+</ul>
+
+        <aside class="notes">Event Storming is a collaborative domain discovery technique, not a modeling notation The color-coded stickies map directly to DDD tactical patterns (events, commands, aggregates, policies) Workshop flow moves from chaos to structure: events → timeline → commands → aggregates → contexts Bounded context boundaries emerge naturally from language shifts and aggregate clusters The Bounded Context Canvas documents each context's purpose, language, classification, and communication In modernization, Event Storming extracts the hidden domain model from legacy code through the people who use it</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/11-event-storming-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>14 - Caching Challenges &amp; Strategies</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>14 - Caching Challenges &amp; Strategies</h1>
+        <p style="font-size:0.7em;color:#8b949e;">AWS Builders' Library — <em>Caching challenges and strategies</em></p>
+        <aside class="notes">This lesson covers: 14 - Caching Challenges &amp; Strategies. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> AWS Builders' Library — <em>Caching challenges and strategies</em></blockquote>
+
+        <aside class="notes">Source: AWS Builders' Library — Caching challenges and strategies</aside>
+      </section>
+
+      <section>
+        <h2>Why Caching Is Tempting and Dangerous</h2>
+        <p>Caches make slow things fast. They also create <strong>silent dependencies</strong> that turn small failures into huge ones. A cache that absorbs 99% of your traffic means your origin is only sized for 1% — if the cache disappears, the origin faces 100x its designed load. The article's framing: <em>every cache is a tradeoff between latency, cost, availability, and consistency.</em> Pick deliberately — don't cache by reflex.</p>
+
+        <aside class="notes">Caches make slow things fast. They also create silent dependencies that turn small failures into huge ones. A cache that absorbs 99% of your traffic means your origin is only sized for 1% — if the cache disappears, the origin faces 100x its designed load. The article's framing: every cache is a tradeoff between latency, cost, availability, and consistency. Pick deliberately — don't cache by reflex.</aside>
+      </section>
+
+      <section>
+        <h3>Local (In-Memory) Cache</h3>
+        <p>Each service instance maintains its own cache in its own process memory. This is the fastest possible cache — no network hop, no serialization overhead, just a hashtable lookup.</p>
+<div class="mermaid">
+flowchart LR
+    Client --> S1[Service instance 1<br/>local cache]
+    Client --> S2[Service instance 2<br/>local cache]
+    S1 --> Origin[(Origin)]
+    S2 --> Origin
+</div>
+<p>✅ Fastest. Simplest. Sub-microsecond lookup. ❌ Coherence issues — each instance has different state. Instance 1 might have a fresh value while Instance 2 serves stale data. ❌ Cold start when new instance launches. Every new instance or restart starts with an empty cache and must warm up by hitting the origin. ❌ Multiple cache misses → multiplied origin load. If you have 20 instances, a cache miss for a popular key generates 20 simultaneous origin requests.</p>
+
+        <aside class="notes">Each service instance maintains its own cache in its own process memory. This is the fastest possible cache — no network hop, no serialization overhead, just a hashtable lookup. ✅ Fastest. Simplest. Sub-microsecond lookup. ❌ Coherence issues — each instance has different state. Instance 1 might have a fresh value while Instance 2 serves stale data. ❌ Cold start when new instance launches. Every new instance or restart starts with an empty cache and must warm up by hitting the origin. ❌ Multiple cache misses → multiplied origin load. If you have 20 instances, a cache miss for a popular key generates 20 simultaneous origin requests.</aside>
+      </section>
+
+      <section>
+        <h3>External (Remote) Cache</h3>
+        <p>A shared cache service (Redis, Memcached) that all instances access over the network. Provides a single source of cached truth — if one instance populates the cache, all instances benefit immediately.</p>
+<div class="mermaid">
+flowchart LR
+    S1 --> RC[Remote Cache<br/>Redis / Memcached]
+    S2 --> RC
+    RC --> Origin[(Origin)]
+</div>
+<p>✅ Coherent across instances. All instances see the same cached data. ✅ Survives instance restarts. The cache persists independently of application lifecycle. ❌ Adds a network hop. Typically 0.5-2ms per call — fast, but not free. ❌ Cache fleet has its <strong>own</strong> availability characteristics — and your service is now coupled to them. If Redis goes down, your service's latency spikes even though your business logic is fine.</p>
+
+        <aside class="notes">A shared cache service (Redis, Memcached) that all instances access over the network. Provides a single source of cached truth — if one instance populates the cache, all instances benefit immediately. ✅ Coherent across instances. All instances see the same cached data. ✅ Survives instance restarts. The cache persists independently of application lifecycle. ❌ Adds a network hop. Typically 0.5-2ms per call — fast, but not free. ❌ Cache fleet has its own availability characteristics — and your service is now coupled to them. If Redis goes down, your service's latency spikes even though your business logic is fine.</aside>
+      </section>
+
+      <section>
+        <h3>Inline vs Side Cache</h3>
+        <table>
+<thead><tr><th></th><th>Inline (read-through / write-through)</th><th>Side cache</th></tr></thead>
+<tbody>
+<tr><td>Examples</td><td>DAX, AWS ElastiCache for DAX</td><td>Memcached, Redis used by app</td></tr>
+<tr><td>App behavior</td><td>Looks like the DB to the app — cache is transparent</td><td>App explicitly checks cache, falls through to origin on miss</td></tr>
+<tr><td>Pro</td><td>Transparent — no cache-awareness in application code</td><td>Flexible — you control exactly what's cached and when</td></tr>
+<tr><td>Con</td><td>Hard dependency on cache — if it's slow, everything is slow</td><td>App must handle cache outage — more code, but more control</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Cache Types - Inline vs Side Cache</aside>
+      </section>
+
+      <section>
+        <h3>1. Modal Behavior — Brittleness</h3>
+        <p>This is the most dangerous caching pitfall. Your system operates in two fundamentally different modes — "cache hit" mode and "cache miss" mode — with dramatically different performance characteristics. Most capacity planning only accounts for one of them.</p>
+<div class="mermaid">
+flowchart LR
+    Normal[Normal mode<br/>cache hit ratio 99%] --> Hot[Cache fail]
+    Hot --> Origin[100% origin load — sized for 1%]
+    Origin --> Down[Origin overloaded → outage]
+    style Down stroke:red,stroke-width:2px
+</div>
+<p>Most systems are <em>designed for the hit-ratio mode</em>. When the cache disappears, the origin can't handle the new load. <strong>The cache becomes a load-bearing wall.</strong> You didn't design it as critical infrastructure, but it silently became critical because everything downstream was sized assuming 99% of traffic would be absorbed.</p>
+<blockquote>Amazon 2001 outage = textbook example (covered in Avoiding Fallback). The lesson: if your system can't survive without the cache, the cache is part of your availability story and needs the same operational rigor as your primary database.</blockquote>
+
+        <aside class="notes">This is the most dangerous caching pitfall. Your system operates in two fundamentally different modes — &quot;cache hit&quot; mode and &quot;cache miss&quot; mode — with dramatically different performance characteristics. Most capacity planning only accounts for one of them. Most systems are designed for the hit-ratio mode. When the cache disappears, the origin can't handle the new load. The cache becomes a load-bearing wall. You didn't design it as critical infrastructure, but it silently became critical because everything downstream was sized assuming 99% of traffic would be absorbed. Amazon 2001 outage = textbook example (covered in Avoiding Fallback). The lesson: if your system can't survive without the cache, the cache is part of your availability story and needs the same operational rigor as your primar...</aside>
+      </section>
+
+      <section>
+        <h3>2. Thundering Herd</h3>
+        <p>Many simultaneous requests for the same uncached resource hit the origin in parallel. This happens when a popular cache entry expires or is evicted — suddenly, every instance that needs that value discovers the miss simultaneously and all rush to the origin.</p>
+<div class="mermaid">
+sequenceDiagram
+    R1->>Cache: GET key (miss)
+    R2->>Cache: GET key (miss)
+    R3->>Cache: GET key (miss)
+    R1->>Origin: fetch
+    R2->>Origin: fetch
+    R3->>Origin: fetch
+    Note over Origin: 3× the work
+</div>
+<p>Triggered by:</p>
+<ul>
+  <li>Cache eviction of a hot key. The most-popular item expires; thousands of requests simultaneously discover it's gone.</li>
+  <li>New cache node added (cold). A new Redis node joins the cluster with no data; keys that hash to it all miss.</li>
+  <li>Cache fleet restart / failover. An operational event empties the cache, causing a tsunami of origin requests.</li>
+  <li>Deployment. App restart = empty local cache = cold start for every instance simultaneously.</li>
+</ul>
+
+        <aside class="notes">Many simultaneous requests for the same uncached resource hit the origin in parallel. This happens when a popular cache entry expires or is evicted — suddenly, every instance that needs that value discovers the miss simultaneously and all rush to the origin. Triggered by: Cache eviction of a hot key. The most-popular item expires; thousands of requests simultaneously discover it's gone. New cache node added (cold). A new Redis node joins the cluster with no data; keys that hash to it all miss. Cache fleet restart / failover. An operational event empties the cache, causing a tsunami of origin requests. Deployment. App restart = empty local cache = cold start for every instance simultaneously.</aside>
+      </section>
+
+      <section>
+        <h3>2. Thundering Herd (cont.)</h3>
+        <p><strong>Mitigation: request coalescing.</strong> Only one in-flight request per key; others wait. Also called "single-flight" or "collapse-forwarding." The first request to discover a miss fetches from the origin; all subsequent requests for the same key block until that fetch completes, then share the result.</p>
+<div class="mermaid">
+sequenceDiagram
+    R1->>Cache: GET key (miss)
+    R2->>Cache: GET key (miss, coalesced)
+    R3->>Cache: GET key (miss, coalesced)
+    R1->>Origin: fetch
+    Origin-->>R1: value
+    Cache-->>R1,R2,R3: value
+</div>
+
+        <aside class="notes">Mitigation: request coalescing. Only one in-flight request per key; others wait. Also called &quot;single-flight&quot; or &quot;collapse-forwarding.&quot; The first request to discover a miss fetches from the origin; all subsequent requests for the same key block until that fetch completes, then share the result.</aside>
+      </section>
+
+      <section>
+        <h3>3. Consistency Drift</h3>
+        <p>Cached data lags the origin. By how much depends on TTL and invalidation strategy. This is an inherent property of caching — you're trading freshness for speed. The question is always "how stale is acceptable?"</p>
+<table>
+<thead><tr><th>Strategy</th><th>Pro</th><th>Con</th></tr></thead>
+<tbody>
+<tr><td><strong>Time-based TTL</strong></td><td>Simple to implement, predictable behavior</td><td>Stale data in window — you serve old data until TTL expires</td></tr>
+<tr><td><strong>Write-through</strong></td><td>Always fresh — cache updated on every write</td><td>Slow writes (must wait for cache update); tighter coupling between write and cache paths</td></tr>
+<tr><td><strong>Write-behind</strong></td><td>Fast writes — cache updated async after write</td><td>Risk of data loss if cache crashes before propagating to origin</td></tr>
+<tr><td><strong>Explicit invalidation</strong></td><td>Precise — you invalidate exactly what changed</td><td>Easy to miss invalidation paths — any code that writes must also invalidate</td></tr>
+</tbody></table>
+<blockquote>Two hard problems in computer science: cache invalidation, naming things, and off-by-one errors. The joke is evergreen because cache invalidation genuinely IS hard — every write path must correctly identify and invalidate affected cache entries, across all cache layers.</blockquote>
+
+        <aside class="notes">Cached data lags the origin. By how much depends on TTL and invalidation strategy. This is an inherent property of caching — you're trading freshness for speed. The question is always &quot;how stale is acceptable?&quot; Two hard problems in computer science: cache invalidation, naming things, and off-by-one errors. The joke is evergreen because cache invalidation genuinely IS hard — every write path must correctly identify and invalidate affected cache entries, across all cache layers.</aside>
+      </section>
+
+      <section>
+        <h3>1. Question the Cache</h3>
+        <p>Most "we need a cache" decisions are made too early. Validate against:</p>
+<ul>
+  <li>Is the source actually slow? (measure.) A PostgreSQL query that takes 2ms doesn't need caching.</li>
+  <li>Is the load actually high? (measure.) 10 RPS on a capable database doesn't justify cache infrastructure.</li>
+  <li>Are we trading correctness for speed we don't need? If your cache adds stale data risk and the uncached path is fast enough, you've added risk without benefit.</li>
+</ul>
+<blockquote>An unnecessary cache is <strong>net-negative</strong>. It adds operational risk without proportional benefit. Every cache you add is a cache you must monitor, size, warm, invalidate, and debug when things go wrong.</blockquote>
+
+        <aside class="notes">Most &quot;we need a cache&quot; decisions are made too early. Validate against: Is the source actually slow? (measure.) A PostgreSQL query that takes 2ms doesn't need caching. Is the load actually high? (measure.) 10 RPS on a capable database doesn't justify cache infrastructure. Are we trading correctness for speed we don't need? If your cache adds stale data risk and the uncached path is fast enough, you've added risk without benefit. An unnecessary cache is net-negative. It adds operational risk without proportional benefit. Every cache you add is a cache you must monitor, size, warm, invalidate, and debug when things go wrong.</aside>
+      </section>
+
+      <section>
+        <h3>2. Soft TTL + Hard TTL</h3>
+        <p>Two TTLs per entry give you graceful degradation. This is the article's most actionable recommendation for production systems.</p>
+<div class="mermaid">
+flowchart LR
+    Fresh[Fresh<br/>0 to soft TTL] -- "serve direct" --> S
+    Soft[Soft TTL passed<br/>but < hard TTL] -- "serve stale + refresh in background" --> S
+    Hard[Hard TTL passed] -- "block, fetch fresh" --> S
+</div>
+<ul>
+  <li><strong>Soft TTL:</strong> "fresh enough to serve, but kick off a background refresh." The user gets an immediate response (possibly slightly stale), and the cache refreshes itself asynchronously for the next request.</li>
+  <li><strong>Hard TTL:</strong> "too stale; must refresh." The user must wait for a fresh fetch — this is the fallback for when the origin has been unreachable long enough that serving stale data is unacceptable.</li>
+</ul>
+<p>When the origin is slow or down, you keep serving stale data instead of failing — graceful degradation. The system remains available (serving soft-stale data) even when the origin is struggling.</p>
+
+        <aside class="notes">Two TTLs per entry give you graceful degradation. This is the article's most actionable recommendation for production systems. Soft TTL: &quot;fresh enough to serve, but kick off a background refresh.&quot; The user gets an immediate response (possibly slightly stale), and the cache refreshes itself asynchronously for the next request. Hard TTL: &quot;too stale; must refresh.&quot; The user must wait for a fresh fetch — this is the fallback for when the origin has been unreachable long enough that serving stale data is unacceptable. When the origin is slow or down, you keep serving stale data instead of failing — graceful degradation. The system remains available (serving soft-stale data) even when the origin is struggling.</aside>
+      </section>
+
+      <section>
+        <h3>3. Negative Caching</h3>
+        <p>Cache <strong>errors and missing keys</strong> too. Otherwise, every miss for a non-existent key hits the origin repeatedly. This is especially dangerous for attack patterns — an attacker requesting millions of non-existent keys bypasses the cache entirely.</p>
+<div class="mermaid">
+flowchart LR
+    Bad[GET /user/999999<br/>doesn't exist] -- every request --> Origin[(DB lookup)]
+    Good[GET /user/999999] -- "negative cache: 'not found'" --> Cached
+</div>
+<p>Use a shorter TTL for negative entries to recover quickly when the data appears. A negative cache entry with a 60-second TTL means a newly-created resource becomes visible within a minute.</p>
+
+        <aside class="notes">Cache errors and missing keys too. Otherwise, every miss for a non-existent key hits the origin repeatedly. This is especially dangerous for attack patterns — an attacker requesting millions of non-existent keys bypasses the cache entirely. Use a shorter TTL for negative entries to recover quickly when the data appears. A negative cache entry with a 60-second TTL means a newly-created resource becomes visible within a minute.</aside>
+      </section>
+
+      <section>
+        <h3>4. Test Without the Cache</h3>
+        <p>Periodically run with caching disabled (in test environments under load). If the system collapses, <strong>the cache is load-bearing</strong> and you have no real plan for its failure. Adjust by: more origin capacity, soft-TTL fallback, or shifting some queries to async.</p>
+<p>This test reveals the truth about your system's architecture: is the cache an optimization (nice to have) or a crutch (required for survival)?</p>
+
+        <aside class="notes">Periodically run with caching disabled (in test environments under load). If the system collapses, the cache is load-bearing and you have no real plan for its failure. Adjust by: more origin capacity, soft-TTL fallback, or shifting some queries to async. This test reveals the truth about your system's architecture: is the cache an optimization (nice to have) or a crutch (required for survival)?</aside>
+      </section>
+
+      <section>
+        <h3>5. Monitor Hit Ratios + Origin Load</h3>
+        <p>Track:</p>
+<ul>
+  <li>Cache hit ratio. The percentage of requests served from cache vs origin. Sudden drops are early warnings.</li>
+  <li>Origin RPS as a function of cache hit ratio. Understand: if hit ratio drops 5%, how much does origin load increase?</li>
+  <li>Eviction rate. High eviction means the cache is too small for the working set — you're paying for cache infrastructure without getting the full benefit.</li>
+</ul>
+<p>A drifting hit ratio is a leading indicator. Sudden ratio drops = imminent thundering herd. Set alerts on hit ratio changes so you catch problems before users do.</p>
+
+        <aside class="notes">Track: Cache hit ratio. The percentage of requests served from cache vs origin. Sudden drops are early warnings. Origin RPS as a function of cache hit ratio. Understand: if hit ratio drops 5%, how much does origin load increase? Eviction rate. High eviction means the cache is too small for the working set — you're paying for cache infrastructure without getting the full benefit. A drifting hit ratio is a leading indicator. Sudden ratio drops = imminent thundering herd. Set alerts on hit ratio changes so you catch problems before users do.</aside>
+      </section>
+
+      <section>
+        <h3>6. Schema Evolution</h3>
+        <p>Cached values may persist across deploys. If you change the value's shape (add a field, rename a field, change a type), old entries become poison — the application deserializes them incorrectly or crashes. Either:</p>
+<ul>
+  <li>Version the cache key. <code>user:v2:12345</code> vs <code>user:v1:12345</code> — old format naturally expires, new format is populated fresh.</li>
+  <li>Tolerate both shapes during a window. Defensive deserialization that handles missing/extra fields.</li>
+  <li>Bulk-invalidate on deploy. Flush affected keys during deployment, accepting a brief thundering herd.</li>
+</ul>
+
+        <aside class="notes">Cached values may persist across deploys. If you change the value's shape (add a field, rename a field, change a type), old entries become poison — the application deserializes them incorrectly or crashes. Either: Version the cache key. user:v2:12345 vs user:v1:12345 — old format naturally expires, new format is populated fresh. Tolerate both shapes during a window. Defensive deserialization that handles missing/extra fields. Bulk-invalidate on deploy. Flush affected keys during deployment, accepting a brief thundering herd.</aside>
+      </section>
+
+      <section>
+        <h3>7. Security</h3>
+        <ul>
+  <li>Encrypt cache contents that include sensitive data. Redis/Memcached store data in plaintext by default — PII, tokens, or financial data in the cache is a target.</li>
+  <li>TLS to remote caches. Network traffic between your app and Redis should be encrypted, especially in shared environments.</li>
+  <li>Cache poisoning: an attacker injects bad responses into the cache, served to many users. Validate cache responses just as you'd validate origin responses — don't trust cached data blindly.</li>
+</ul>
+
+        <aside class="notes">Encrypt cache contents that include sensitive data. Redis/Memcached store data in plaintext by default — PII, tokens, or financial data in the cache is a target. TLS to remote caches. Network traffic between your app and Redis should be encrypted, especially in shared environments. Cache poisoning: an attacker injects bad responses into the cache, served to many users. Validate cache responses just as you'd validate origin responses — don't trust cached data blindly.</aside>
+      </section>
+
+      <section>
+        <h2>Cache Decision Cheat Sheet</h2>
+        <table>
+<thead><tr><th>Question</th><th>Decision</th></tr></thead>
+<tbody>
+<tr><td>Read-mostly + tolerable staleness?</td><td>Cache aggressively — this is the ideal caching scenario</td></tr>
+<tr><td>Low read frequency?</td><td>Don't cache — pure overhead with no benefit</td></tr>
+<tr><td>Strong consistency required?</td><td>No cache, or write-through with synchronous invalidation</td></tr>
+<tr><td>Many tenants share a key?</td><td>Beware noisy neighbors — one tenant's burst can evict another's data</td></tr>
+<tr><td>Origin can handle 100% miss rate?</td><td>Cache for latency only — if cache dies, you're degraded but alive</td></tr>
+<tr><td>Origin cannot?</td><td>Treat cache as load-bearing → soft TTL + capacity headroom + monitoring</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Cache Decision Cheat Sheet</aside>
+      </section>
+
+      <section>
+        <h2>Modernization Application</h2>
+        <p>A cache layer in front of a mainframe is a common stepping stone:</p>
+<div class="mermaid">
+flowchart LR
+    Cloud[Cloud service] --> Cache[Redis cache]
+    Cache --> CDC[CDC consumer]
+    CDC --> Mainframe[(Mainframe DB)]
+</div>
+<p>Used for:</p>
+<ul>
+  <li>Insulating modern services from mainframe latency. Mainframe calls often take 50-200ms; a cache reduces that to 1-2ms for repeat reads.</li>
+  <li>Reducing MIPS cost of frequent reads. Every mainframe transaction costs money (MIPS billing); caching eliminates repeat charges for the same data.</li>
+  <li>Buffering during cutover. During migration, the cache absorbs traffic while you switch backends.</li>
+</ul>
+<p>Risks specific to this pattern:</p>
+<ul>
+  <li>Mainframe writes that bypass the cache → divergence. If the mainframe updates data directly (batch jobs, other applications), the cache doesn't know and serves stale values.</li>
+  <li>Mainframe's natural latency makes hits very valuable; misses correspondingly worse. A cache miss means waiting 200ms for the mainframe — the latency contrast makes misses extremely noticeable to users.</li>
+  <li>Stale data in financial domain has audit / regulatory implications. Serving a cached account balance that's 30 seconds old might violate regulatory requirements.</li>
+</ul>
+
+        <aside class="notes">A cache layer in front of a mainframe is a common stepping stone: Used for: Insulating modern services from mainframe latency. Mainframe calls often take 50-200ms; a cache reduces that to 1-2ms for repeat reads. Reducing MIPS cost of frequent reads. Every mainframe transaction costs money (MIPS billing); caching eliminates repeat charges for the same data. Buffering during cutover. During migration, the cache absorbs traffic while you switch backends. Risks specific to this pattern: Mainframe writes that bypass the cache → divergence. If the mainframe updates data directly (batch jobs, other applications), the cache doesn't know and serves stale values. Mainframe's natural latency makes hits very valuable; misses correspondingly worse. A cache miss means waiting 200ms for the mainframe — t...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/14-caching-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

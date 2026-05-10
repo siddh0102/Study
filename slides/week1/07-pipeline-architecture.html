@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>07 - Pipeline (Pipes &amp; Filters) Architecture</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>07 - Pipeline (Pipes &amp; Filters) Architecture</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 11</p>
+        <aside class="notes">This lesson covers: 07 - Pipeline (Pipes &amp; Filters) Architecture. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 11</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 11</aside>
+      </section>
+
+      <section>
+        <h2>Topology</h2>
+        <p>A linear chain of <strong>filters</strong> (processing units) connected by <strong>pipes</strong> (one-way channels). Data flows in one direction, being transformed at each step.</p>
+<div class="mermaid">
+flowchart LR
+    In[Source] --> F1[Filter 1] --> F2[Filter 2] --> F3[Filter 3] --> Out[Sink]
+</div>
+<p>The core mental model: data enters from the left, each filter transforms it independently, and the result exits on the right. No filter knows what comes before or after it — it only knows its input contract and its output contract. This ignorance is the source of the style's power: you can reorder, replace, or add filters without disturbing the others.</p>
+<p>This is the model behind:</p>
+<ul>
+  <li>Unix shell pipelines (<code>grep | sort | uniq</code>) — each command reads stdin, processes, writes stdout</li>
+  <li>ETL pipelines — extract, transform, load is literally a three-filter pipeline</li>
+  <li>Apache Camel routes — message routing expressed as chains of processors</li>
+  <li>Build pipelines (lint -> compile -> test -> package) — CI/CD systems are pipelines</li>
+</ul>
+
+        <aside class="notes">A linear chain of filters (processing units) connected by pipes (one-way channels). Data flows in one direction, being transformed at each step. The core mental model: data enters from the left, each filter transforms it independently, and the result exits on the right. No filter knows what comes before or after it — it only knows its input contract and its output contract. This ignorance is the source of the style's power: you can reorder, replace, or add filters without disturbing the others. This is the model behind: Unix shell pipelines (grep | sort | uniq) — each command reads stdin, processes, writes stdout ETL pipelines — extract, transform, load is literally a three-filter pipeline Apache Camel routes — message routing expressed as chains of processors Build pipelines (lint -&gt; comp...</aside>
+      </section>
+
+      <section>
+        <h2>The Four Filter Types</h2>
+        <p>Each filter in a pipeline has one of four roles. Understanding these helps you classify and design pipelines systematically.</p>
+<table>
+<thead><tr><th>Filter</th><th>Purpose</th><th>Examples</th></tr></thead>
+<tbody>
+<tr><td><strong>Producer</strong></td><td>Generates data</td><td>Source / starting point</td></tr>
+<tr><td><strong>Transformer</strong></td><td>Map: input -> transformed output</td><td>XML -> JSON</td></tr>
+<tr><td><strong>Tester</strong></td><td>Filter: pass or drop</td><td>Validation, dead-letter</td></tr>
+<tr><td><strong>Consumer</strong></td><td>Sink: terminal endpoint</td><td>DB write, file output</td></tr>
+</tbody></table>
+<p>A <strong>Producer</strong> creates or acquires data from an external source (reading a file, polling an API, receiving an event). A <strong>Transformer</strong> modifies data without changing the number of items — one input record produces one output record with a different shape. A <strong>Tester</strong> (confusingly named — think "test as in examine") decides whether each item should continue down the pipeline or be diverted. A <strong>Consumer</strong> terminates the pipeline by delivering data to its final destination.</p>
+<div class="mermaid">
+flowchart LR
+    P[Producer] --> T1[Transformer]
+    T1 --> Test[Tester]
+    Test -- valid --> T2[Transformer]
+    Test -- invalid --> DLQ[Dead Letter]
+    T2 --> C[Consumer]
+</div>
+
+        <aside class="notes">Each filter in a pipeline has one of four roles. Understanding these helps you classify and design pipelines systematically. A Producer creates or acquires data from an external source (reading a file, polling an API, receiving an event). A Transformer modifies data without changing the number of items — one input record produces one output record with a different shape. A Tester (confusingly named — think &quot;test as in examine&quot;) decides whether each item should continue down the pipeline or be diverted. A Consumer terminates the pipeline by delivering data to its final destination.</aside>
+      </section>
+
+      <section>
+        <p>This diagram shows a typical pipeline: generate data, transform it into the right format, validate it (routing failures to a dead-letter queue for later inspection), transform the valid records further, then write them to the final destination.</p>
+
+        <aside class="notes">This diagram shows a typical pipeline: generate data, transform it into the right format, validate it (routing failures to a dead-letter queue for later inspection), transform the valid records further, then write them to the final destination.</aside>
+      </section>
+
+      <section>
+        <h2>Defining Property: Single-Responsibility Filters</h2>
+        <p>Each filter does <strong>one</strong> thing. Composition gives you behavior. This is what makes pipelines highly composable and testable.</p>
+<p>This is the Unix philosophy applied to architecture: do one thing well, and combine small tools into powerful workflows. A filter that validates AND transforms is harder to test, harder to reuse, and harder to reason about. Split it into a validator (Tester) followed by a transformer. Now you can test validation logic independently, reuse the transformer in other pipelines, and reason about each step in isolation.</p>
+<blockquote>If a filter has more than one reason to change, split it.</blockquote>
+
+        <aside class="notes">Each filter does one thing. Composition gives you behavior. This is what makes pipelines highly composable and testable. This is the Unix philosophy applied to architecture: do one thing well, and combine small tools into powerful workflows. A filter that validates AND transforms is harder to test, harder to reuse, and harder to reason about. Split it into a validator (Tester) followed by a transformer. Now you can test validation logic independently, reuse the transformer in other pipelines, and reason about each step in isolation. If a filter has more than one reason to change, split it.</aside>
+      </section>
+
+      <section>
+        <h2>When to Use</h2>
+        <p>✅ Streaming / batch data transformation. Any time you're moving data from one shape to another. ✅ ETL. The canonical use case — extract from source, transform through business rules, load to target. ✅ Workflow systems where stages can be reordered. If the processing steps are independent enough to rearrange, pipeline architecture makes reordering trivial. ✅ Business processes with clear sequential stages. Claims processing, loan origination, order fulfillment — any multi-step process where each step has clear inputs and outputs.</p>
+
+        <aside class="notes">✅ Streaming / batch data transformation. Any time you're moving data from one shape to another. ✅ ETL. The canonical use case — extract from source, transform through business rules, load to target. ✅ Workflow systems where stages can be reordered. If the processing steps are independent enough to rearrange, pipeline architecture makes reordering trivial. ✅ Business processes with clear sequential stages. Claims processing, loan origination, order fulfillment — any multi-step process where each step has clear inputs and outputs.</aside>
+      </section>
+
+      <section>
+        <h2>When **Not** to Use</h2>
+        <p>❌ Heavy bidirectional interaction or branching with state. Pipelines are fundamentally unidirectional. If processing requires back-and-forth negotiation between steps or complex branching based on accumulated state, the pipeline abstraction breaks down. ❌ Performance-critical request/response (the pipe overhead adds up). Each pipe introduces serialization/deserialization and potentially I/O. For latency-sensitive paths, direct function calls inside a single process are faster. ❌ Workflows that need rollback semantics across stages. If step 3 fails and you need to undo steps 1 and 2, you need saga-style compensation — pipelines don't have a built-in concept of "undo" flowing backward.</p>
+
+        <aside class="notes">❌ Heavy bidirectional interaction or branching with state. Pipelines are fundamentally unidirectional. If processing requires back-and-forth negotiation between steps or complex branching based on accumulated state, the pipeline abstraction breaks down. ❌ Performance-critical request/response (the pipe overhead adds up). Each pipe introduces serialization/deserialization and potentially I/O. For latency-sensitive paths, direct function calls inside a single process are faster. ❌ Workflows that need rollback semantics across stages. If step 3 fails and you need to undo steps 1 and 2, you need saga-style compensation — pipelines don't have a built-in concept of &quot;undo&quot; flowing backward.</aside>
+      </section>
+
+      <section>
+        <h2>Variants</h2>
+        <p>The pipeline pattern manifests at different scales, from in-process method chains to globally distributed streaming systems.</p>
+<ul>
+  <li><strong>Synchronous in-process</strong> (Unix pipes, Java Streams). Filters are function calls within a single process. Extremely fast, but no independent scalability or fault isolation per filter.</li>
+  <li><strong>Asynchronous via queues</strong> (Kafka topics between stages, Apache NiFi, Airflow, AWS Step Functions). Filters are independent processes connected by message queues. Each filter can scale independently, retry independently, and fail without killing the pipeline.</li>
+  <li><strong>Distributed</strong> (each filter is its own service / container). Full operational independence per filter — separate deployments, separate monitoring, separate scaling. Maximum flexibility, maximum operational cost.</li>
+</ul>
+<div class="mermaid">
+flowchart LR
+    F1[Filter Service A] -- Kafka topic --> F2[Filter Service B] -- Kafka topic --> F3[Filter Service C]
+</div>
+<p>The distributed variant gives you a powerful property: backpressure. If Filter B is slow, the Kafka topic between A and B fills up, naturally throttling Filter A. This prevents cascade failures where a fast producer overwhelms a slow consumer.</p>
+
+        <aside class="notes">The pipeline pattern manifests at different scales, from in-process method chains to globally distributed streaming systems. Synchronous in-process (Unix pipes, Java Streams). Filters are function calls within a single process. Extremely fast, but no independent scalability or fault isolation per filter. Asynchronous via queues (Kafka topics between stages, Apache NiFi, Airflow, AWS Step Functions). Filters are independent processes connected by message queues. Each filter can scale independently, retry independently, and fail without killing the pipeline. Distributed (each filter is its own service / container). Full operational independence per filter — separate deployments, separate monitoring, separate scaling. Maximum flexibility, maximum operational cost. The distributed variant give...</aside>
+      </section>
+
+      <section>
+        <h2>Star Ratings</h2>
+        <table>
+<thead><tr><th>Characteristic</th><th>Rating</th></tr></thead>
+<tbody>
+<tr><td>Cost</td><td>⭐⭐⭐⭐⭐ (low)</td></tr>
+<tr><td>Simplicity</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Deployability</td><td>⭐</td></tr>
+<tr><td>Elasticity</td><td>⭐</td></tr>
+<tr><td>Evolutionary</td><td>⭐⭐⭐</td></tr>
+<tr><td>Fault tolerance</td><td>⭐</td></tr>
+<tr><td>Modularity</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Reliability</td><td>⭐⭐⭐</td></tr>
+<tr><td>Performance</td><td>⭐⭐</td></tr>
+<tr><td>Scalability</td><td>⭐</td></tr>
+<tr><td>Testability</td><td>⭐⭐⭐⭐</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Star Ratings</aside>
+      </section>
+
+      <section>
+        <p><strong>Reads as:</strong> very modular and testable, but a monolithic deployment with weak elasticity. Common base for ETL, build, and workflow systems.</p>
+<p>The high modularity and testability scores reflect the single-responsibility filter design — each filter is trivial to test in isolation (feed it input, assert the output). The low deployability and scalability scores reflect that in its default (in-process) form, the entire pipeline ships as one unit. The distributed variant (Kafka-connected filters) dramatically improves these scores, but at the cost of operational complexity — effectively becoming a specialized form of event-driven architecture.</p>
+
+        <aside class="notes">Reads as: very modular and testable, but a monolithic deployment with weak elasticity. Common base for ETL, build, and workflow systems. The high modularity and testability scores reflect the single-responsibility filter design — each filter is trivial to test in isolation (feed it input, assert the output). The low deployability and scalability scores reflect that in its default (in-process) form, the entire pipeline ships as one unit. The distributed variant (Kafka-connected filters) dramatically improves these scores, but at the cost of operational complexity — effectively becoming a specialized form of event-driven architecture.</aside>
+      </section>
+
+      <section>
+        <h2>Bridge to Modernization</h2>
+        <p>Many mainframe batch jobs are <em>implicit</em> pipelines (JCL step sequences). Recognizing this is half the battle in re-architecting them as Step Functions / Airflow / Kafka pipelines.</p>
+<p>A typical mainframe batch run looks like: STEP1 extracts data from VSAM, STEP2 sorts it, STEP3 applies business rules, STEP4 writes output, STEP5 generates a report. That's a 5-filter pipeline. The modernization path is not "rewrite everything" — it's "make the pipeline explicit, then migrate filters one at a time." You can replace STEP2 (sort) with a cloud-native sort while STEP3 still runs on the mainframe.</p>
+
+        <aside class="notes">Many mainframe batch jobs are implicit pipelines (JCL step sequences). Recognizing this is half the battle in re-architecting them as Step Functions / Airflow / Kafka pipelines. A typical mainframe batch run looks like: STEP1 extracts data from VSAM, STEP2 sorts it, STEP3 applies business rules, STEP4 writes output, STEP5 generates a report. That's a 5-filter pipeline. The modernization path is not &quot;rewrite everything&quot; — it's &quot;make the pipeline explicit, then migrate filters one at a time.&quot; You can replace STEP2 (sort) with a cloud-native sort while STEP3 still runs on the mainframe.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/07-pipeline-architecture-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

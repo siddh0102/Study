@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>24 - Contracts</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>24 - Contracts</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Software Architecture: The Hard Parts</em>, Ch. 13 — "Contracts"</p>
+        <aside class="notes">This lesson covers: 24 - Contracts. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Software Architecture: The Hard Parts</em>, Ch. 13 — "Contracts"</blockquote>
+
+        <aside class="notes">Source: Software Architecture: The Hard Parts, Ch. 13 — &quot;Contracts&quot;</aside>
+      </section>
+
+      <section>
+        <h2>Why Contracts Matter</h2>
+        <p>In a monolith, internal method calls have implicit contracts enforced by the compiler. Once you decompose into services, every inter-service boundary requires an <strong>explicit contract</strong> — the agreement on shape, semantics, and versioning of data exchanged between services.</p>
+<p>Think of it this way: inside a monolith, when you change a function signature, the compiler immediately tells you every caller that broke. In a distributed system, there is no compiler across services — if you change your API response shape, consumers break silently at runtime, often in production. Contracts are the mechanism that replaces the compiler's safety net across service boundaries.</p>
+<p>Get contracts wrong and you get:</p>
+<ul>
+  <li>Tight coupling disguised as loose coupling (services technically independent but breaking each other on every deploy)</li>
+  <li>Breaking changes that cascade across teams (one team's "minor refactor" causes outages in three other services)</li>
+  <li>Integration environments permanently broken (because nobody agrees on what the API actually returns)</li>
+</ul>
+
+        <aside class="notes">In a monolith, internal method calls have implicit contracts enforced by the compiler. Once you decompose into services, every inter-service boundary requires an explicit contract — the agreement on shape, semantics, and versioning of data exchanged between services. Think of it this way: inside a monolith, when you change a function signature, the compiler immediately tells you every caller that broke. In a distributed system, there is no compiler across services — if you change your API response shape, consumers break silently at runtime, often in production. Contracts are the mechanism that replaces the compiler's safety net across service boundaries. Get contracts wrong and you get: Tight coupling disguised as loose coupling (services technically independent but breaking each other on ...</aside>
+      </section>
+
+      <section>
+        <h2>Strict vs Loose Contracts</h2>
+        <p>The strictness spectrum is about how much you lock down the interface definition. A strict contract specifies every field, every type, and every constraint — like a legal document. A loose contract specifies only the minimum — like a handshake agreement. Neither is inherently better; the right choice depends on who owns both sides and how independently they need to move.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Strict["Strict Contract"]
+        S1[Exact schema: every field<br/>typed and required]
+    end
+    subgraph Loose["Loose Contract"]
+        L1[Minimal schema: name +<br/>version, rest flexible]
+    end
+    Strict -->|"Safer but rigid"| Consumer1[Consumer]
+    Loose -->|"Flexible but risky"| Consumer2[Consumer]
+</div>
+<table>
+<thead><tr><th>Dimension</th><th>Strict</th><th>Loose</th></tr></thead>
+<tbody>
+<tr><td><strong>Coupling</strong></td><td>High — producer and consumer tightly bound to schema</td><td>Low — consumers only bind to fields they need</td></tr>
+<tr><td><strong>Safety</strong></td><td>Compile-time / generation-time validation</td><td>Runtime validation (or none)</td></tr>
+<tr><td><strong>Evolvability</strong></td><td>Hard to change without breaking consumers</td><td>Easy to add fields; harder to detect breaking removals</td></tr>
+<tr><td><strong>Team coordination</strong></td><td>Requires lockstep releases or careful versioning</td><td>Teams can move independently</td></tr>
+<tr><td><strong>Use case</strong></td><td>Internal services with shared team ownership</td><td>Cross-team / external APIs</td></tr>
+</tbody></table>
+
+        <aside class="notes">The strictness spectrum is about how much you lock down the interface definition. A strict contract specifies every field, every type, and every constraint — like a legal document. A loose contract specifies only the minimum — like a handshake agreement. Neither is inherently better; the right choice depends on who owns both sides and how independently they need to move.</aside>
+      </section>
+
+      <section>
+        <p>The key insight: strict contracts make change hard but safe; loose contracts make change easy but dangerous. Your choice should reflect how much pain you want at development time vs. production time.</p>
+
+        <aside class="notes">The key insight: strict contracts make change hard but safe; loose contracts make change easy but dangerous. Your choice should reflect how much pain you want at development time vs. production time.</aside>
+      </section>
+
+      <section>
+        <h2>Contract Coupling (Stamp Coupling)</h2>
+        <p><strong>Stamp coupling</strong> occurs when a service passes more data than the consumer needs. The consumer becomes coupled to the full shape even though it only reads two fields.</p>
+<p>This is subtle and pervasive. If Order Service sends the complete 47-field Order object to Shipping Service, Shipping is now structurally coupled to all 47 fields — even though it only reads <code>address</code> and <code>weight</code>. Any change to any of those 47 fields forces Shipping Service to update its deserialization logic, even for fields it never touches.</p>
+<div class="mermaid">
+flowchart LR
+    Order[Order Service] -->|"Full Order object<br/>(47 fields)"| Shipping[Shipping Service]
+    style Shipping fill:#f96,stroke:#333
+</div>
+<p>Fix: pass only what the consumer needs, or use a <strong>contract-first</strong> approach where the consumer declares its required shape.</p>
+<p><strong>Rule of thumb:</strong> If the consumer ignores >50% of the payload, you have stamp coupling. The solution is to create a targeted DTO (Data Transfer Object) for each consumer relationship rather than reusing your internal domain model as the API response.</p>
+
+        <aside class="notes">Stamp coupling occurs when a service passes more data than the consumer needs. The consumer becomes coupled to the full shape even though it only reads two fields. This is subtle and pervasive. If Order Service sends the complete 47-field Order object to Shipping Service, Shipping is now structurally coupled to all 47 fields — even though it only reads address and weight. Any change to any of those 47 fields forces Shipping Service to update its deserialization logic, even for fields it never touches. Fix: pass only what the consumer needs, or use a contract-first approach where the consumer declares its required shape. Rule of thumb: If the consumer ignores &gt;50% of the payload, you have stamp coupling. The solution is to create a targeted DTO (Data Transfer Object) for each consumer relat...</aside>
+      </section>
+
+      <section>
+        <h2>Consumer-Driven Contracts (Pact-Style)</h2>
+        <p>The consumer defines what it expects; the producer verifies it can still satisfy those expectations.</p>
+<p>This inverts the traditional model. Instead of the producer publishing "here is my API" and hoping consumers adapt, each consumer publishes "here is what I need from you" and the producer's CI pipeline verifies it still satisfies all consumers. This gives the producer precise knowledge of which fields are actually in use — enabling safe removal of unused ones.</p>
+<div class="mermaid">
+sequenceDiagram
+    participant C as Consumer
+    participant Pact as Contract Broker
+    participant P as Producer
+
+    C->>Pact: Publish expectations (Pact file)
+    P->>Pact: Fetch consumer expectations
+    P->>P: Run verification against expectations
+    P-->>Pact: Pass / Fail
+    Pact-->>C: Notification
+</div>
+
+        <aside class="notes">The consumer defines what it expects; the producer verifies it can still satisfy those expectations. This inverts the traditional model. Instead of the producer publishing &quot;here is my API&quot; and hoping consumers adapt, each consumer publishes &quot;here is what I need from you&quot; and the producer's CI pipeline verifies it still satisfies all consumers. This gives the producer precise knowledge of which fields are actually in use — enabling safe removal of unused ones.</aside>
+      </section>
+
+      <section>
+        <p><strong>Benefits:</strong></p>
+<ul>
+  <li>Producer knows exactly which consumers use which fields — this is information that is otherwise impossible to obtain without reading every consumer's codebase.</li>
+  <li>Safely remove unused fields (no consumer claimed them) — previously, removing any field was terrifying because you could not know who relied on it.</li>
+  <li>Catch breaking changes in CI, not production — the feedback loop shrinks from "deploy and watch for errors" to "run tests before merge."</li>
+</ul>
+<p><strong>Trade-off:</strong> Requires discipline — every consumer must maintain its pact. If teams skip it, the safety net collapses. This is an organizational commitment, not just a technical tool.</p>
+
+        <aside class="notes">Benefits: Producer knows exactly which consumers use which fields — this is information that is otherwise impossible to obtain without reading every consumer's codebase. Safely remove unused fields (no consumer claimed them) — previously, removing any field was terrifying because you could not know who relied on it. Catch breaking changes in CI, not production — the feedback loop shrinks from &quot;deploy and watch for errors&quot; to &quot;run tests before merge.&quot; Trade-off: Requires discipline — every consumer must maintain its pact. If teams skip it, the safety net collapses. This is an organizational commitment, not just a technical tool.</aside>
+      </section>
+
+      <section>
+        <h2>Contract Versioning Strategies</h2>
+        <p>When you must make a breaking change, versioning strategies determine how you manage the transition period where old and new consumers coexist.</p>
+<table>
+<thead><tr><th>Strategy</th><th>Mechanism</th><th>Pros</th><th>Cons</th></tr></thead>
+<tbody>
+<tr><td><strong>URL-based</strong></td><td><code>/api/v1/orders</code>, <code>/api/v2/orders</code></td><td>Explicit, easy to route</td><td>Proliferates endpoints; old versions linger</td></tr>
+<tr><td><strong>Header-based</strong></td><td><code>Accept: application/vnd.orders.v2+json</code></td><td>Clean URLs; version in metadata</td><td>Harder to discover; tooling must support</td></tr>
+<tr><td><strong>Semantic versioning</strong></td><td>Additive changes = minor; breaking = major</td><td>Familiar, well-tooled (OpenAPI)</td><td>Consumers must handle "unknown fields" gracefully</td></tr>
+<tr><td><strong>Consumer-driven</strong></td><td>No version number; each consumer's pact is the contract</td><td>Maximum evolvability</td><td>Complex governance; requires broker</td></tr>
+</tbody></table>
+<p><strong>Recommended default:</strong> Semantic versioning with header-based negotiation. URL-based only for external/public APIs where discoverability matters more. The reason: URL-based versions tend to accumulate (v1, v2, v3...) and nobody decommissions old ones, leading to permanent maintenance burden.</p>
+
+        <aside class="notes">When you must make a breaking change, versioning strategies determine how you manage the transition period where old and new consumers coexist. Recommended default: Semantic versioning with header-based negotiation. URL-based only for external/public APIs where discoverability matters more. The reason: URL-based versions tend to accumulate (v1, v2, v3...) and nobody decommissions old ones, leading to permanent maintenance burden.</aside>
+      </section>
+
+      <section>
+        <h2>Schema Evolution</h2>
+        <p>When evolving schemas, the goal is to make additive (non-breaking) changes whenever possible. Breaking changes should be rare and deliberate, never accidental.</p>
+<ol>
+  <li><strong>Additive-only is safe</strong> — new optional fields never break existing consumers. Consumers using the "tolerant reader" pattern ignore fields they do not recognize.</li>
+  <li><strong>Removing a field is breaking</strong> — unless consumer-driven contracts prove no one uses it. This is why consumer-driven contracts are powerful: they give you the evidence to safely remove.</li>
+  <li><strong>Renaming = remove + add</strong> — always breaking. Even if the data is the same, consumers parsing by field name will break. If you must rename, add the new name alongside the old one, migrate consumers, then remove the old name.</li>
+  <li><strong>Type changes are breaking</strong> — <code>string</code> to <code>int</code> breaks everyone. Even seemingly compatible changes (widening <code>int32</code> to <code>int64</code>) can break consumers with strict deserialization.</li>
+</ol>
+<p>Backward-compatible evolution pattern:</p>
+<pre><code class="">v1: { orderId, customerName, total }
+v2: { orderId, customerName, total, currency }  ← additive, safe
+v3: { orderId, customer: { name, id }, total, currency }  ← restructure, BREAKING</code></pre>
+
+        <aside class="notes">When evolving schemas, the goal is to make additive (non-breaking) changes whenever possible. Breaking changes should be rare and deliberate, never accidental. Additive-only is safe — new optional fields never break existing consumers. Consumers using the &quot;tolerant reader&quot; pattern ignore fields they do not recognize. Removing a field is breaking — unless consumer-driven contracts prove no one uses it. This is why consumer-driven contracts are powerful: they give you the evidence to safely remove. Renaming = remove + add — always breaking. Even if the data is the same, consumers parsing by field name will break. If you must rename, add the new name alongside the old one, migrate consumers, then remove the old name. Type changes are breaking — string to int breaks everyone. Even seemingly co...</aside>
+      </section>
+
+      <section>
+        <h2>Decision Criteria: When to Use Strict vs Loose</h2>
+        <p>The flowchart below encodes the key decision factors. The most important question is team ownership — if the same team owns both sides, strict contracts add safety without coordination cost. Cross-team boundaries almost always need loose contracts because the coordination cost of lockstep releases is prohibitive.</p>
+<div class="mermaid">
+flowchart TD
+    Q1{Same team owns<br/>both sides?}
+    Q1 -->|Yes| Q2{High data<br/>sensitivity?}
+    Q1 -->|No| Loose[Loose + consumer-driven]
+    Q2 -->|Yes| Strict[Strict contract]
+    Q2 -->|No| Q3{Rapid independent<br/>deployment needed?}
+    Q3 -->|Yes| Loose
+    Q3 -->|No| Strict
+</div>
+<table>
+<thead><tr><th>Scenario</th><th>Recommendation</th></tr></thead>
+<tbody>
+<tr><td>Internal, same team, safety-critical</td><td>Strict (protobuf / Avro with schema registry)</td></tr>
+<tr><td>Internal, cross-team</td><td>Loose with consumer-driven contracts</td></tr>
+<tr><td>External / public API</td><td>Strict with URL-based versioning</td></tr>
+<tr><td>Event-driven / async</td><td>Loose with schema registry (Avro / JSON Schema)</td></tr>
+</tbody></table>
+
+        <aside class="notes">The flowchart below encodes the key decision factors. The most important question is team ownership — if the same team owns both sides, strict contracts add safety without coordination cost. Cross-team boundaries almost always need loose contracts because the coordination cost of lockstep releases is prohibitive.</aside>
+      </section>
+
+      <section>
+        <h2>Relevance to Modernization</h2>
+        <p>When extracting services from a monolith:</p>
+<ol>
+  <li><strong>Define contracts before extracting</strong> — the contract IS the service boundary. If you can't define the contract, the boundary is wrong. This is a powerful litmus test: if you struggle to articulate what data crosses the boundary, you are probably cutting in the wrong place.</li>
+  <li><strong>Start loose, tighten later</strong> — during early extraction, schemas are unstable. Lock down after the boundary stabilizes. Premature strictness during active refactoring creates busywork as every schema iteration requires formal version management.</li>
+  <li><strong>Watch for stamp coupling</strong> — monoliths pass entire domain objects internally. When you extract, resist copying that pattern into API payloads. This is the most common anti-pattern: teams extract a service and just serialize their existing internal model as the API response, dragging all the coupling across the network boundary.</li>
+  <li><strong>Consumer-driven contracts prevent regression</strong> — the monolith (now a consumer) publishes its expectations; extracted services verify against them during migration. This gives you a safety net: the new service provably provides everything the old monolith code expected.</li>
+</ol>
+
+        <aside class="notes">When extracting services from a monolith: Define contracts before extracting — the contract IS the service boundary. If you can't define the contract, the boundary is wrong. This is a powerful litmus test: if you struggle to articulate what data crosses the boundary, you are probably cutting in the wrong place. Start loose, tighten later — during early extraction, schemas are unstable. Lock down after the boundary stabilizes. Premature strictness during active refactoring creates busywork as every schema iteration requires formal version management. Watch for stamp coupling — monoliths pass entire domain objects internally. When you extract, resist copying that pattern into API payloads. This is the most common anti-pattern: teams extract a service and just serialize their existing interna...</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Contracts are the <strong>most important decision</strong> after service boundaries — a bad contract design makes a distributed monolith. You can have perfect service boundaries and still fail if every service is stamp-coupled to every other.</li>
+  <li>Strict contracts = safety at the cost of flexibility; loose contracts = flexibility at the cost of runtime risk. The choice is fundamentally about where you want failures to appear: at build time or at runtime.</li>
+  <li>Stamp coupling is the #1 contract smell — pass only what consumers need. If your API responses look like your internal database models, you almost certainly have stamp coupling.</li>
+  <li>Consumer-driven contracts (Pact) shift detection of breaking changes to CI. This is transformative for teams that currently discover contract breaks only through production incidents.</li>
+  <li>Versioning strategy must be chosen upfront; retrofitting is painful. Adding versioning to an unversioned API means coordinating with every existing consumer simultaneously.</li>
+  <li>In modernization: define the contract first, extract the code second.</li>
+</ul>
+
+        <aside class="notes">Contracts are the most important decision after service boundaries — a bad contract design makes a distributed monolith. You can have perfect service boundaries and still fail if every service is stamp-coupled to every other. Strict contracts = safety at the cost of flexibility; loose contracts = flexibility at the cost of runtime risk. The choice is fundamentally about where you want failures to appear: at build time or at runtime. Stamp coupling is the #1 contract smell — pass only what consumers need. If your API responses look like your internal database models, you almost certainly have stamp coupling. Consumer-driven contracts (Pact) shift detection of breaking changes to CI. This is transformative for teams that currently discover contract breaks only through production incidents. V...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/24-contracts-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

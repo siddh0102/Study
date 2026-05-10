@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>28 - Analyzing Architecture Risk</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>28 - Analyzing Architecture Risk</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 20 — "Analyzing Architecture Risk"</p>
+        <aside class="notes">This lesson covers: 28 - Analyzing Architecture Risk. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 20 — "Analyzing Architecture Risk"</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 20 — &quot;Analyzing Architecture Risk&quot;</aside>
+      </section>
+
+      <section>
+        <h2>Risk as a Continuous Activity</h2>
+        <p>Risk analysis is not a one-time upfront exercise. Architecture risk must be assessed:</p>
+<ul>
+  <li>At initial design (obvious).</li>
+  <li>At every significant change (less obvious).</li>
+  <li>On a recurring cadence even when "nothing changed" (often neglected).</li>
+</ul>
+<p>The environment shifts — dependencies update, traffic grows, team members leave. Risk profiles change even when your code doesn't.</p>
+<p>This is the key insight: risk is not static. A component that was low-risk six months ago (because an expert maintained it) becomes high-risk when that expert leaves. A database that was safely within capacity becomes a risk as traffic grows. Treating risk assessment as a one-time activity means your risk picture is always stale — and stale risk assessments are worse than no assessment at all, because they create false confidence.</p>
+
+        <aside class="notes">Risk analysis is not a one-time upfront exercise. Architecture risk must be assessed: At initial design (obvious). At every significant change (less obvious). On a recurring cadence even when &quot;nothing changed&quot; (often neglected). The environment shifts — dependencies update, traffic grows, team members leave. Risk profiles change even when your code doesn't. This is the key insight: risk is not static. A component that was low-risk six months ago (because an expert maintained it) becomes high-risk when that expert leaves. A database that was safely within capacity becomes a risk as traffic grows. Treating risk assessment as a one-time activity means your risk picture is always stale — and stale risk assessments are worse than no assessment at all, because they create false confidence.</aside>
+      </section>
+
+      <section>
+        <h2>The Risk Matrix</h2>
+        <p>Classify each risk along two axes. This 2x2 matrix is the standard prioritization tool — it prevents you from treating all risks equally (which leads to either paralysis or neglect).</p>
+<div class="mermaid">
+quadrantChart
+    title Risk Matrix
+    x-axis "Low Impact" --> "High Impact"
+    y-axis "Low Likelihood" --> "High Likelihood"
+    quadrant-1 "High priority"
+    quadrant-2 "Monitor"
+    quadrant-3 "Accept"
+    quadrant-4 "Mitigate"
+</div>
+<table>
+<thead><tr><th></th><th>Low Impact</th><th>High Impact</th></tr></thead>
+<tbody>
+<tr><td><strong>High Likelihood</strong></td><td>Monitor — annoying but survivable</td><td><strong>High priority</strong> — address immediately</td></tr>
+<tr><td><strong>Low Likelihood</strong></td><td>Accept — not worth the effort</td><td>Mitigate — create contingency plans</td></tr>
+</tbody></table>
+
+        <aside class="notes">Classify each risk along two axes. This 2x2 matrix is the standard prioritization tool — it prevents you from treating all risks equally (which leads to either paralysis or neglect).</aside>
+      </section>
+
+      <section>
+        <p><strong>Scoring:</strong></p>
+<ul>
+  <li><strong>Likelihood:</strong> 1 (rare) to 5 (near-certain). Base this on evidence: has it happened before? How often? What trends suggest it will happen?</li>
+  <li><strong>Impact:</strong> 1 (minor inconvenience) to 5 (system-down, data loss, regulatory breach). Think in terms of blast radius: one user affected vs. all users; recoverable in minutes vs. hours.</li>
+  <li><strong>Risk score</strong> = likelihood × impact. Prioritize by score. A score of 20+ (4×5 or 5×4) is a "stop what you are doing and fix this" signal.</li>
+</ul>
+
+        <aside class="notes">Scoring: Likelihood: 1 (rare) to 5 (near-certain). Base this on evidence: has it happened before? How often? What trends suggest it will happen? Impact: 1 (minor inconvenience) to 5 (system-down, data loss, regulatory breach). Think in terms of blast radius: one user affected vs. all users; recoverable in minutes vs. hours. Risk score = likelihood × impact. Prioritize by score. A score of 20+ (4×5 or 5×4) is a &quot;stop what you are doing and fix this&quot; signal.</aside>
+      </section>
+
+      <section>
+        <h2>Risk Categories</h2>
+        <p>When brainstorming risks, ensure you cover these domains. Teams naturally gravitate toward technical risks (performance, scalability) and overlook operational and organizational risks — which are often higher impact because they are harder to mitigate reactively.</p>
+<table>
+<thead><tr><th>Category</th><th>Example Risks</th></tr></thead>
+<tbody>
+<tr><td><strong>Availability</strong></td><td>Single points of failure, cascading failures, no failover</td></tr>
+<tr><td><strong>Scalability</strong></td><td>Bottleneck components, shared resources under contention</td></tr>
+<tr><td><strong>Data integrity</strong></td><td>Lost writes, stale reads, replication lag, no idempotency</td></tr>
+<tr><td><strong>Security</strong></td><td>Unencrypted channels, excessive permissions, supply chain attacks</td></tr>
+<tr><td><strong>Deployment</strong></td><td>Big-bang deploys, no rollback path, environment drift</td></tr>
+<tr><td><strong>Performance</strong></td><td>Unbounded queries, N+1 calls, missing caching</td></tr>
+<tr><td><strong>Operational</strong></td><td>No observability, manual processes, key-person dependency</td></tr>
+<tr><td><strong>Compliance</strong></td><td>Data residency violations, missing audit trails</td></tr>
+</tbody></table>
+
+        <aside class="notes">When brainstorming risks, ensure you cover these domains. Teams naturally gravitate toward technical risks (performance, scalability) and overlook operational and organizational risks — which are often higher impact because they are harder to mitigate reactively.</aside>
+      </section>
+
+      <section>
+        <h2>Risk Storming</h2>
+        <p>A collaborative, visual technique for surfacing architecture risk as a team. The key value of risk storming over individual analysis is that it surfaces disagreements — when one person sees high risk where another sees low risk, that gap represents either missing knowledge or different assumptions, both of which are valuable to expose.</p>
+
+        <aside class="notes">A collaborative, visual technique for surfacing architecture risk as a team. The key value of risk storming over individual analysis is that it surfaces disagreements — when one person sees high risk where another sees low risk, that gap represents either missing knowledge or different assumptions, both of which are valuable to expose.</aside>
+      </section>
+
+      <section>
+        <h3>The Process</h3>
+        <div class="mermaid">
+flowchart LR
+    subgraph Phase1[Phase 1: Individual]
+        I1[Each person identifies risks<br/>on the architecture diagram]
+        I2[Color-coded sticky notes:<br/>🔴 high · 🟡 medium · 🟢 low]
+    end
+    subgraph Phase2[Phase 2: Converge]
+        C1[Present findings to group]
+        C2[Cluster similar risks]
+        C3[Debate likelihood & impact]
+    end
+    subgraph Phase3[Phase 3: Classify]
+        R1[Unmitigated — no plan exists]
+        R2[Mitigated — plan in place]
+        R3[Partially mitigated — gap remains]
+    end
+    subgraph Phase4[Phase 4: Prioritize]
+        P1[Score remaining risks]
+        P2[Assign owners]
+        P3[Create action items or ADRs]
+    end
+    Phase1 --> Phase2 --> Phase3 --> Phase4
+</div>
+
+        <aside class="notes">This slide covers: Risk Storming - The Process</aside>
+      </section>
+
+      <section>
+        <h3>Phase 1: Individual Identification (10–15 min)</h3>
+        <p>The individual-first approach is critical — it prevents groupthink and anchoring. Without this phase, the most senior person speaks first and everyone else anchors on their assessment.</p>
+<ul>
+  <li>Each participant reviews the architecture diagram silently.</li>
+  <li>Places colored marks on areas they see risk:</li>
+  <li><strong>Red:</strong> high likelihood AND high impact.</li>
+  <li><strong>Yellow:</strong> medium on either axis.</li>
+  <li><strong>Green:</strong> low on both axes.</li>
+  <li>No discussion yet — avoid groupthink.</li>
+</ul>
+
+        <aside class="notes">The individual-first approach is critical — it prevents groupthink and anchoring. Without this phase, the most senior person speaks first and everyone else anchors on their assessment. Each participant reviews the architecture diagram silently. Places colored marks on areas they see risk: - Red: high likelihood AND high impact. - Yellow: medium on either axis. - Green: low on both axes. No discussion yet — avoid groupthink.</aside>
+      </section>
+
+      <section>
+        <h3>Phase 2: Group Convergence (20–30 min)</h3>
+        <ul>
+  <li>Each person explains their marks.</li>
+  <li>Group discusses disagreements (one person's red may be another's green — that gap is valuable). The disagreement often reveals that one person has context others lack, or that assumptions differ.</li>
+  <li>Cluster related risks together (e.g., "no circuit breaker" and "cascading failure" are aspects of the same underlying risk).</li>
+</ul>
+
+        <aside class="notes">Each person explains their marks. Group discusses disagreements (one person's red may be another's green — that gap is valuable). The disagreement often reveals that one person has context others lack, or that assumptions differ. Cluster related risks together (e.g., &quot;no circuit breaker&quot; and &quot;cascading failure&quot; are aspects of the same underlying risk).</aside>
+      </section>
+
+      <section>
+        <h3>Phase 3: Classification</h3>
+        <p>For each identified risk, classify its mitigation status. This step prevents the common mistake of spending time on risks that are already addressed — it focuses energy on genuine gaps.</p>
+<table>
+<thead><tr><th>Status</th><th>Meaning</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td><strong>Unmitigated</strong></td><td>No safeguard exists today</td><td>Requires immediate attention</td></tr>
+<tr><td><strong>Mitigated</strong></td><td>Safeguard in place, verified</td><td>Document and move on</td></tr>
+<tr><td><strong>Partially mitigated</strong></td><td>Some safeguard exists but gaps remain</td><td>Close the gaps</td></tr>
+</tbody></table>
+
+        <aside class="notes">For each identified risk, classify its mitigation status. This step prevents the common mistake of spending time on risks that are already addressed — it focuses energy on genuine gaps.</aside>
+      </section>
+
+      <section>
+        <h3>Phase 4: Prioritize and Act</h3>
+        <ul>
+  <li>Score unmitigated risks using the risk matrix.</li>
+  <li>Assign an owner for each high-priority risk. A risk without an owner is a risk nobody will address.</li>
+  <li>Output: ADRs for decisions made, backlog items for mitigations needed.</li>
+</ul>
+
+        <aside class="notes">Score unmitigated risks using the risk matrix. Assign an owner for each high-priority risk. A risk without an owner is a risk nobody will address. Output: ADRs for decisions made, backlog items for mitigations needed.</aside>
+      </section>
+
+      <section>
+        <h2>Communicating Risk to Leadership</h2>
+        <p>Technical teams speak in likelihood and impact scores. Leadership wants: <strong>will this hurt the business, and what are you doing about it?</strong></p>
+<p>The translation failure between technical teams and leadership is one of the most common reasons that known risks go unaddressed until they become incidents. Technical teams describe risks in technical terms that do not register as urgent to business leaders; business leaders describe priorities in revenue terms that do not translate to technical action.</p>
+
+        <aside class="notes">Technical teams speak in likelihood and impact scores. Leadership wants: will this hurt the business, and what are you doing about it? The translation failure between technical teams and leadership is one of the most common reasons that known risks go unaddressed until they become incidents. Technical teams describe risks in technical terms that do not register as urgent to business leaders; business leaders describe priorities in revenue terms that do not translate to technical action.</aside>
+      </section>
+
+      <section>
+        <h3>The Traffic Light Report</h3>
+        <table>
+<thead><tr><th>Component / Area</th><th>Risk Level</th><th>Status</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td>Payment processing</td><td>🔴 High</td><td>Unmitigated</td><td>Implementing circuit breaker by Sprint 14</td></tr>
+<tr><td>User auth</td><td>🟢 Low</td><td>Mitigated</td><td>OAuth2 + MFA deployed</td></tr>
+<tr><td>Data replication</td><td>🟡 Medium</td><td>Partially mitigated</td><td>Async replication in place; no automated failover yet</td></tr>
+<tr><td>Legacy integration</td><td>🔴 High</td><td>Partially mitigated</td><td>Strangler fig underway; 40% migrated</td></tr>
+</tbody></table>
+<p><strong>Rules for leadership communication:</strong></p>
+<ul>
+  <li>Lead with business impact, not technical details. "Payment failures during peak hours" not "missing circuit breaker pattern."</li>
+  <li>Show trend over time (are risks being reduced?). A static snapshot is less useful than a trajectory.</li>
+  <li>Be explicit about what's <em>not</em> mitigated and <em>why</em> (usually: resource constraints). Leadership can only help if they understand the constraint.</li>
+  <li>Never hide red items — they'll surface at the worst time anyway. It is better to deliver bad news early with a plan than to deliver worse news later without one.</li>
+</ul>
+
+        <aside class="notes">Rules for leadership communication: Lead with business impact, not technical details. &quot;Payment failures during peak hours&quot; not &quot;missing circuit breaker pattern.&quot; Show trend over time (are risks being reduced?). A static snapshot is less useful than a trajectory. Be explicit about what's not mitigated and why (usually: resource constraints). Leadership can only help if they understand the constraint. Never hide red items — they'll surface at the worst time anyway. It is better to deliver bad news early with a plan than to deliver worse news later without one.</aside>
+      </section>
+
+      <section>
+        <h2>Application to Modernization Programs</h2>
+        <p>Risk analysis is especially critical during migrations. Stakeholders want to know: "What could go wrong with this modernization, and how bad would it be?"</p>
+<p>Modernization programs fail more often from organizational and data risks than from purely technical ones. A team that can build microservices but cannot get stakeholder alignment, manage a dual-write period, or handle the political fallout of a feature freeze will still fail.</p>
+
+        <aside class="notes">Risk analysis is especially critical during migrations. Stakeholders want to know: &quot;What could go wrong with this modernization, and how bad would it be?&quot; Modernization programs fail more often from organizational and data risks than from purely technical ones. A team that can build microservices but cannot get stakeholder alignment, manage a dual-write period, or handle the political fallout of a feature freeze will still fail.</aside>
+      </section>
+
+      <section>
+        <h3>Migration Risk Framework</h3>
+        <div class="mermaid">
+flowchart TD
+    MR[Migration Risk Assessment]
+    MR --> Tech[Technical Risk]
+    MR --> Org[Organizational Risk]
+    MR --> Data[Data Risk]
+    MR --> Bus[Business Continuity Risk]
+
+    Tech --> T1[Skill gaps]
+    Tech --> T2[Integration complexity]
+    Tech --> T3[Performance unknowns]
+
+    Org --> O1[Change fatigue]
+    Org --> O2[Key-person dependency]
+    Org --> O3[Competing priorities]
+
+    Data --> D1[Migration correctness]
+    Data --> D2[Dual-write period]
+    Data --> D3[Rollback feasibility]
+
+    Bus --> B1[Cutover downtime]
+    Bus --> B2[Feature freeze duration]
+    Bus --> B3[Customer impact]
+</div>
+
+        <aside class="notes">This slide covers: Application to Modernization Programs - Migration Risk Framework</aside>
+      </section>
+
+      <section>
+        <h3>Migration Risk Framework (cont.)</h3>
+        <p><strong>Quantifying migration risk for stakeholders:</strong></p>
+<ol>
+  <li>Identify the top 10 risks across all categories. Force-rank them — you cannot mitigate everything simultaneously.</li>
+  <li>Score each (likelihood × impact). Use evidence where possible: "We have never operated event-driven systems before, so skill gap likelihood = 4."</li>
+  <li>For each: state the mitigation plan and residual risk after mitigation. Residual risk is what remains even after your mitigation — no mitigation reduces risk to zero.</li>
+  <li>Present total residual risk as a percentage confidence: "We have 80% confidence of completing Phase 1 on schedule with no customer-visible incidents." This gives leadership a number they can act on.</li>
+</ol>
+
+        <aside class="notes">Quantifying migration risk for stakeholders: Identify the top 10 risks across all categories. Force-rank them — you cannot mitigate everything simultaneously. Score each (likelihood × impact). Use evidence where possible: &quot;We have never operated event-driven systems before, so skill gap likelihood = 4.&quot; For each: state the mitigation plan and residual risk after mitigation. Residual risk is what remains even after your mitigation — no mitigation reduces risk to zero. Present total residual risk as a percentage confidence: &quot;We have 80% confidence of completing Phase 1 on schedule with no customer-visible incidents.&quot; This gives leadership a number they can act on.</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Risk analysis is continuous, not a one-time ceremony. Schedule quarterly risk reviews even when "nothing has changed" — because the environment always changes.</li>
+  <li>Use the 2×2 matrix (likelihood × impact) to prioritize — not all risks deserve equal attention. A risk scored 3 does not need the same urgency as one scored 20.</li>
+  <li>Risk storming surfaces blind spots through individual-first, then group convergence. The individual phase prevents groupthink; the convergence phase exposes hidden assumptions.</li>
+  <li>Classify risks as unmitigated / mitigated / partially mitigated to track progress. This turns risk from a static list into a living dashboard.</li>
+  <li>Communicate to leadership using traffic lights and business impact language, not technical jargon. Your job is to translate "missing circuit breaker" into "potential revenue loss during peak."</li>
+  <li>For migrations: separate technical, organizational, data, and business continuity risks — each has different owners and mitigations. Organizational risks (key-person dependency, change fatigue) are often the most dangerous because they are the hardest to mitigate.</li>
+  <li>Every high-priority unmitigated risk should result in either an ADR (decision) or a backlog item (action). A risk that produces no action was a waste of the assessment exercise.</li>
+</ul>
+
+        <aside class="notes">Risk analysis is continuous, not a one-time ceremony. Schedule quarterly risk reviews even when &quot;nothing has changed&quot; — because the environment always changes. Use the 2×2 matrix (likelihood × impact) to prioritize — not all risks deserve equal attention. A risk scored 3 does not need the same urgency as one scored 20. Risk storming surfaces blind spots through individual-first, then group convergence. The individual phase prevents groupthink; the convergence phase exposes hidden assumptions. Classify risks as unmitigated / mitigated / partially mitigated to track progress. This turns risk from a static list into a living dashboard. Communicate to leadership using traffic lights and business impact language, not technical jargon. Your job is to translate &quot;missing circuit breaker&quot; into &quot;pot...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/28-architecture-risk-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Coupling &amp; Architectural Decomposition (Hard Parts)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Coupling &amp; Architectural Decomposition (Hard Parts)</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>A team member says "we should use microservices because that's the industry best practice." How do you respond, drawing on the Hard Parts philosophy?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Directly challenges the premise: "there are no best practices in architecture"</li>
+  <li>Explains that patterns are trade-off shapes, not recipes — context determines fit</li>
+  <li>Asks what problem microservices would solve: what are we optimizing for? what do we sacrifice?</li>
+  <li>Proposes the structured approach: identify dimensions, map trade-offs, pick and write ADR</li>
+  <li>Notes that the same pattern that saves one team can sink another under different constraints</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing because microservices are "modern" or "industry standard"</li>
+  <li>Dismissing microservices entirely without evaluating the context</li>
+  <li>Not demanding a specific problem statement before choosing a solution</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd push back on the premise: the Hard Parts book opens with "there are no best practices in architecture." Patterns aren't recipes — they're trade-off shapes. Microservices optimizes for independent deployment, team autonomy, and fault isolation, but sacrifices simplicity, performance, and operational cost. The question isn't "are microservices best practice?" but "what problem are we solving, what are we willing to give up, and is this the best trade-off for our specific constraints?" I'd walk the team through the structured decision process: identify the forces driving change (scalability? deployability? team independence?), map the trade-offs of each option, then pick consciously and write an ADR documenting the choice and what we sacrificed.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>You're analyzing coupling between services and discover that Service A has low static coupling to Service B (no shared libraries, no imported SDKs) but at runtime, Service A makes synchronous HTTP calls to Service B and blocks until it responds. Is this system well-decoupled?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Distinguishes between static coupling (compile-time/design-time) and dynamic coupling (runtime interaction)</li>
+  <li>Identifies that low static coupling with high dynamic coupling is a common but problematic pattern</li>
+  <li>Explains that the synchronous HTTP call creates tight runtime coupling — B's availability and latency directly affect A</li>
+  <li>Notes that dynamic coupling is invisible in code analysis — you only see it when the system runs</li>
+  <li>Proposes measuring both dimensions: static analysis for afferent/efferent, runtime observation for call patterns</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying "low static coupling means well-decoupled" without considering dynamic coupling</li>
+  <li>Not recognizing that coupling has two independent dimensions</li>
+  <li>Ignoring the runtime dependency that makes A fail when B fails</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>No — this system has low static coupling but high dynamic coupling, and both dimensions matter. Static coupling (what's wired at compile time) looks clean: no shared SDKs or libraries. But dynamic coupling (runtime interaction) is tight: A synchronously calls B and blocks, meaning A's availability, latency, and failure modes are directly dependent on B. If B goes down, A goes down. The system is only truly decoupled if both dimensions are addressed. To reduce dynamic coupling: consider making the call async (publish an event, don't block), add circuit breakers (fail fast instead of blocking), or cache B's responses (reduce runtime dependency). A system can look perfectly decoupled in code review but be tightly coupled in production.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>You're decomposing a monolith and need to decide between synchronous orchestration and asynchronous choreography for a workflow that spans three services. Walk me through your decision framework.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Identifies the three dynamic coupling axes: Communication (sync/async), Consistency (atomic/eventual), Coordination (orchestrated/choreographed)</li>
+  <li>Explains orchestration: central controller manages the workflow (simpler to understand, single point of failure)</li>
+  <li>Explains choreography: services react to events with no central controller (more resilient, harder to trace)</li>
+  <li>Provides selection criteria: error handling complexity favors orchestration; resilience favors choreography</li>
+  <li>Notes that not all 8 combinations of the three axes are coherent — some are anti-patterns</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Choosing based on personal preference rather than explicit trade-offs</li>
+  <li>Not considering all three axes together (communication, consistency, coordination)</li>
+  <li>Not mentioning that the choice depends on error handling and observability requirements</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd evaluate along three axes. Communication: does the caller need an immediate response, or can it fire-and-forget? If the user is waiting for a result, sync is likely needed at the edge. Consistency: must all three steps succeed or fail atomically, or can the system converge eventually? Atomic requires tight coordination; eventual allows independence. Coordination: orchestration gives a single place to see the full workflow and handle errors — choreography distributes responsibility and eliminates the single coordinator. My heuristic: if error handling is complex (many compensation paths) and observability matters, orchestration with something like Step Functions or Temporal. If resilience and independent scalability matter more, choreography with events. The workflow's error complexity usually tips the decision — complex compensation logic is much harder to implement in a choreographed system.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>Your organization wants to decompose their monolith. The VP asks "why should we spend 6 months re-architecting when things work?" What business case do you present?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Translates architectural drivers into business language: maintainability → developer productivity, testability → quality/speed, deployability → time-to-market</li>
+  <li>Uses specific, measurable pain points: "deploys take 4 hours," "a bug in reporting crashed ordering for 2 hours"</li>
+  <li>Connects to the six forces driving re-modularization: maintainability, testability, deployability, scalability, availability, fault tolerance</li>
+  <li>Frames it as risk reduction and velocity improvement, not technical purity</li>
+  <li>Notes that "we want microservices" is not a business case — specific pain points are</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying "microservices are modern" or using technical arguments without business translation</li>
+  <li>Not quantifying the current pain in terms the VP understands (hours, dollars, risk)</li>
+  <li>Presenting it as all-or-nothing rather than incremental</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd present concrete, quantifiable pain. "Our deploys take 4 hours and require a full-team coordination meeting — that's 48 engineer-hours per deploy, 24 deploys per year = 1,152 wasted hours annually. Last quarter, a bug in the reporting module crashed the order pipeline for 2 hours, costing $400K in lost revenue — because they share a process. Our testing suite takes 90 minutes, so engineers batch changes and ship weekly instead of daily." These map to architecture drivers: fault tolerance (one bug shouldn't crash everything), deployability (teams should ship independently), maintainability (changes should be scoped). The investment isn't about technical purity — it's about reducing concrete, measurable business risk and accelerating delivery velocity.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>You discover that Service X in your system has high afferent coupling (15 other services depend on it) and is also a critical path for all user requests. What are the implications and what do you do about it?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Explains afferent coupling: "how many things depend on me" — Service X is a highly-depended-upon shared component</li>
+  <li>Identifies the risk: Service X is a single point of failure for 15 services; any downtime cascades everywhere</li>
+  <li>Notes it will become a performance bottleneck under load (15x traffic concentration)</li>
+  <li>Proposes mitigations: make Service X extremely reliable (redundancy, caching), consider splitting its responsibilities, evaluate whether some consumers could cache or replicate its data</li>
+  <li>Discusses the organizational implication: the team owning Service X needs commensurate investment (staffing, on-call)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Ignoring the problem because "it works right now"</li>
+  <li>Only suggesting "make it more reliable" without considering reducing dependencies</li>
+  <li>Not recognizing that high afferent coupling creates an organizational bottleneck too</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>High afferent coupling means Service X is the foundation 15 other services stand on — if it falls, everything falls. This creates three problems: reliability risk (it's a system-wide SPOF), performance bottleneck (it receives 15x concentrated traffic), and organizational bottleneck (its team becomes the critical path for everyone else's features). Mitigations, in priority order: First, make it bulletproof — multi-AZ deployment, aggressive caching, circuit breakers on all callers. Second, evaluate which consumers could reduce their dependency — can some cache Service X's data locally via replicated caching instead of calling it per-request? Third, if it's doing too many things (high afferent often signals a "god service"), consider splitting its responsibilities so the blast radius of any one failure is smaller.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>You're evaluating whether to split a monolith using component-based decomposition or tactical forking. The monolith's code is highly entangled — classes cross-reference each other unpredictably and static analysis shows a "big ball of mud." Which approach do you recommend?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Identifies that highly entangled code with unclear boundaries suggests tactical forking</li>
+  <li>Explains tactical forking: clone the full codebase, delete what's not needed in each fork until each becomes one service</li>
+  <li>Notes that component-based requires at least some logical structure to identify components — this codebase lacks it</li>
+  <li>Acknowledges tactical forking's downsides: significant duplication during transition, each fork starts as a full monolith</li>
+  <li>Considers the third option: re-modularize first as a monolith, THEN use component-based decomposition</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Recommending component-based without acknowledging the precondition (code must have some structure)</li>
+  <li>Not knowing tactical forking exists as an option for highly entangled code</li>
+  <li>Not mentioning the "re-modularize first" option</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>For a highly entangled codebase where static analysis shows a big ball of mud, component-based decomposition has a precondition problem — you can't identify components when everything cross-references everything. Two options: tactical forking or re-modularize first. Tactical forking: clone the entire codebase per target service and delete everything not needed until each fork implements one capability. This works because each fork starts as a running system (full copy), and you pare down iteratively while validating nothing breaks. The downside: massive duplication during transition. The alternative: invest in re-modularizing the monolith first (break cycles, enforce package boundaries, extract interfaces) to create the structure component-based decomposition needs. I'd lean toward re-modularize first because it de-risks the eventual extraction and teaches the team about domain boundaries before they go distributed.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>A colleague says "we need to split our system for scalability." Using the Hard Parts framework, what questions do you ask before agreeing?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Asks which SPECIFIC capability needs different scaling (not the whole system)</li>
+  <li>Applies the disintegrator analysis: is scalability the actual driver, or are there other concerns (deployability, fault tolerance)?</li>
+  <li>Checks for integrator forces: would splitting create distributed transaction problems, chatty communication, or data relationship issues?</li>
+  <li>Proposes the trade-off worksheet: compare Option A (split) vs Option B (keep together) across all dimensions</li>
+  <li>Ensures the decision will be documented in an ADR with named drivers, not "feels right"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing immediately without investigating integrator forces</li>
+  <li>Not asking which specific part needs different scaling</li>
+  <li>Not questioning whether splitting actually solves the scalability concern</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Before agreeing, I'd ask: "Which specific capability needs different scaling?" If search needs 50x scale but everything else needs 2x, we split search — not everything. Then I'd check integrator forces: "What database transactions span the parts you want to split? How often do they need each other's data? Would splitting create chatty cross-service communication?" I'd fill in the trade-off worksheet: splitting gains independent scaling but costs us ACID transactions, adds network latency, increases operational complexity. If the capability satisfies 2+ disintegrators (scalability + different change rate, perhaps) and 0-1 integrators, splitting is justified. If it satisfies 2+ integrators (shared transactions + frequent joins), keep it together and find another way to scale (maybe read replicas, caching, or separating read/write paths within the monolith).</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>You've split your monolith into 5 services. Teams report that completing one user action (placing an order) now requires 8 synchronous service-to-service calls. What went wrong?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Identifies this as the "chatty communication" integrator force — a signal that services are too fine-grained</li>
+  <li>Explains that lots of cross-service hops = brittle and slow; any single failure breaks the chain</li>
+  <li>Applies the granularity integrator: "workflow & choreography" pulling toward consolidation</li>
+  <li>Proposes evaluation: which of those 8 calls are between services that should be one service?</li>
+  <li>Notes that 8 sync calls for one user action is a distributed monolith symptom — same coupling, more network calls</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting "just make the calls async" without questioning the boundaries</li>
+  <li>Not recognizing this as a granularity problem</li>
+  <li>Accepting 8 sync hops as normal for microservices</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Eight synchronous calls for one user action is a strong signal that service boundaries are drawn incorrectly — you've likely over-decomposed. The "workflow & choreography" integrator force says: lots of cross-service hops means chatty and brittle. Each hop adds latency and a failure point; the probability of the full chain succeeding is the product of individual reliabilities (0.99^8 = 0.92 — 8% failure rate even with 99% reliable services). I'd map the 8 calls and ask: which services are always called together for this workflow? Those are likely one bounded context that was incorrectly split. Merge them back. For the remaining calls that genuinely cross domain boundaries, evaluate whether they should be async (the caller doesn't need an immediate result) or whether data can be denormalized to eliminate the call entirely.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>Your team is about to make a decision about inter-service communication (sync REST vs. async events). How do you structure this as a trade-off analysis using the Hard Parts methodology?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Uses the three-step process: identify dimensions, map trade-offs, pick + write ADR</li>
+  <li>Fills in the trade-off worksheet across all dimensions (performance, scalability, availability, fault tolerance, operational complexity, developer experience, data consistency)</li>
+  <li>Identifies that sync REST wins on simplicity and immediate consistency but loses on availability and fault tolerance</li>
+  <li>Identifies that async events wins on decoupling and fault tolerance but adds eventual consistency complexity</li>
+  <li>Commits to writing an ADR with the chosen option, rejected option, and explicit "why"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Choosing based on personal preference without structured analysis</li>
+  <li>Only listing benefits of the chosen option without acknowledging what was sacrificed</li>
+  <li>Not documenting the decision in an ADR</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Following the Hard Parts methodology: Step 1 — identify dimensions. I'd create a table with rows for performance, scalability, availability, fault tolerance, operational complexity, developer experience, and data consistency. Step 2 — map trade-offs for each option. Sync REST: immediate consistency, simple mental model, easy debugging, but tight availability coupling (caller fails if callee is down), latency chains, and no buffering during traffic spikes. Async events: temporal decoupling (caller doesn't wait), natural buffering (queue absorbs spikes), fault tolerance (downstream outage doesn't break upstream), but eventual consistency, harder debugging, and additional infrastructure (message broker). Step 3 — pick based on which dimensions matter most for our specific use case, then write an ADR documenting what we chose, what we rejected, and why — naming the specific trade-offs we accepted.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>You're consulting for a company that wants to break apart their monolith but can't articulate WHY they want to decompose. They just feel it's "too big." How do you help them identify whether decomposition is actually warranted?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>Uses the six forces driving re-modularization: maintainability, testability, deployability, scalability, availability, fault tolerance</li>
+  <li>Asks probing questions to surface specific pain: "How long do deploys take? How often do unrelated changes break each other? How long does the test suite run?"</li>
+  <li>Explains that "too big" isn't a business case — specific, measurable pain points are</li>
+  <li>Notes that if they can't identify specific drivers, decomposition may not be justified</li>
+  <li>Frames the output as: if you find 2+ legitimate drivers with measurable impact, decompose; if not, improve the monolith internally</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing to decompose without identifying specific drivers</li>
+  <li>Dismissing their intuition entirely ("big is fine, don't worry about it")</li>
+  <li>Not connecting architectural pain to measurable business outcomes</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>"Too big" is a feeling, not a driver. I'd help them surface specifics using the six re-modularization forces. Questions: "How long does a deploy take? (Deployability.) How long does the test suite take? (Testability.) When one feature breaks, does it take down unrelated features? (Fault tolerance.) Do different parts need to scale differently? (Scalability.) How many teams are stepping on each other? (Maintainability.)" For each pain point they identify, I'd quantify the business impact: deploy takes 4 hours and fails 30% of the time? That's measurable. If they can identify 2+ forces with concrete, measured impact, decomposition is warranted. If they can't find specific pain — if it "feels big" but deploys are fast, tests are quick, and teams aren't blocked — then the answer might be: improve internal modularity (better packages, enforce boundaries) without going distributed.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

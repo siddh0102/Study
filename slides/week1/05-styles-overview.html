@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>05 - Architectural Styles: Overview &amp; Foundations</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>05 - Architectural Styles: Overview &amp; Foundations</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 9</p>
+        <aside class="notes">This lesson covers: 05 - Architectural Styles: Overview &amp; Foundations. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 9</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 9</aside>
+      </section>
+
+      <section>
+        <h2>Why Styles Matter</h2>
+        <p>A style is the <strong>default shape</strong> of a system. Choosing it sets defaults for your architecture characteristics — performance, scalability, deployability, etc. — before you write a line of code.</p>
+<p>Think of a style like choosing between a house and an apartment building. The choice constrains everything that follows — plumbing, electrical, how many people can live there, how you handle shared spaces. You can renovate within those constraints, but fundamentally changing from one to the other is a rebuild.</p>
+<div class="mermaid">
+flowchart LR
+    Need[Domain<br/>+ Characteristics<br/>+ Constraints] --> Pick[Style choice]
+    Pick --> Defaults[Default ratings on every characteristic]
+    Defaults --> Tune[Tune via patterns & decisions]
+</div>
+<p>The flow above shows that style selection is not arbitrary — it's driven by your domain needs, your prioritized characteristics (from Ch. 4-7), and your constraints (team size, budget, timeline). Once chosen, the style gives you a starting position on every characteristic, which you then tune through specific patterns and decisions.</p>
+
+        <aside class="notes">A style is the default shape of a system. Choosing it sets defaults for your architecture characteristics — performance, scalability, deployability, etc. — before you write a line of code. Think of a style like choosing between a house and an apartment building. The choice constrains everything that follows — plumbing, electrical, how many people can live there, how you handle shared spaces. You can renovate within those constraints, but fundamentally changing from one to the other is a rebuild. The flow above shows that style selection is not arbitrary — it's driven by your domain needs, your prioritized characteristics (from Ch. 4-7), and your constraints (team size, budget, timeline). Once chosen, the style gives you a starting position on every characteristic, which you then tune throu...</aside>
+      </section>
+
+      <section>
+        <h3>1. Monolithic vs Distributed</h3>
+        <p>The first lens divides styles by deployment topology — does the system ship as one artifact or many?</p>
+<div class="mermaid">
+flowchart TD
+    M[Monolithic<br/>single deployment]
+    D[Distributed<br/>multiple deployable services]
+
+    M --> M1[Layered]
+    M --> M2[Pipeline]
+    M --> M3[Microkernel]
+
+    D --> D1[Service-Based]
+    D --> D2[Event-Driven]
+    D --> D3[Space-Based]
+    D --> D4[SOA]
+    D --> D5[Microservices]
+</div>
+
+        <aside class="notes">The first lens divides styles by deployment topology — does the system ship as one artifact or many?</aside>
+      </section>
+
+      <section>
+        <h3>1. Monolithic vs Distributed (cont.)</h3>
+        <p>Monolithic styles deploy as a single unit. Changes require redeploying the whole application, but you avoid network calls between components and keep transactional simplicity. Distributed styles deploy as multiple independent units that communicate over the network. You gain independent scalability and deployment, but pay for it with network unreliability, latency, and distributed coordination complexity.</p>
+
+        <aside class="notes">Monolithic styles deploy as a single unit. Changes require redeploying the whole application, but you avoid network calls between components and keep transactional simplicity. Distributed styles deploy as multiple independent units that communicate over the network. You gain independent scalability and deployment, but pay for it with network unreliability, latency, and distributed coordination complexity.</aside>
+      </section>
+
+      <section>
+        <h3>2. Technical vs Domain Partitioning</h3>
+        <p>The second lens asks: what does the top level of organization represent?</p>
+<table>
+<thead><tr><th>Partition</th><th>Style</th></tr></thead>
+<tbody>
+<tr><td>Technical</td><td>Layered</td></tr>
+<tr><td>Domain</td><td>Modular Monolith, Microservices, Service-Based, SOA</td></tr>
+<tr><td>Either</td><td>Pipeline, Microkernel, Event-Driven</td></tr>
+</tbody></table>
+<p>Technical partitioning (layers) groups code by what it does technically — all presentation logic together, all persistence logic together. Domain partitioning groups code by what business capability it serves — all catalog-related code together regardless of whether it touches the UI or the database. Most modern architectures favor domain partitioning because business features change more often than technical approaches.</p>
+
+        <aside class="notes">The second lens asks: what does the top level of organization represent? Technical partitioning (layers) groups code by what it does technically — all presentation logic together, all persistence logic together. Domain partitioning groups code by what business capability it serves — all catalog-related code together regardless of whether it touches the UI or the database. Most modern architectures favor domain partitioning because business features change more often than technical approaches.</aside>
+      </section>
+
+      <section>
+        <h2>Eight Fallacies of Distributed Computing (Reminder)</h2>
+        <p>Every distributed style inherits these:</p>
+<ol>
+  <li>The network is reliable</li>
+  <li>Latency is zero</li>
+  <li>Bandwidth is infinite</li>
+  <li>The network is secure</li>
+  <li>Topology never changes</li>
+  <li>There is one administrator</li>
+  <li>Transport cost is zero</li>
+  <li>The network is homogeneous</li>
+</ol>
+<blockquote>Each fallacy is what makes distributed architecture <em>fundamentally harder</em> than monolithic, regardless of style.</blockquote>
+<p>These fallacies (originally from Peter Deutsch and James Gosling at Sun Microsystems) describe assumptions that developers unconsciously make when building distributed systems. In a monolith, a function call takes nanoseconds, always succeeds, and is free. In a distributed system, every inter-service call can fail, takes milliseconds at best, consumes bandwidth, crosses trust boundaries, and routes through infrastructure that can change or break. Teams that adopt microservices without internalizing these fallacies build fragile, slow systems that are harder to operate than the monolith they replaced.</p>
+
+        <aside class="notes">Every distributed style inherits these: The network is reliable Latency is zero Bandwidth is infinite The network is secure Topology never changes There is one administrator Transport cost is zero The network is homogeneous Each fallacy is what makes distributed architecture fundamentally harder than monolithic, regardless of style. These fallacies (originally from Peter Deutsch and James Gosling at Sun Microsystems) describe assumptions that developers unconsciously make when building distributed systems. In a monolith, a function call takes nanoseconds, always succeeds, and is free. In a distributed system, every inter-service call can fail, takes milliseconds at best, consumes bandwidth, crosses trust boundaries, and routes through infrastructure that can change or break. Teams that ado...</aside>
+      </section>
+
+      <section>
+        <h2>How the Book Rates Each Style</h2>
+        <p>Each style chapter ends with a star rating (1-5) on:</p>
+<table>
+<thead><tr><th>Characteristic</th><th>What the star measures</th></tr></thead>
+<tbody>
+<tr><td>Overall cost</td><td>Total cost of ownership</td></tr>
+<tr><td>Simplicity</td><td>How easy to understand & build</td></tr>
+<tr><td>Deployability</td><td>Speed and ease of deploys</td></tr>
+<tr><td>Elasticity</td><td>Burst capacity at short notice</td></tr>
+<tr><td>Evolutionary</td><td>Easy to evolve over time</td></tr>
+<tr><td>Fault tolerance</td><td>Resists failures gracefully</td></tr>
+<tr><td>Modularity</td><td>Clean component separation</td></tr>
+<tr><td>Overall reliability</td><td>Behaves correctly in production</td></tr>
+<tr><td>Performance</td><td>Throughput / latency under steady load</td></tr>
+<tr><td>Scalability</td><td>Linear scale with load</td></tr>
+<tr><td>Testability</td><td>Easy to test</td></tr>
+</tbody></table>
+
+        <aside class="notes">Each style chapter ends with a star rating (1-5) on:</aside>
+      </section>
+
+      <section>
+        <blockquote>Use these as a <strong>comparison axis</strong>, not absolute truths. Real ratings depend on implementation.</blockquote>
+<p>The star ratings are useful for narrowing options quickly — if you need 5-star elasticity, you can eliminate layered and pipeline immediately. But treat them as starting assumptions, not guarantees. A well-implemented layered architecture can outperform a poorly-implemented microservices architecture on nearly every characteristic.</p>
+
+        <aside class="notes">Use these as a comparison axis, not absolute truths. Real ratings depend on implementation. The star ratings are useful for narrowing options quickly — if you need 5-star elasticity, you can eliminate layered and pipeline immediately. But treat them as starting assumptions, not guarantees. A well-implemented layered architecture can outperform a poorly-implemented microservices architecture on nearly every characteristic.</aside>
+      </section>
+
+      <section>
+        <h2>How to Pick a Style</h2>
+        <div class="mermaid">
+flowchart TD
+    Q1{Domain partition<br/>or technical?}
+    Q1 -- technical --> L[Layered]
+    Q1 -- domain --> Q2{Single deployable?}
+    Q2 -- yes --> MK[Modular Monolith / Microkernel]
+    Q2 -- no --> Q3{Async or sync<br/>communication?}
+    Q3 -- mostly async --> EDA[Event-Driven]
+    Q3 -- mostly sync --> Q4{Heavy elasticity?}
+    Q4 -- yes --> SB[Space-Based]
+    Q4 -- no --> Q5{Granularity?}
+    Q5 -- coarse --> SBA[Service-Based]
+    Q5 -- fine --> MS[Microservices]
+</div>
+
+        <aside class="notes">This slide covers: How to Pick a Style</aside>
+      </section>
+
+      <section>
+        <p>This is a starting heuristic — not a recipe. Real systems often combine styles (e.g., a service-based architecture where one service uses event-driven internally). The decision tree gets you to a reasonable starting point, which you then validate against your specific constraints: team size, operational maturity, budget, timeline, and existing technology investments.</p>
+
+        <aside class="notes">This is a starting heuristic — not a recipe. Real systems often combine styles (e.g., a service-based architecture where one service uses event-driven internally). The decision tree gets you to a reasonable starting point, which you then validate against your specific constraints: team size, operational maturity, budget, timeline, and existing technology investments.</aside>
+      </section>
+
+      <section>
+        <h2>How the Next Chapters Are Organized</h2>
+        <p>Each style chapter follows the same template — read them with the template in mind:</p>
+<ol>
+  <li><strong>Topology</strong> (the diagram you'd draw on a whiteboard)</li>
+  <li><strong>Key concepts / variants</strong></li>
+  <li><strong>Examples</strong></li>
+  <li><strong>When to use / when not to</strong></li>
+  <li><strong>Star ratings</strong></li>
+</ol>
+<p>This consistent structure makes it easy to compare styles side-by-side. When evaluating options for your system, create a comparison matrix using the star ratings from the styles that made it through your initial filtering.</p>
+
+        <aside class="notes">Each style chapter follows the same template — read them with the template in mind: Topology (the diagram you'd draw on a whiteboard) Key concepts / variants Examples When to use / when not to Star ratings This consistent structure makes it easy to compare styles side-by-side. When evaluating options for your system, create a comparison matrix using the star ratings from the styles that made it through your initial filtering.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/05-styles-overview-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>07 - DDD: Subdomains</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>07 - DDD: Subdomains</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Domain-Driven Design Distilled</em> — Vaughn Vernon, Ch. 3</p>
+        <aside class="notes">This lesson covers: 07 - DDD: Subdomains. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Domain-Driven Design Distilled</em> — Vaughn Vernon, Ch. 3</blockquote>
+
+        <aside class="notes">Source: Domain-Driven Design Distilled — Vaughn Vernon, Ch. 3</aside>
+      </section>
+
+      <section>
+        <h2>What Subdomains Are</h2>
+        <p>A subdomain is a <strong>slice of the problem space</strong> — the business problem itself, independent of any software solution. Subdomains exist whether you write software or not. A bank has lending, compliance, and customer onboarding subdomains regardless of whether those capabilities are automated, done on paper, or outsourced. Subdomains are about the business, not the technology.</p>
+<table>
+<thead><tr><th>Concept</th><th>Space</th><th>Question</th></tr></thead>
+<tbody>
+<tr><td><strong>Subdomain</strong></td><td>Problem space</td><td>What does the business do?</td></tr>
+<tr><td><strong>Bounded Context</strong></td><td>Solution space</td><td>How do we model it in software?</td></tr>
+</tbody></table>
+<p>The distinction matters because it separates "what the business needs" from "how we chose to implement it." You analyze subdomains to understand the business; you design bounded contexts to build software that serves those needs.</p>
+<p>Ideally: one subdomain maps to one bounded context. In legacy systems, a single monolith often implements many subdomains — that's the mess you're decomposing. The monolith contains pricing logic, authentication logic, and reporting logic all intertwined — three subdomains crammed into one implementation boundary.</p>
+
+        <aside class="notes">A subdomain is a slice of the problem space — the business problem itself, independent of any software solution. Subdomains exist whether you write software or not. A bank has lending, compliance, and customer onboarding subdomains regardless of whether those capabilities are automated, done on paper, or outsourced. Subdomains are about the business, not the technology. The distinction matters because it separates &quot;what the business needs&quot; from &quot;how we chose to implement it.&quot; You analyze subdomains to understand the business; you design bounded contexts to build software that serves those needs. Ideally: one subdomain maps to one bounded context. In legacy systems, a single monolith often implements many subdomains — that's the mess you're decomposing. The monolith contains pricing logic, ...</aside>
+      </section>
+
+      <section>
+        <h2>Three Types of Subdomains</h2>
+        <p>The classification below is the single most important investment decision in modernization. It tells you where to put your best engineers, where to buy off-the-shelf, and where to invest minimally.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Core[Core Domain]
+        C1[What makes you unique]
+        C2[Competitive advantage]
+    end
+    subgraph Support[Supporting Subdomain]
+        S1[Necessary but not differentiating]
+        S2[No off-the-shelf fit]
+    end
+    subgraph Generic[Generic Subdomain]
+        G1[Solved problem]
+        G2[Buy or adopt]
+    end
+</div>
+
+        <aside class="notes">The classification below is the single most important investment decision in modernization. It tells you where to put your best engineers, where to buy off-the-shelf, and where to invest minimally.</aside>
+      </section>
+
+      <section>
+        <h3>Core Domain</h3>
+        <p>The thing your business does <strong>better than anyone else</strong>. This is where you compete. If a competitor had access to your core domain implementation, they would have your competitive advantage.</p>
+<ul>
+  <li>Deserves your best engineers. This is where deep domain modeling pays dividends.</li>
+  <li>Custom-built, deeply modeled. Off-the-shelf solutions cannot provide differentiation by definition.</li>
+  <li>Changes frequently as the business evolves. Your competitive strategy shifts, and the core domain must shift with it.</li>
+  <li>Example: pricing algorithms at an insurance company (how you assess risk IS the business), recommendation engine at a streaming service (what keeps users engaged IS the product).</li>
+</ul>
+
+        <aside class="notes">The thing your business does better than anyone else. This is where you compete. If a competitor had access to your core domain implementation, they would have your competitive advantage. Deserves your best engineers. This is where deep domain modeling pays dividends. Custom-built, deeply modeled. Off-the-shelf solutions cannot provide differentiation by definition. Changes frequently as the business evolves. Your competitive strategy shifts, and the core domain must shift with it. Example: pricing algorithms at an insurance company (how you assess risk IS the business), recommendation engine at a streaming service (what keeps users engaged IS the product).</aside>
+      </section>
+
+      <section>
+        <h3>Supporting Subdomain</h3>
+        <p>Necessary for the business to function, but <strong>not the differentiator</strong>. No vendor sells exactly what you need, so you build — but you don't over-invest. Think of these as the things that must work correctly but do not make customers choose you over a competitor.</p>
+<ul>
+  <li>Adequate solution is fine; perfection isn't required.</li>
+  <li>Often simpler models, fewer edge cases.</li>
+  <li>Example: policy document generation (must produce correct documents, but no customer chose your insurance because your PDFs look better), employee onboarding workflow (necessary, custom to your processes, but not why customers buy).</li>
+</ul>
+
+        <aside class="notes">Necessary for the business to function, but not the differentiator. No vendor sells exactly what you need, so you build — but you don't over-invest. Think of these as the things that must work correctly but do not make customers choose you over a competitor. Adequate solution is fine; perfection isn't required. Often simpler models, fewer edge cases. Example: policy document generation (must produce correct documents, but no customer chose your insurance because your PDFs look better), employee onboarding workflow (necessary, custom to your processes, but not why customers buy).</aside>
+      </section>
+
+      <section>
+        <h3>Generic Subdomain</h3>
+        <p>A <strong>solved problem</strong> that many businesses share. You should not build this. Hundreds of companies have already invested millions solving these problems. Building your own version from scratch is spending engineering time to produce an inferior solution to something you can buy.</p>
+<ul>
+  <li>Buy a product, adopt an open-source solution, or use a SaaS.</li>
+  <li>Zero competitive advantage from custom-building it.</li>
+  <li>Example: authentication (use Okta/Auth0), email delivery (use SendGrid), accounting ledger (use an ERP). No customer has ever said "I chose that insurance company because they have great login flows."</li>
+</ul>
+
+        <aside class="notes">A solved problem that many businesses share. You should not build this. Hundreds of companies have already invested millions solving these problems. Building your own version from scratch is spending engineering time to produce an inferior solution to something you can buy. Buy a product, adopt an open-source solution, or use a SaaS. Zero competitive advantage from custom-building it. Example: authentication (use Okta/Auth0), email delivery (use SendGrid), accounting ledger (use an ERP). No customer has ever said &quot;I chose that insurance company because they have great login flows.&quot;</aside>
+      </section>
+
+      <section>
+        <h2>Decision Criteria</h2>
+        <p>Use these questions to classify each subdomain. If you are unsure, the "differentiation" question is the tiebreaker — does this capability differentiate you from competitors?</p>
+<table>
+<thead><tr><th>Question</th><th>Core</th><th>Supporting</th><th>Generic</th></tr></thead>
+<tbody>
+<tr><td>Does it differentiate us from competitors?</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td>Could we buy a solution off the shelf?</td><td>No</td><td>Probably not (niche needs)</td><td>Yes</td></tr>
+<tr><td>Would we lose competitive edge if we outsource it?</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td>Does it change frequently with business strategy?</td><td>Yes</td><td>Sometimes</td><td>Rarely</td></tr>
+<tr><td>Does it require deep domain expertise?</td><td>Yes</td><td>Moderate</td><td>Low/standardized</td></tr>
+</tbody></table>
+
+        <aside class="notes">Use these questions to classify each subdomain. If you are unsure, the &quot;differentiation&quot; question is the tiebreaker — does this capability differentiate you from competitors?</aside>
+      </section>
+
+      <section>
+        <h2>Investment Strategy by Subdomain Type</h2>
+        <p>This table translates classification into resource allocation decisions. It answers the practical question: "Now that I know this is a supporting subdomain, what does that mean for staffing, technology, and quality bar?"</p>
+<table>
+<thead><tr><th>Subdomain Type</th><th>Strategy</th><th>Talent</th><th>Technology</th><th>Acceptable Quality</th></tr></thead>
+<tbody>
+<tr><td><strong>Core</strong></td><td>Build in-house, iterate heavily</td><td>Best engineers, domain experts</td><td>Best-fit, modern</td><td>Excellent — this IS the product</td></tr>
+<tr><td><strong>Supporting</strong></td><td>Build adequate solution</td><td>Competent generalists</td><td>Pragmatic, proven</td><td>Good enough</td></tr>
+<tr><td><strong>Generic</strong></td><td>Buy / adopt / SaaS</td><td>Integrators, not builders</td><td>Vendor product or OSS</td><td>Industry standard</td></tr>
+</tbody></table>
+<p>The key insight: every engineer-hour spent on generic subdomains is an engineer-hour <em>not</em> spent on your core domain. The opportunity cost is the real expense, not the build cost.</p>
+
+        <aside class="notes">This table translates classification into resource allocation decisions. It answers the practical question: &quot;Now that I know this is a supporting subdomain, what does that mean for staffing, technology, and quality bar?&quot; The key insight: every engineer-hour spent on generic subdomains is an engineer-hour not spent on your core domain. The opportunity cost is the real expense, not the build cost.</aside>
+      </section>
+
+      <section>
+        <h2>Legacy Modernization Angle</h2>
+        <p>When facing a mainframe with 40 years of accumulated logic:</p>
+<ol>
+  <li><strong>Inventory capabilities</strong> — list everything the mainframe does. Involve business stakeholders; the code alone cannot tell you what matters. Often the most critical logic is embedded in JCL job schedules and COBOL paragraphs that nobody has read in a decade.</li>
+  <li><strong>Classify each</strong> as Core, Supporting, or Generic.</li>
+  <li><strong>Prioritize migration</strong> based on type:</li>
+</ol>
+<table>
+<thead><tr><th>Priority</th><th>What</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>1st</td><td>Generic subdomains</td><td>Replace with SaaS/products. Quickest ROI. Zero competitive loss. If your mainframe handles authentication, replace it with Okta — done in weeks, not months.</td></tr>
+<tr><td>2nd</td><td>Core domains</td><td>Modernize carefully. This is where you invest engineering. Extract into well-modeled bounded contexts. This takes the longest but delivers the most strategic value.</td></tr>
+<tr><td>3rd</td><td>Supporting subdomains</td><td>Migrate when convenient. Often last because they work and don't differentiate. If the employee onboarding workflow works, it can stay on the mainframe until you have capacity.</td></tr>
+</tbody></table>
+<blockquote>The mainframe is often a Big Ball of Mud containing all three types mashed together. Subdomain classification tells you <strong>what to peel off first and how to fund it</strong>. It also provides the business justification: "We are replacing the authentication module with Okta (generic) while extracting and re-investing in our underwriting engine (core)."</blockquote>
+
+        <aside class="notes">When facing a mainframe with 40 years of accumulated logic: Inventory capabilities — list everything the mainframe does. Involve business stakeholders; the code alone cannot tell you what matters. Often the most critical logic is embedded in JCL job schedules and COBOL paragraphs that nobody has read in a decade. Classify each as Core, Supporting, or Generic. Prioritize migration based on type: The mainframe is often a Big Ball of Mud containing all three types mashed together. Subdomain classification tells you what to peel off first and how to fund it. It also provides the business justification: &quot;We are replacing the authentication module with Okta (generic) while extracting and re-investing in our underwriting engine (core).&quot;</aside>
+      </section>
+
+      <section>
+        <h2>Subdomain-to-Bounded-Context Alignment</h2>
+        <div class="mermaid">
+flowchart TD
+    subgraph Problem[Problem Space]
+        SD1[Core: Underwriting]
+        SD2[Supporting: Document Gen]
+        SD3[Generic: Auth]
+    end
+    subgraph Solution[Solution Space]
+        BC1[Underwriting Context]
+        BC2[Document Context]
+        BC3[Identity Context ← Okta]
+    end
+    SD1 --> BC1
+    SD2 --> BC2
+    SD3 --> BC3
+</div>
+
+        <aside class="notes">This slide covers: Subdomain-to-Bounded-Context Alignment</aside>
+      </section>
+
+      <section>
+        <p>A well-aligned system has 1:1 mapping. A legacy system typically has N subdomains crammed into 1 monolithic context — that's the first thing you fix. The modernization journey is essentially about decomposing that single monolithic context into properly aligned bounded contexts, each matching its subdomain.</p>
+
+        <aside class="notes">A well-aligned system has 1:1 mapping. A legacy system typically has N subdomains crammed into 1 monolithic context — that's the first thing you fix. The modernization journey is essentially about decomposing that single monolithic context into properly aligned bounded contexts, each matching its subdomain.</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Subdomains are problem-space partitions; bounded contexts are solution-space partitions.</li>
+  <li>Three types: Core (build and invest), Supporting (build adequately), Generic (buy/adopt).</li>
+  <li>Core domain = competitive advantage. Put your best people here.</li>
+  <li>Generic subdomains should never be custom-built. Every hour spent on custom auth is an hour not spent on your core domain.</li>
+  <li>For legacy modernization: classify first, then migrate generic (quick wins), then core (high value), then supporting (low urgency).</li>
+  <li>If you can't identify your core domain, you don't understand your business well enough to decompose anything.</li>
+</ul>
+
+        <aside class="notes">Subdomains are problem-space partitions; bounded contexts are solution-space partitions. Three types: Core (build and invest), Supporting (build adequately), Generic (buy/adopt). Core domain = competitive advantage. Put your best people here. Generic subdomains should never be custom-built. Every hour spent on custom auth is an hour not spent on your core domain. For legacy modernization: classify first, then migrate generic (quick wins), then core (high value), then supporting (low urgency). If you can't identify your core domain, you don't understand your business well enough to decompose anything.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/07-ddd-subdomains-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

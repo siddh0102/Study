@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>13 - Avoiding Fallback in Distributed Systems</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>13 - Avoiding Fallback in Distributed Systems</h1>
+        <p style="font-size:0.7em;color:#8b949e;">AWS Builders' Library — <em>Avoiding fallback in distributed systems</em> (Jacob Gabrielson)</p>
+        <aside class="notes">This lesson covers: 13 - Avoiding Fallback in Distributed Systems. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> AWS Builders' Library — <em>Avoiding fallback in distributed systems</em> (Jacob Gabrielson)</blockquote>
+
+        <aside class="notes">Source: AWS Builders' Library — Avoiding fallback in distributed systems (Jacob Gabrielson)</aside>
+      </section>
+
+      <section>
+        <h2>The Counter-Intuitive Claim</h2>
+        <blockquote><em>"Fallback strategies usually do more harm than good."</em></blockquote>
+<p>This contradicts engineers' instinct. We're trained to think "always have a Plan B." The article makes a strong case that the <em>cure</em> (a fallback path) often causes the outage. The reasoning: a code path that only executes during failures is, by definition, the least-tested code in your system — and it runs under the worst possible conditions.</p>
+
+        <aside class="notes">&quot;Fallback strategies usually do more harm than good.&quot; This contradicts engineers' instinct. We're trained to think &quot;always have a Plan B.&quot; The article makes a strong case that the cure (a fallback path) often causes the outage. The reasoning: a code path that only executes during failures is, by definition, the least-tested code in your system — and it runs under the worst possible conditions.</aside>
+      </section>
+
+      <section>
+        <h2>What &quot;Fallback&quot; Means</h2>
+        <p>When the primary mechanism fails, switch to a different mechanism with different characteristics — typically simpler, cheaper, or with degraded data. A fallback is not a retry (same path, try again) — it's a fundamentally different execution path that activates only when the primary path fails.</p>
+<div class="mermaid">
+flowchart LR
+    Req[Request] --> P[Primary path]
+    P -- fails --> F[Fallback path]
+    F --> Result[Degraded response]
+</div>
+<p><strong>Examples:</strong></p>
+<ul>
+  <li>Cache miss → query DB directly. (The "fallback" here is bypassing the cache.)</li>
+  <li>Recommendation service down → show generic recommendations. (Personalized path fails, use static data.)</li>
+  <li>Personalized homepage fails → show static homepage. (Dynamic rendering fails, serve pre-built HTML.)</li>
+</ul>
+
+        <aside class="notes">When the primary mechanism fails, switch to a different mechanism with different characteristics — typically simpler, cheaper, or with degraded data. A fallback is not a retry (same path, try again) — it's a fundamentally different execution path that activates only when the primary path fails. Examples: Cache miss → query DB directly. (The &quot;fallback&quot; here is bypassing the cache.) Recommendation service down → show generic recommendations. (Personalized path fails, use static data.) Personalized homepage fails → show static homepage. (Dynamic rendering fails, serve pre-built HTML.)</aside>
+      </section>
+
+      <section>
+        <h3>1. Untested Code Path</h3>
+        <p>The fallback only runs in the worst conditions. By definition, you rarely exercise it. Bugs lie dormant for months. When the fallback finally fires, it encounters edge cases nobody thought about because nobody ever tested it under production-scale failure conditions.</p>
+<p>The author's vivid example:</p>
+<blockquote>Amazon retail, 2001. The cache layer failed. Servers fell back to the database. The database, sized for cached load, was overwhelmed. <strong>A partial outage became a full-site outage</strong> — including fulfillment centers worldwide.</blockquote>
+<p>The fallback turned a contained failure into a catastrophe. The cache normally absorbed 99% of reads. When it disappeared, the database received 100x its designed load and collapsed — taking everything down.</p>
+
+        <aside class="notes">The fallback only runs in the worst conditions. By definition, you rarely exercise it. Bugs lie dormant for months. When the fallback finally fires, it encounters edge cases nobody thought about because nobody ever tested it under production-scale failure conditions. The author's vivid example: Amazon retail, 2001. The cache layer failed. Servers fell back to the database. The database, sized for cached load, was overwhelmed. A partial outage became a full-site outage — including fulfillment centers worldwide. The fallback turned a contained failure into a catastrophe. The cache normally absorbed 99% of reads. When it disappeared, the database received 100x its designed load and collapsed — taking everything down.</aside>
+      </section>
+
+      <section>
+        <h3>2. Failure Modes That Are Hard to Replicate</h3>
+        <div class="mermaid">
+flowchart LR
+    Test[Test environment<br/>can't replicate overload] -. "should work" .-> Prod
+    Prod[Production failure<br/>fallback fires] --> Mystery[Untested behavior]
+</div>
+<p>You cannot reliably reproduce the conditions under which the fallback runs. A test environment with 1/100th of production traffic can't simulate the thundering herd that triggers the fallback. So the fallback remains untested in the only conditions where it matters — at scale, under stress, with cascading failures.</p>
+
+        <aside class="notes">You cannot reliably reproduce the conditions under which the fallback runs. A test environment with 1/100th of production traffic can't simulate the thundering herd that triggers the fallback. So the fallback remains untested in the only conditions where it matters — at scale, under stress, with cascading failures.</aside>
+      </section>
+
+      <section>
+        <h3>3. Latent Bugs</h3>
+        <p>Fallback code goes years without running. Original engineers move on. When the fallback finally fires, nobody remembers what it does or why. Dependencies it relies on may have been deprecated, schemas it expects may have changed, or services it calls may no longer exist.</p>
+
+        <aside class="notes">Fallback code goes years without running. Original engineers move on. When the fallback finally fires, nobody remembers what it does or why. Dependencies it relies on may have been deprecated, schemas it expects may have changed, or services it calls may no longer exist.</aside>
+      </section>
+
+      <section>
+        <h3>4. Unpredictable Load Pattern Shift</h3>
+        <p>A fallback often shifts the system's load characteristics in ways that break capacity planning:</p>
+<ul>
+  <li>CPU-bound becomes I/O-bound. The cache was fast in-memory access; the fallback hits disk.</li>
+  <li>Cached fast reads become slow DB queries. Latency jumps 100x, so connections are held 100x longer.</li>
+  <li>Async path becomes synchronous. What was fire-and-forget now blocks on a response.</li>
+</ul>
+<p>Capacity planning breaks. Things that were not bottlenecks become bottlenecks. Connection pools sized for 5ms queries can't handle 500ms queries — they exhaust immediately.</p>
+
+        <aside class="notes">A fallback often shifts the system's load characteristics in ways that break capacity planning: CPU-bound becomes I/O-bound. The cache was fast in-memory access; the fallback hits disk. Cached fast reads become slow DB queries. Latency jumps 100x, so connections are held 100x longer. Async path becomes synchronous. What was fire-and-forget now blocks on a response. Capacity planning breaks. Things that were not bottlenecks become bottlenecks. Connection pools sized for 5ms queries can't handle 500ms queries — they exhaust immediately.</aside>
+      </section>
+
+      <section>
+        <h2>When Fallbacks ARE Acceptable</h2>
+        <p>Single-process applications can sometimes get away with fallbacks because of <strong>shared fate</strong>:</p>
+<div class="mermaid">
+flowchart LR
+    A[App] --> M[malloc fails]
+    M --> Crash[whole process dies]
+    style Crash stroke:green
+</div>
+<blockquote><em>"If malloc fails, the machine is probably out of memory anyway. Crashing the process is a reasonable response."</em></blockquote>
+<p>In a single process, if something goes fundamentally wrong, everything dies together — there's no blast radius beyond that one process. The "fallback" (crash and restart) is well-tested because it happens all the time.</p>
+<p>But distributed services don't share fate with their callers. Their failure can take many other systems down. The shared-fate logic doesn't apply — a fallback in one service can create cascading failures across dozens of dependent services.</p>
+
+        <aside class="notes">Single-process applications can sometimes get away with fallbacks because of shared fate: &quot;If malloc fails, the machine is probably out of memory anyway. Crashing the process is a reasonable response.&quot; In a single process, if something goes fundamentally wrong, everything dies together — there's no blast radius beyond that one process. The &quot;fallback&quot; (crash and restart) is well-tested because it happens all the time. But distributed services don't share fate with their callers. Their failure can take many other systems down. The shared-fate logic doesn't apply — a fallback in one service can create cascading failures across dozens of dependent services.</aside>
+      </section>
+
+      <section>
+        <h3>1. Improve the Primary System</h3>
+        <p>Make the primary path so reliable that fallback isn't needed. Adds operational rigor: redundancy, sharding, circuit breakers, capacity headroom, retries with bounded backoff. Instead of building a Plan B, invest that engineering effort into making Plan A bulletproof.</p>
+
+        <aside class="notes">Make the primary path so reliable that fallback isn't needed. Adds operational rigor: redundancy, sharding, circuit breakers, capacity headroom, retries with bounded backoff. Instead of building a Plan B, invest that engineering effort into making Plan A bulletproof.</aside>
+      </section>
+
+      <section>
+        <h3>2. Let Callers Handle Errors</h3>
+        <p>If you fail, <strong>fail fast and clearly</strong>. Let the caller decide how to react (retry with idempotency key, show error to user, queue for later). This is dramatically simpler than embedded fallbacks. The caller has more context about what's appropriate — maybe they'll show a "temporarily unavailable" message, maybe they'll try a different service, maybe they'll queue the request for later.</p>
+<div class="mermaid">
+flowchart LR
+    Caller -- "503 + Retry-After" --> Service
+    Caller -- decides how to handle --> X[retry / queue / show error / shed]
+</div>
+
+        <aside class="notes">If you fail, fail fast and clearly. Let the caller decide how to react (retry with idempotency key, show error to user, queue for later). This is dramatically simpler than embedded fallbacks. The caller has more context about what's appropriate — maybe they'll show a &quot;temporarily unavailable&quot; message, maybe they'll try a different service, maybe they'll queue the request for later.</aside>
+      </section>
+
+      <section>
+        <h3>3. Push Data Proactively</h3>
+        <p>Don't make a remote call at request time. Have the dependency push its data to you ahead of time. This eliminates the failure mode entirely — there is no remote call to fail.</p>
+<div class="mermaid">
+flowchart LR
+    Dep[Reference data service] -- daily push --> S3[(S3 cache)]
+    Service -- "read from S3" --> S3
+</div>
+<p>Now there's no remote call to fail. If the push fails, you have <strong>stale but valid</strong> local data. The worst case is slightly stale data, not a complete failure — and stale data is often perfectly acceptable for reference data that changes slowly.</p>
+
+        <aside class="notes">Don't make a remote call at request time. Have the dependency push its data to you ahead of time. This eliminates the failure mode entirely — there is no remote call to fail. Now there's no remote call to fail. If the push fails, you have stale but valid local data. The worst case is slightly stale data, not a complete failure — and stale data is often perfectly acceptable for reference data that changes slowly.</aside>
+      </section>
+
+      <section>
+        <h3>4. Convert Fallback to Primary (Failover with Always-Live Paths)</h3>
+        <p>If you must have two paths, <strong>exercise both continuously</strong> in production. Both paths run all the time with real traffic, so neither is "untested emergency code."</p>
+<div class="mermaid">
+flowchart LR
+    Traffic --> Both[10% → Path A<br/>10% → Path B<br/>80% → Path A]
+</div>
+<p>Both paths run all the time, so when you fail over, you're using a path you've actually tested under real load. You know its performance characteristics, its failure modes, and its capacity limits — because you've been observing them continuously.</p>
+
+        <aside class="notes">If you must have two paths, exercise both continuously in production. Both paths run all the time with real traffic, so neither is &quot;untested emergency code.&quot; Both paths run all the time, so when you fail over, you're using a path you've actually tested under real load. You know its performance characteristics, its failure modes, and its capacity limits — because you've been observing them continuously.</aside>
+      </section>
+
+      <section>
+        <h3>5. Monitor Retry Rate</h3>
+        <p>Hidden retries can become an undocumented fallback. If your service quietly retries downstreams, the retry rate <strong>is</strong> the fallback path. A spike in retries means your system is silently operating in "degraded mode" — and nobody may notice until the retry budget is exhausted and failures become visible.</p>
+
+        <aside class="notes">Hidden retries can become an undocumented fallback. If your service quietly retries downstreams, the retry rate is the fallback path. A spike in retries means your system is silently operating in &quot;degraded mode&quot; — and nobody may notice until the retry budget is exhausted and failures become visible.</aside>
+      </section>
+
+      <section>
+        <h2>The Decision Frame</h2>
+        <div class="mermaid">
+flowchart TD
+    Q1{Could we just<br/>fail clearly?} -- yes --> A[Do that]
+    Q1 -- no --> Q2{Can we serve<br/>from pushed data?} -- yes --> B[Push-based fallback]
+    Q2 -- no --> Q3{Can both paths run<br/>continuously?} -- yes --> C[Failover with always-live paths]
+    Q3 -- no --> D[Reconsider the design]
+</div>
+<blockquote>The article's thesis: <strong>prefer code paths that run continuously over rarely-triggered emergency modes.</strong> The safest fallback is no fallback at all. The second-safest fallback is one that runs 10% of your traffic every day.</blockquote>
+
+        <aside class="notes">The article's thesis: prefer code paths that run continuously over rarely-triggered emergency modes. The safest fallback is no fallback at all. The second-safest fallback is one that runs 10% of your traffic every day.</aside>
+      </section>
+
+      <section>
+        <h2>Pitfalls Specific to Modernization</h2>
+        <p>Building a "fallback to the legacy mainframe" path is a classic temptation during cloud migration:</p>
+<div class="mermaid">
+flowchart LR
+    Cloud[Cloud service] -- normally --> CloudDB[(Cloud DB)]
+    Cloud -- "fallback when cloud fails" --> Mainframe[(Mainframe)]
+    style Mainframe stroke:red
+</div>
+<p>Almost always wrong:</p>
+<ul>
+  <li>Mainframe is not sized for cloud-traffic spikes. If the cloud normally handles 10,000 RPS and you fall back to the mainframe, the mainframe — sized for its own steady-state load — receives a traffic surge it was never designed for.</li>
+  <li>Code paths are rarely exercised — broken at the worst time. The fallback path hasn't been used in 6 months; during that time, the mainframe API changed, network routes were updated, and authentication tokens expired.</li>
+  <li>Data may have already diverged. If the cloud DB has been processing writes independently, falling back to the mainframe means serving stale or conflicting data.</li>
+  <li>Compounds two systems' failure modes. Now you're coupling the availability of BOTH systems — a failure in either one affects your users.</li>
+</ul>
+<p><strong>Better:</strong> make the cloud system reliable on its own. The mainframe is a last-resort migration source, not a hot standby.</p>
+
+        <aside class="notes">Building a &quot;fallback to the legacy mainframe&quot; path is a classic temptation during cloud migration: Almost always wrong: Mainframe is not sized for cloud-traffic spikes. If the cloud normally handles 10,000 RPS and you fall back to the mainframe, the mainframe — sized for its own steady-state load — receives a traffic surge it was never designed for. Code paths are rarely exercised — broken at the worst time. The fallback path hasn't been used in 6 months; during that time, the mainframe API changed, network routes were updated, and authentication tokens expired. Data may have already diverged. If the cloud DB has been processing writes independently, falling back to the mainframe means serving stale or conflicting data. Compounds two systems' failure modes. Now you're coupling the availabi...</aside>
+      </section>
+
+      <section>
+        <h2>Quick Heuristics</h2>
+        <ul>
+  <li><strong>Don't add a fallback unless you've exercised it weekly in production.</strong> If you can't test it regularly under realistic conditions, it's not a safety net — it's a liability.</li>
+  <li><strong>The most reliable fallback is no fallback</strong> — fast failure with a well-defined error. The fewer code paths, the fewer untested edge cases.</li>
+  <li><strong>Treat fallback paths as primary paths</strong> if you must have them. Run real traffic through them continuously.</li>
+  <li><strong>Quiet retries are fallbacks in disguise.</strong> Monitor them. A retry that always succeeds on the second attempt is an undocumented fallback to "try again after a brief delay."</li>
+</ul>
+
+        <aside class="notes">Don't add a fallback unless you've exercised it weekly in production. If you can't test it regularly under realistic conditions, it's not a safety net — it's a liability. The most reliable fallback is no fallback — fast failure with a well-defined error. The fewer code paths, the fewer untested edge cases. Treat fallback paths as primary paths if you must have them. Run real traffic through them continuously. Quiet retries are fallbacks in disguise. Monitor them. A retry that always succeeds on the second attempt is an undocumented fallback to &quot;try again after a brief delay.&quot;</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/13-fallback-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

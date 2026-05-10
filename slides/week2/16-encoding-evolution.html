@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>16 - Encoding and Evolution</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>16 - Encoding and Evolution</h1>
+        <p style="font-size:0.7em;color:#8b949e;">Martin Kleppmann, <em>Designing Data-Intensive Applications</em> (O'Reilly, 2017), Ch 4 — "Encoding and Evolution"</p>
+        <aside class="notes">This lesson covers: 16 - Encoding and Evolution. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> Martin Kleppmann, <em>Designing Data-Intensive Applications</em> (O'Reilly, 2017), Ch 4 — "Encoding and Evolution"</blockquote>
+
+        <aside class="notes">Source: Martin Kleppmann, Designing Data-Intensive Applications (O'Reilly, 2017), Ch 4 — &quot;Encoding and Evolution&quot;</aside>
+      </section>
+
+      <section>
+        <h2>The Problem: Data Outlives Code</h2>
+        <p>Applications change over time, but you can never deploy all at once:</p>
+<ul>
+  <li><strong>Rolling deployments</strong> mean old and new code run simultaneously for minutes to days. During a deploy, some nodes run v2 while others still run v1 — they must all work with the same data.</li>
+  <li><strong>Databases</strong> store data written by older code versions indefinitely. A row written by v1 last year must be readable by v5 today.</li>
+  <li><strong>Clients</strong> (mobile, desktop) may never upgrade. Users on old app versions continue sending requests in old formats for years.</li>
+</ul>
+<p>You need two guarantees:</p>
+<table>
+<thead><tr><th>Guarantee</th><th>Direction</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><strong>Backward compatibility</strong></td><td>New code reads old data</td><td>You wrote it last year; you must still read it today. This is the easier direction because you know what old formats look like.</td></tr>
+<tr><td><strong>Forward compatibility</strong></td><td>Old code reads new data</td><td>A node you haven't upgraded yet receives data from a node you already upgraded. This is harder — old code must gracefully handle fields and structures it has never seen.</td></tr>
+</tbody></table>
+<p>Backward is usually easy (you know what came before). Forward is harder — old code must <strong>ignore unknown fields</strong> gracefully. The critical design principle: when encountering unknown fields, preserve them rather than dropping them. Otherwise, a read-modify-write cycle through old code silently destroys new fields.</p>
+
+        <aside class="notes">Applications change over time, but you can never deploy all at once: Rolling deployments mean old and new code run simultaneously for minutes to days. During a deploy, some nodes run v2 while others still run v1 — they must all work with the same data. Databases store data written by older code versions indefinitely. A row written by v1 last year must be readable by v5 today. Clients (mobile, desktop) may never upgrade. Users on old app versions continue sending requests in old formats for years. You need two guarantees: Backward is usually easy (you know what came before). Forward is harder — old code must ignore unknown fields gracefully. The critical design principle: when encountering unknown fields, preserve them rather than dropping them. Otherwise, a read-modify-write cycle through ...</aside>
+      </section>
+
+      <section>
+        <h3>Language-Specific Serialization (Java `Serializable`, Python `pickle`, Ruby `Marshal`)</h3>
+        <p><strong>Why they're bad:</strong></p>
+<ul>
+  <li>Tied to one language — locks you into that runtime forever. If you serialize to Java's format, only Java can read it. You cannot introduce a Go or Python service later.</li>
+  <li>Security risk — deserialization can execute arbitrary code. Python pickle and Java deserialization have been sources of major remote code execution vulnerabilities.</li>
+  <li>No versioning support — schema evolution is an afterthought. There's no clean way to add or remove fields without breaking existing serialized data.</li>
+  <li>Poor performance (Java serialization is notoriously slow). Often 10-100x slower than purpose-built formats.</li>
+</ul>
+<p><strong>Rule: never use these for data that crosses process boundaries or persists to disk.</strong> They're acceptable only for ephemeral in-process state (session caches, temporary memoization) where no other system will ever need to read the data.</p>
+
+        <aside class="notes">Why they're bad: Tied to one language — locks you into that runtime forever. If you serialize to Java's format, only Java can read it. You cannot introduce a Go or Python service later. Security risk — deserialization can execute arbitrary code. Python pickle and Java deserialization have been sources of major remote code execution vulnerabilities. No versioning support — schema evolution is an afterthought. There's no clean way to add or remove fields without breaking existing serialized data. Poor performance (Java serialization is notoriously slow). Often 10-100x slower than purpose-built formats. Rule: never use these for data that crosses process boundaries or persists to disk. They're acceptable only for ephemeral in-process state (session caches, temporary memoization) where no othe...</aside>
+      </section>
+
+      <section>
+        <h3>JSON / XML</h3>
+        <table>
+<thead><tr><th>Property</th><th>JSON</th><th>XML</th></tr></thead>
+<tbody>
+<tr><td>Human-readable</td><td>Yes</td><td>Yes (verbose)</td></tr>
+<tr><td>Schema enforcement</td><td>Optional (JSON Schema)</td><td>Optional (XSD/DTD)</td></tr>
+<tr><td>Number handling</td><td>No int vs float distinction; precision loss for large ints</td><td>String-typed; schema defines types</td></tr>
+<tr><td>Binary support</td><td>Base64 hack (30% size inflation)</td><td>Base64 or MTOM</td></tr>
+<tr><td>Widespread</td><td>Universal</td><td>Universal (declining)</td></tr>
+</tbody></table>
+<p>Good for external APIs and config. Weak typing means schema-on-read — the reader infers types. JSON's lack of integer/float distinction means a 64-bit integer like <code>9007199254740993</code> loses precision when parsed by JavaScript (which uses 64-bit floats internally). This has caused real production bugs in financial systems.</p>
+
+        <aside class="notes">Good for external APIs and config. Weak typing means schema-on-read — the reader infers types. JSON's lack of integer/float distinction means a 64-bit integer like 9007199254740993 loses precision when parsed by JavaScript (which uses 64-bit floats internally). This has caused real production bugs in financial systems.</aside>
+      </section>
+
+      <section>
+        <h3>Binary Formats: Thrift, Protocol Buffers, Avro</h3>
+        <p>All three: compact encoding, explicit schema, code generation, cross-language support. They achieve 5-10x smaller payloads than JSON by using binary encoding and removing field names from the wire format (replaced by numeric identifiers or schema-based resolution).</p>
+<div class="mermaid">
+flowchart LR
+    subgraph "Schema-based Binary Formats"
+        T[Thrift<br/>Facebook, 2007]
+        P[Protocol Buffers<br/>Google, 2008]
+        A[Avro<br/>Apache, 2009]
+    end
+    T --> |"field tags in schema"| Compact[Compact on wire]
+    P --> |"field numbers in schema"| Compact
+    A --> |"writer's schema separate"| Compact
+</div>
+<table>
+<thead><tr><th>Feature</th><th>Thrift</th><th>Protocol Buffers</th><th>Avro</th></tr></thead>
+<tbody>
+<tr><td>Field identification</td><td>Field tags (numbers)</td><td>Field numbers</td><td>Field names (resolved via schema)</td></tr>
+<tr><td>Schema in data?</td><td>No (tags only)</td><td>No (numbers only)</td><td>No — schema shipped separately</td></tr>
+<tr><td>Required/optional</td><td>Explicit <code>required</code>/<code>optional</code></td><td><code>optional</code>/<code>repeated</code> (proto2); all optional (proto3)</td><td>Union with <code>null</code> for optional</td></tr>
+<tr><td>Schema resolution</td><td>Tag-based</td><td>Number-based</td><td>Writer's schema + reader's schema</td></tr>
+<tr><td>Best fit</td><td>RPC between internal services</td><td>RPC, mobile APIs, gRPC</td><td>Data files, Hadoop pipelines, CDC</td></tr>
+</tbody></table>
+
+        <aside class="notes">All three: compact encoding, explicit schema, code generation, cross-language support. They achieve 5-10x smaller payloads than JSON by using binary encoding and removing field names from the wire format (replaced by numeric identifiers or schema-based resolution).</aside>
+      </section>
+
+      <section>
+        <h3>Binary Formats: Thrift, Protocol Buffers, Avro (cont.)</h3>
+        <p>The key architectural difference: Thrift and Protobuf embed numeric field IDs in the data itself (each field is prefixed with its number), while Avro relies on matching positions between the writer's and reader's schemas. This makes Avro more flexible for dynamic schema generation but requires schema management infrastructure.</p>
+
+        <aside class="notes">The key architectural difference: Thrift and Protobuf embed numeric field IDs in the data itself (each field is prefixed with its number), while Avro relies on matching positions between the writer's and reader's schemas. This makes Avro more flexible for dynamic schema generation but requires schema management infrastructure.</aside>
+      </section>
+
+      <section>
+        <h3>Protocol Buffers</h3>
+        <div class="mermaid">
+flowchart TD
+    Add[Add a new field] --> Opt[Must be optional or repeated]
+    Add --> NewTag[Assign a new, unused field number]
+    Remove[Remove a field] --> Never[Never reuse its field number]
+    Remove --> Never2[Never mark existing field required]
+    Rename[Rename a field] --> Safe[Safe — wire format uses numbers, not names]
+</div>
+<p><strong>Rules:</strong></p>
+<ol>
+  <li>New fields <strong>must be optional</strong> (or have a default) — old code ignores unknown tags. When old code encounters a field number it doesn't recognize, it skips over it. If the new field were required, old code would fail validation.</li>
+  <li><strong>Never reuse a field number</strong> — old data in the wild still carries that tag. If you delete field 7 and later add a new field 7, old messages with the original field 7 will be misinterpreted as the new field.</li>
+  <li>Never change a field's type in incompatible ways (int32 → int64 is safe; int → string is not). Numeric widening works (the bits are compatible); changing the interpretation of bytes does not.</li>
+  <li>Removing a field: mark as <code>reserved</code> so no one accidentally reuses the number. The <code>reserved</code> keyword makes the compiler reject attempts to use retired field numbers.</li>
+</ol>
+
+        <aside class="notes">Rules: New fields must be optional (or have a default) — old code ignores unknown tags. When old code encounters a field number it doesn't recognize, it skips over it. If the new field were required, old code would fail validation. Never reuse a field number — old data in the wild still carries that tag. If you delete field 7 and later add a new field 7, old messages with the original field 7 will be misinterpreted as the new field. Never change a field's type in incompatible ways (int32 → int64 is safe; int → string is not). Numeric widening works (the bits are compatible); changing the interpretation of bytes does not. Removing a field: mark as reserved so no one accidentally reuses the number. The reserved keyword makes the compiler reject attempts to use retired field numbers.</aside>
+      </section>
+
+      <section>
+        <h3>Thrift</h3>
+        <p>Same approach as Protobuf — field tags are the stable identifier. Same rules: add optional, never reuse tags. The wire format encodes <code>(field_number, type, value)</code> tuples, so field numbers are the permanent identity of each field.</p>
+
+        <aside class="notes">Same approach as Protobuf — field tags are the stable identifier. Same rules: add optional, never reuse tags. The wire format encodes (field_number, type, value) tuples, so field numbers are the permanent identity of each field.</aside>
+      </section>
+
+      <section>
+        <h3>Avro</h3>
+        <p>Different model entirely. Avro doesn't use field numbers at all — it relies on matching field names between two schemas.</p>
+<div class="mermaid">
+flowchart LR
+    W[Writer's Schema<br/>used when data was written] --> Data[Encoded data<br/>no field tags on wire]
+    R[Reader's Schema<br/>used when data is read] --> Resolver[Schema Resolution]
+    Data --> Resolver
+    Resolver --> Output[Decoded record]
+</div>
+<p><strong>How it works:</strong></p>
+<ul>
+  <li>Writer writes with its schema at the time. Reader reads with its (possibly different) schema.</li>
+  <li>Avro library <strong>resolves</strong> mismatches: matches fields by name, fills defaults for missing fields, ignores extra fields. The library literally walks both schemas side by side, aligning fields by name.</li>
+  <li>No field numbers — adding/removing fields identified purely by name + defaults. This means you can add a field with a default value, and old data (which lacks that field) will get the default. You can remove a field (as long as it has a default), and new code reading old data simply ignores the removed field.</li>
+</ul>
+<p><strong>Schema Registry</strong> pattern: store schemas by ID; each record carries a schema-ID header. The registry is the source of truth for evolution. When a consumer reads a record, it fetches the writer's schema from the registry (by the ID embedded in the record header) and uses it alongside its own reader's schema for resolution.</p>
+
+        <aside class="notes">Different model entirely. Avro doesn't use field numbers at all — it relies on matching field names between two schemas. How it works: Writer writes with its schema at the time. Reader reads with its (possibly different) schema. Avro library resolves mismatches: matches fields by name, fills defaults for missing fields, ignores extra fields. The library literally walks both schemas side by side, aligning fields by name. No field numbers — adding/removing fields identified purely by name + defaults. This means you can add a field with a default value, and old data (which lacks that field) will get the default. You can remove a field (as long as it has a default), and new code reading old data simply ignores the removed field. Schema Registry pattern: store schemas by ID; each record carries...</aside>
+      </section>
+
+      <section>
+        <h3>Avro (cont.)</h3>
+        <p><strong>Why Avro suits data pipelines:</strong></p>
+<ul>
+  <li>A file of millions of records includes the schema <strong>once</strong> in the file header (efficient). Unlike Protobuf, where each message is self-contained, an Avro file stores schema metadata once and all records reference it — significant space savings for large files.</li>
+  <li>Dynamically-generated schemas (e.g., from a DB table definition) don't need manual field numbering. If your CDC tool generates an Avro schema from a PostgreSQL table, it uses column names directly — no need to manually assign stable integer IDs to each column.</li>
+</ul>
+
+        <aside class="notes">Why Avro suits data pipelines: A file of millions of records includes the schema once in the file header (efficient). Unlike Protobuf, where each message is self-contained, an Avro file stores schema metadata once and all records reference it — significant space savings for large files. Dynamically-generated schemas (e.g., from a DB table definition) don't need manual field numbering. If your CDC tool generates an Avro schema from a PostgreSQL table, it uses column names directly — no need to manually assign stable integer IDs to each column.</aside>
+      </section>
+
+      <section>
+        <h2>Dataflow Modes</h2>
+        <p>Data flows between systems in three ways, each with different compatibility requirements. Understanding which mode applies to your situation determines which compatibility direction matters most.</p>
+
+        <aside class="notes">Data flows between systems in three ways, each with different compatibility requirements. Understanding which mode applies to your situation determines which compatibility direction matters most.</aside>
+      </section>
+
+      <section>
+        <h3>Through Databases</h3>
+        <div class="mermaid">
+flowchart LR
+    OldCode[Old code v1] -->|writes| DB[(Database)]
+    NewCode[New code v2] -->|writes| DB
+    OldCode -->|reads| DB
+    NewCode -->|reads| DB
+</div>
+<ul>
+  <li>New code must read old rows (backward compat) — always true. Your v2 code will encounter rows written months ago by v1.</li>
+  <li>Old code may read rows written by new code (forward compat) — happens during rollbacks or when old replicas lag. If you roll back a deployment, the rolled-back v1 code now sees rows written by v2.</li>
+  <li><strong>Danger:</strong> old code reads a new-format row, ignores unknown fields, then writes it back — <strong>silently drops the new fields</strong>. This is a real production data-loss vector. A v1 node reads a row (ignoring the new <code>email_verified</code> field added by v2), modifies the <code>name</code> field, and writes the row back — the <code>email_verified</code> field is gone. Prevent this by designing schemas where old code preserves unknown fields during read-modify-write.</li>
+</ul>
+
+        <aside class="notes">New code must read old rows (backward compat) — always true. Your v2 code will encounter rows written months ago by v1. Old code may read rows written by new code (forward compat) — happens during rollbacks or when old replicas lag. If you roll back a deployment, the rolled-back v1 code now sees rows written by v2. Danger: old code reads a new-format row, ignores unknown fields, then writes it back — silently drops the new fields. This is a real production data-loss vector. A v1 node reads a row (ignoring the new email_verified field added by v2), modifies the name field, and writes the row back — the email_verified field is gone. Prevent this by designing schemas where old code preserves unknown fields during read-modify-write.</aside>
+      </section>
+
+      <section>
+        <h3>Through Service Calls (REST / RPC)</h3>
+        <div class="mermaid">
+flowchart LR
+    Client[Client v1] -->|request| Server[Server v2]
+    Server -->|response| Client
+</div>
+<ul>
+  <li>Server is usually upgraded first → backward compat on requests is key. The server must handle requests from clients still using the old format.</li>
+  <li>Client may be old → forward compat on responses matters. The server sends a response with new fields; the old client must not crash when it sees them.</li>
+  <li>REST: content negotiation, versioned URLs (<code>/v1/</code>, <code>/v2/</code>). URL versioning is explicit; content negotiation (Accept headers) is more flexible but harder to implement.</li>
+  <li>RPC (gRPC / Thrift): schema evolution happens via protobuf/thrift schema rules. Service definitions are versioned.</li>
+</ul>
+<p><strong>RPC vs REST realities:</strong></p>
+<table>
+<thead><tr><th>Property</th><th>REST/HTTP</th><th>RPC (gRPC, Thrift)</th></tr></thead>
+<tbody>
+<tr><td>Coupling</td><td>Loose — any HTTP client works</td><td>Tighter (generated stubs must match)</td></tr>
+<tr><td>Discoverability</td><td>URLs, HATEOAS, OpenAPI docs</td><td>Service definition files shared out-of-band</td></tr>
+<tr><td>Evolution</td><td>URL versioning, content-type negotiation</td><td>Schema evolution rules (field numbers)</td></tr>
+<tr><td>Network assumption</td><td>Treats network as unreliable (HTTP semantics)</td><td>Often hides network (dangerous — makes remote calls look like local calls)</td></tr>
+<tr><td>Debugging</td><td>curl-friendly — inspect with any HTTP tool</td><td>Needs tooling — binary payloads aren't human-readable</td></tr>
+</tbody></table>
+
+        <aside class="notes">Server is usually upgraded first → backward compat on requests is key. The server must handle requests from clients still using the old format. Client may be old → forward compat on responses matters. The server sends a response with new fields; the old client must not crash when it sees them. REST: content negotiation, versioned URLs (/v1/, /v2/). URL versioning is explicit; content negotiation (Accept headers) is more flexible but harder to implement. RPC (gRPC / Thrift): schema evolution happens via protobuf/thrift schema rules. Service definitions are versioned. RPC vs REST realities:</aside>
+      </section>
+
+      <section>
+        <h3>Through Asynchronous Message Passing</h3>
+        <div class="mermaid">
+flowchart LR
+    Producer[Producer v2] -->|message| Broker[Message Broker<br/>Kafka / RabbitMQ]
+    Broker -->|message| ConsumerOld[Consumer v1]
+    Broker -->|message| ConsumerNew[Consumer v2]
+</div>
+<ul>
+  <li>Producer and consumer deploy independently — classic forward+backward compat scenario. The producer might be on v3 while some consumers are still on v1.</li>
+  <li>Messages may sit in the broker for hours/days — the format must be self-describing or schema-registered. A Kafka topic with 7-day retention means consumers might process messages written a week ago by a different code version.</li>
+  <li>Broker doesn't inspect message bodies — it's the consumer's job to handle schema versions. The broker treats messages as opaque bytes — all interpretation happens at the consumer.</li>
+  <li>Dead-letter queues accumulate messages in old formats — you must handle them during replay. A DLQ might contain messages from 6 months ago in a format you no longer support — plan for this during replay/reprocessing operations.</li>
+</ul>
+
+        <aside class="notes">Producer and consumer deploy independently — classic forward+backward compat scenario. The producer might be on v3 while some consumers are still on v1. Messages may sit in the broker for hours/days — the format must be self-describing or schema-registered. A Kafka topic with 7-day retention means consumers might process messages written a week ago by a different code version. Broker doesn't inspect message bodies — it's the consumer's job to handle schema versions. The broker treats messages as opaque bytes — all interpretation happens at the consumer. Dead-letter queues accumulate messages in old formats — you must handle them during replay. A DLQ might contain messages from 6 months ago in a format you no longer support — plan for this during replay/reprocessing operations.</aside>
+      </section>
+
+      <section>
+        <h3>COBOL Copybooks Are a Schema</h3>
+        <p>A COBOL copybook defines field names, positions, lengths, and types — it IS a schema, just a positional binary one. The COBOL record layout describes exactly where each field starts, how many bytes it occupies, and how to interpret those bytes (COMP-3 for packed decimal, PIC X for character, etc.). Migrating to Avro or Protobuf is a <strong>schema evolution problem</strong>, not a greenfield design.</p>
+<div class="mermaid">
+flowchart LR
+    CB[COBOL Copybook<br/>CUSTOMER-REC<br/>05 CUST-ID PIC 9(8)<br/>05 CUST-NAME PIC X(30)] --> Transform[Schema Mapping]
+    Transform --> Avro[Avro Schema<br/>customer_id: long<br/>customer_name: string]
+</div>
+<p>The mapping is mechanical: each COBOL field has a name, a type, and a position. Tools like Confluent's schema converters can automate much of this translation. The challenge is edge cases — COBOL packed decimal (COMP-3), redefined fields (REDEFINES), and implicit decimal positions (PIC 9(5)V99) need careful type mapping.</p>
+
+        <aside class="notes">A COBOL copybook defines field names, positions, lengths, and types — it IS a schema, just a positional binary one. The COBOL record layout describes exactly where each field starts, how many bytes it occupies, and how to interpret those bytes (COMP-3 for packed decimal, PIC X for character, etc.). Migrating to Avro or Protobuf is a schema evolution problem, not a greenfield design. The mapping is mechanical: each COBOL field has a name, a type, and a position. Tools like Confluent's schema converters can automate much of this translation. The challenge is edge cases — COBOL packed decimal (COMP-3), redefined fields (REDEFINES), and implicit decimal positions (PIC 9(5)V99) need careful type mapping.</aside>
+      </section>
+
+      <section>
+        <h3>Dual-Write / Strangler-Fig Phases</h3>
+        <p>During migration, both old (mainframe) and new (cloud) systems write and read the same data. This <strong>demands</strong> backward + forward compatibility:</p>
+<ul>
+  <li>New service writes enriched records → old mainframe code must not choke on unknown fields. If the new system adds <code>loyalty_tier</code> to a customer record that flows back to the mainframe, the COBOL program must ignore it.</li>
+  <li>Old mainframe still writes in legacy format → new service must read it. The cloud system receives records without the new fields and must handle their absence gracefully.</li>
+  <li>Schema evolution rules are not optional here — they're the safety net for the transition period. Without them, you face a choice between "break the mainframe" and "never add new fields" — both unacceptable.</li>
+</ul>
+
+        <aside class="notes">During migration, both old (mainframe) and new (cloud) systems write and read the same data. This demands backward + forward compatibility: New service writes enriched records → old mainframe code must not choke on unknown fields. If the new system adds loyalty_tier to a customer record that flows back to the mainframe, the COBOL program must ignore it. Old mainframe still writes in legacy format → new service must read it. The cloud system receives records without the new fields and must handle their absence gracefully. Schema evolution rules are not optional here — they're the safety net for the transition period. Without them, you face a choice between &quot;break the mainframe&quot; and &quot;never add new fields&quot; — both unacceptable.</aside>
+      </section>
+
+      <section>
+        <h3>CDC Pipelines and Schema Drift</h3>
+        <p>Change Data Capture streams (Debezium, Kafka Connect) continuously replicate DB changes. When the source schema changes (new column, type change):</p>
+<ul>
+  <li>The CDC pipeline must handle the schema drift without crashing. A new column appearing in the source DB should propagate as a schema evolution, not a pipeline failure.</li>
+  <li>Schema Registry (Confluent) enforces compatibility rules (BACKWARD, FORWARD, FULL) at the broker level. When a producer tries to register a new schema that breaks compatibility, the registry rejects it before any data is written.</li>
+  <li>Consumers can lag behind producers — forward compat is critical. A consumer processing events from last week encounters today's schema — it must handle unknown fields without failing.</li>
+</ul>
+
+        <aside class="notes">Change Data Capture streams (Debezium, Kafka Connect) continuously replicate DB changes. When the source schema changes (new column, type change): The CDC pipeline must handle the schema drift without crashing. A new column appearing in the source DB should propagate as a schema evolution, not a pipeline failure. Schema Registry (Confluent) enforces compatibility rules (BACKWARD, FORWARD, FULL) at the broker level. When a producer tries to register a new schema that breaks compatibility, the registry rejects it before any data is written. Consumers can lag behind producers — forward compat is critical. A consumer processing events from last week encounters today's schema — it must handle unknown fields without failing.</aside>
+      </section>
+
+      <section>
+        <h3>Service Extraction = New Contracts</h3>
+        <p>Extracting a service from a monolith means defining explicit API contracts. What was previously a function call (with implicit, compile-time-checked contracts) becomes a network call (with explicit, runtime-checked contracts).</p>
+<ul>
+  <li>Choose a format: Protobuf for internal RPC, JSON for external APIs, Avro for event streams. Each format excels in its niche.</li>
+  <li>Plan for evolution from day one — services evolve at different rates. The payments service might deploy 3 times a day while the reporting service deploys monthly.</li>
+  <li>The format choice determines how painful future changes will be. JSON is flexible but untyped; Protobuf is strict but requires field number management; Avro is dynamic but needs a registry.</li>
+</ul>
+<div class="mermaid">
+flowchart TD
+    Mono[Monolith<br/>internal calls = function calls<br/>no schema needed] --> Extract[Extract service]
+    Extract --> Contract[Explicit contract<br/>Protobuf / Avro / JSON]
+    Contract --> Evolve[Must evolve independently<br/>schema evolution rules apply]
+</div>
+
+        <aside class="notes">Extracting a service from a monolith means defining explicit API contracts. What was previously a function call (with implicit, compile-time-checked contracts) becomes a network call (with explicit, runtime-checked contracts). Choose a format: Protobuf for internal RPC, JSON for external APIs, Avro for event streams. Each format excels in its niche. Plan for evolution from day one — services evolve at different rates. The payments service might deploy 3 times a day while the reporting service deploys monthly. The format choice determines how painful future changes will be. JSON is flexible but untyped; Protobuf is strict but requires field number management; Avro is dynamic but needs a registry.</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li><strong>Data outlives code.</strong> Any encoding choice must support schema evolution or you'll hit a wall during deployments and migrations. The data you write today will be read by code that doesn't exist yet.</li>
+  <li><strong>Backward compat is table stakes; forward compat is what makes rolling deployments and CDC safe.</strong> If old code can't handle new data, you can never deploy incrementally — you need Big Bang releases.</li>
+  <li><strong>Language-native serialization is never acceptable</strong> for persistent or cross-service data. The convenience of <code>pickle.dumps()</code> is not worth the lock-in and security risk.</li>
+  <li><strong>Binary formats (Protobuf, Avro) give you compact encoding + enforceable evolution rules</strong> — JSON works for external APIs but lacks these guarantees. When you need to enforce "no breaking changes," schema-based formats provide compile-time and registry-time checks.</li>
+  <li><strong>Avro's writer/reader schema model</strong> maps naturally to CDC and data pipelines where producers and consumers evolve independently. The schema registry becomes the contract enforcement mechanism.</li>
+  <li><strong>COBOL copybooks → Avro/Protobuf is a schema migration</strong>, not a rewrite. Treat it as evolution, not revolution. The mental model is "we're translating from one schema language to another," not "we're designing from scratch."</li>
+  <li><strong>The three dataflow modes</strong> (DB, service calls, async messaging) each have different compat requirements — design for all three in a modernization program. A single encoding strategy won't fit all three; choose the right format for each dataflow mode.</li>
+</ul>
+
+        <aside class="notes">Data outlives code. Any encoding choice must support schema evolution or you'll hit a wall during deployments and migrations. The data you write today will be read by code that doesn't exist yet. Backward compat is table stakes; forward compat is what makes rolling deployments and CDC safe. If old code can't handle new data, you can never deploy incrementally — you need Big Bang releases. Language-native serialization is never acceptable for persistent or cross-service data. The convenience of pickle.dumps() is not worth the lock-in and security risk. Binary formats (Protobuf, Avro) give you compact encoding + enforceable evolution rules — JSON works for external APIs but lacks these guarantees. When you need to enforce &quot;no breaking changes,&quot; schema-based formats provide compile-time and r...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/16-encoding-evolution-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

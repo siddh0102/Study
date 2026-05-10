@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>10 - Event-Driven Architecture (EDA)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>10 - Event-Driven Architecture (EDA)</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 14</p>
+        <aside class="notes">This lesson covers: 10 - Event-Driven Architecture (EDA). Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 14</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 14</aside>
+      </section>
+
+      <section>
+        <h2>Core Idea</h2>
+        <p>Components react to <strong>events</strong> — facts that something happened — instead of being directly invoked. This is a fundamental shift in how components relate to each other.</p>
+<div class="mermaid">
+flowchart LR
+    P[Producer] -- emits event --> Bus[(Event Channel)]
+    Bus --> C1[Consumer A]
+    Bus --> C2[Consumer B]
+    Bus --> C3[Consumer C]
+</div>
+<p>Producers don't know consumers exist; consumers don't know who produced. Loose coupling at the <strong>temporal</strong>, <strong>structural</strong>, and <strong>referential</strong> levels.</p>
+<p>Three types of decoupling are achieved simultaneously. <strong>Temporal</strong>: the producer and consumer don't need to be running at the same time — the event channel buffers events. <strong>Structural</strong>: the producer doesn't import or reference consumer code. <strong>Referential</strong>: the producer doesn't hold a pointer or address to the consumer. This triple decoupling is what makes EDA so powerful for systems that need to evolve independently — adding a new consumer requires zero changes to the producer or any existing consumer.</p>
+
+        <aside class="notes">Components react to events — facts that something happened — instead of being directly invoked. This is a fundamental shift in how components relate to each other. Producers don't know consumers exist; consumers don't know who produced. Loose coupling at the temporal, structural, and referential levels. Three types of decoupling are achieved simultaneously. Temporal: the producer and consumer don't need to be running at the same time — the event channel buffers events. Structural: the producer doesn't import or reference consumer code. Referential: the producer doesn't hold a pointer or address to the consumer. This triple decoupling is what makes EDA so powerful for systems that need to evolve independently — adding a new consumer requires zero changes to the producer or any existing cons...</aside>
+      </section>
+
+      <section>
+        <h2>Two Topologies</h2>
+        <p>Event-driven architecture comes in two flavors that handle coordination differently. Most real systems use a mix of both.</p>
+
+        <aside class="notes">Event-driven architecture comes in two flavors that handle coordination differently. Most real systems use a mix of both.</aside>
+      </section>
+
+      <section>
+        <h3>1. Broker Topology</h3>
+        <p>A simple bus / message queue / topic. No central coordinator. Each consumer reacts independently.</p>
+<div class="mermaid">
+flowchart LR
+    A[Order Placed] --> B((Broker))
+    B --> C1[Inventory]
+    B --> C2[Email]
+    B --> C3[Analytics]
+</div>
+<p>The broker is "dumb" — it only routes messages, it doesn't understand the business process. Each consumer independently decides how to react to the event. There's no one "in charge" of the overall workflow.</p>
+<p>✅ Simple, highly decoupled, scales well. Adding a new consumer is a configuration change, not a code change. ❌ Hard to coordinate multi-step workflows. If Inventory must succeed before Email sends, who enforces that? ❌ Hard to handle errors / compensation. If Email fails after Inventory already reserved stock, who triggers the rollback? ❌ Hard to track end-to-end state. There's no single place that knows "Order 123 is 60% complete."</p>
+
+        <aside class="notes">A simple bus / message queue / topic. No central coordinator. Each consumer reacts independently. The broker is &quot;dumb&quot; — it only routes messages, it doesn't understand the business process. Each consumer independently decides how to react to the event. There's no one &quot;in charge&quot; of the overall workflow. ✅ Simple, highly decoupled, scales well. Adding a new consumer is a configuration change, not a code change. ❌ Hard to coordinate multi-step workflows. If Inventory must succeed before Email sends, who enforces that? ❌ Hard to handle errors / compensation. If Email fails after Inventory already reserved stock, who triggers the rollback? ❌ Hard to track end-to-end state. There's no single place that knows &quot;Order 123 is 60% complete.&quot;</aside>
+      </section>
+
+      <section>
+        <h3>1. Broker Topology (cont.)</h3>
+        <p>Think of broker topology as a crowd reacting to a fire alarm — everyone hears it and independently decides what to do. Nobody coordinates the response.</p>
+
+        <aside class="notes">Think of broker topology as a crowd reacting to a fire alarm — everyone hears it and independently decides what to do. Nobody coordinates the response.</aside>
+      </section>
+
+      <section>
+        <h3>2. Mediator Topology</h3>
+        <p>A central <strong>mediator</strong> orchestrates the workflow. Producers send events to the mediator, which then issues commands to participants.</p>
+<div class="mermaid">
+flowchart LR
+    A[Order Placed] --> M[Mediator]
+    M --> S1[Inventory]
+    M --> S2[Payment]
+    M --> S3[Shipping]
+    S1 -- ack --> M
+    S2 -- ack --> M
+    S3 -- ack --> M
+</div>
+<p>The mediator is "smart" — it knows the business process steps, their order, and what to do when steps fail. It maintains workflow state and coordinates participants.</p>
+<p>✅ Centralized error handling and workflow state. The mediator knows exactly where each order is in its lifecycle. ✅ Good for orderly multi-step processes. "Reserve inventory, then charge payment, then schedule shipping" is expressed clearly in the mediator logic. ❌ Mediator becomes a bottleneck and SPOF. All workflow traffic flows through it; if it dies, all in-flight workflows stall. ❌ Higher coupling than broker. Each participant is coupled to the mediator's command interface, and the mediator is coupled to every participant.</p>
+
+        <aside class="notes">A central mediator orchestrates the workflow. Producers send events to the mediator, which then issues commands to participants. The mediator is &quot;smart&quot; — it knows the business process steps, their order, and what to do when steps fail. It maintains workflow state and coordinates participants. ✅ Centralized error handling and workflow state. The mediator knows exactly where each order is in its lifecycle. ✅ Good for orderly multi-step processes. &quot;Reserve inventory, then charge payment, then schedule shipping&quot; is expressed clearly in the mediator logic. ❌ Mediator becomes a bottleneck and SPOF. All workflow traffic flows through it; if it dies, all in-flight workflows stall. ❌ Higher coupling than broker. Each participant is coupled to the mediator's command interface, and the mediator is c...</aside>
+      </section>
+
+      <section>
+        <h3>2. Mediator Topology (cont.)</h3>
+        <p>Think of mediator topology as an air traffic controller — one central authority coordinates all planes, which is safer for complex operations but creates a single point of failure.</p>
+<blockquote><strong>Mental model:</strong> broker = choreography, mediator = orchestration. Choreography: each dancer knows their own steps. Orchestration: a conductor tells each musician when to play.</blockquote>
+
+        <aside class="notes">Think of mediator topology as an air traffic controller — one central authority coordinates all planes, which is safer for complex operations but creates a single point of failure. Mental model: broker = choreography, mediator = orchestration. Choreography: each dancer knows their own steps. Orchestration: a conductor tells each musician when to play.</aside>
+      </section>
+
+      <section>
+        <h2>Events vs Commands vs Messages</h2>
+        <p>Understanding this distinction is essential because confusing them leads to architectures that are "event-driven" in name but tightly coupled in practice.</p>
+<table>
+<thead><tr><th></th><th>Direction</th><th>Intent</th><th>Coupling</th></tr></thead>
+<tbody>
+<tr><td><strong>Event</strong></td><td>Past tense — <em>"Payment received"</em></td><td>Notify</td><td>Loose</td></tr>
+<tr><td><strong>Command</strong></td><td>Imperative — <em>"Charge card"</em></td><td>Request action</td><td>Tight</td></tr>
+<tr><td><strong>Document message</strong></td><td>Data</td><td>Inform</td><td>Medium</td></tr>
+</tbody></table>
+<p>An <strong>event</strong> says "this happened" without expecting anything in response — the producer doesn't care who listens or what they do. A <strong>command</strong> says "do this" and expects compliance — the sender knows a specific target and expects a specific outcome. True event-driven architecture uses events; mediator topology introduces commands for coordination. If your "events" are really disguised commands ("PaymentRequired" instead of "OrderPlaced"), you have synchronous coupling hiding behind async infrastructure.</p>
+<p>EDA is dominated by events. Commands appear in mediator topologies.</p>
+
+        <aside class="notes">Understanding this distinction is essential because confusing them leads to architectures that are &quot;event-driven&quot; in name but tightly coupled in practice. An event says &quot;this happened&quot; without expecting anything in response — the producer doesn't care who listens or what they do. A command says &quot;do this&quot; and expects compliance — the sender knows a specific target and expects a specific outcome. True event-driven architecture uses events; mediator topology introduces commands for coordination. If your &quot;events&quot; are really disguised commands (&quot;PaymentRequired&quot; instead of &quot;OrderPlaced&quot;), you have synchronous coupling hiding behind async infrastructure. EDA is dominated by events. Commands appear in mediator topologies.</aside>
+      </section>
+
+      <section>
+        <h2>Asynchronous = Hard</h2>
+        <div class="mermaid">
+flowchart LR
+    A[Producer] -- emits --> Q[(Queue)]
+    Q --> C[Consumer]
+    C -. response? .-> A
+</div>
+<p>Async unlocks scalability and decoupling, but you give up:</p>
+<ul>
+  <li><strong>Guaranteed ordering.</strong> Need partitioned topics + keyed events. Messages in a queue can arrive out of order. If order matters (account debit must happen before credit), you must partition events by key (account ID) so that all events for the same entity hit the same consumer in order.</li>
+  <li><strong>Synchronous response.</strong> Need request/reply pattern with correlation IDs. If the producer needs a response ("was the payment successful?"), you must implement a reply mechanism — the consumer emits a response event tagged with a correlation ID that the producer is waiting for.</li>
+  <li><strong>Easy debugging.</strong> Need correlation IDs end-to-end + distributed tracing. When a request flows through 5 services via events, following it requires a unique ID threaded through every event and centralized trace collection (e.g., Jaeger, Zipkin).</li>
+  <li><strong>Strong consistency.</strong> Welcome to eventual consistency. When Service A emits an event and Service B processes it, there's a window where A's state has changed but B's hasn't. Your system must tolerate this temporal inconsistency — which means your UI, APIs, and business rules must all handle "data might be slightly stale."</li>
+</ul>
+
+        <aside class="notes">Async unlocks scalability and decoupling, but you give up: Guaranteed ordering. Need partitioned topics + keyed events. Messages in a queue can arrive out of order. If order matters (account debit must happen before credit), you must partition events by key (account ID) so that all events for the same entity hit the same consumer in order. Synchronous response. Need request/reply pattern with correlation IDs. If the producer needs a response (&quot;was the payment successful?&quot;), you must implement a reply mechanism — the consumer emits a response event tagged with a correlation ID that the producer is waiting for. Easy debugging. Need correlation IDs end-to-end + distributed tracing. When a request flows through 5 services via events, following it requires a unique ID threaded through every eve...</aside>
+      </section>
+
+      <section>
+        <h2>Error Handling Strategies</h2>
+        <p>Failures in async systems are harder to handle than in synchronous call chains (where you get an immediate exception). These patterns address the challenge.</p>
+<table>
+<thead><tr><th>Strategy</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><strong>Dead Letter Queue</strong></td><td>Failed events go aside; manual or automated remediation</td></tr>
+<tr><td><strong>Workflow event pattern</strong></td><td>A workflow processor inspects, fixes, and re-submits</td></tr>
+<tr><td><strong>Compensation</strong></td><td>Emit a reverse event (saga)</td></tr>
+<tr><td><strong>Idempotency keys</strong></td><td>Make consumers tolerant to replay</td></tr>
+</tbody></table>
+<p><strong>Dead Letter Queue (DLQ)</strong>: when a consumer can't process an event after N retries, move it to a special queue for investigation. This prevents one bad event from blocking all subsequent events. <strong>Workflow event pattern</strong>: a dedicated service monitors the DLQ, applies automated fixes (correct formatting, fill missing fields), and re-submits events for reprocessing. <strong>Compensation</strong>: if step 3 of a 5-step process fails, emit "undo" events for steps 1 and 2 (e.g., "ReleaseInventoryReservation"). This is the saga pattern. <strong>Idempotency keys</strong>: since events may be delivered more than once (at-least-once delivery), every consumer must handle duplicates safely — usually by checking "have I already processed event with ID X?"</p>
+
+        <aside class="notes">Failures in async systems are harder to handle than in synchronous call chains (where you get an immediate exception). These patterns address the challenge. Dead Letter Queue (DLQ): when a consumer can't process an event after N retries, move it to a special queue for investigation. This prevents one bad event from blocking all subsequent events. Workflow event pattern: a dedicated service monitors the DLQ, applies automated fixes (correct formatting, fill missing fields), and re-submits events for reprocessing. Compensation: if step 3 of a 5-step process fails, emit &quot;undo&quot; events for steps 1 and 2 (e.g., &quot;ReleaseInventoryReservation&quot;). This is the saga pattern. Idempotency keys: since events may be delivered more than once (at-least-once delivery), every consumer must handle duplicates sa...</aside>
+      </section>
+
+      <section>
+        <h2>When to Use</h2>
+        <p>✅ Decoupled, async, scale-heavy workloads. Systems where throughput matters more than latency — processing millions of events per second. ✅ Multiple consumers care about the same fact. An "OrderPlaced" event might trigger inventory reservation, email confirmation, analytics, fraud detection, and loyalty points — all independently. ✅ Real-time analytics, IoT, streaming. Any scenario where data flows continuously and must be processed as it arrives (not batched hourly). ✅ When you need to add new consumers without modifying producers. This is the "open/closed principle" applied at the system level — open for extension (new consumers), closed for modification (existing producers unchanged).</p>
+
+        <aside class="notes">✅ Decoupled, async, scale-heavy workloads. Systems where throughput matters more than latency — processing millions of events per second. ✅ Multiple consumers care about the same fact. An &quot;OrderPlaced&quot; event might trigger inventory reservation, email confirmation, analytics, fraud detection, and loyalty points — all independently. ✅ Real-time analytics, IoT, streaming. Any scenario where data flows continuously and must be processed as it arrives (not batched hourly). ✅ When you need to add new consumers without modifying producers. This is the &quot;open/closed principle&quot; applied at the system level — open for extension (new consumers), closed for modification (existing producers unchanged).</aside>
+      </section>
+
+      <section>
+        <h2>When **Not** to Use</h2>
+        <p>❌ Need synchronous response within the same call. If the user clicks "Buy" and expects immediate confirmation, pure async adds unwanted complexity. You'll need request/reply patterns that partially negate the decoupling benefit. ❌ Need strong consistency across components. If two pieces of data must always be in sync (no temporary inconsistency window is tolerable), event-driven introduces risk that synchronous architectures don't have. ❌ Team has no operational maturity for async debugging / observability. Async systems fail in subtle, delayed, non-obvious ways. Without proper tooling (distributed tracing, centralized logging, DLQ monitoring, lag alerts), the team will spend more time debugging than building. This is not a tool problem — it's a discipline and culture problem.</p>
+
+        <aside class="notes">❌ Need synchronous response within the same call. If the user clicks &quot;Buy&quot; and expects immediate confirmation, pure async adds unwanted complexity. You'll need request/reply patterns that partially negate the decoupling benefit. ❌ Need strong consistency across components. If two pieces of data must always be in sync (no temporary inconsistency window is tolerable), event-driven introduces risk that synchronous architectures don't have. ❌ Team has no operational maturity for async debugging / observability. Async systems fail in subtle, delayed, non-obvious ways. Without proper tooling (distributed tracing, centralized logging, DLQ monitoring, lag alerts), the team will spend more time debugging than building. This is not a tool problem — it's a discipline and culture problem.</aside>
+      </section>
+
+      <section>
+        <h2>Star Ratings</h2>
+        <table>
+<thead><tr><th>Characteristic</th><th>Rating</th></tr></thead>
+<tbody>
+<tr><td>Cost</td><td>⭐⭐⭐⭐</td></tr>
+<tr><td>Simplicity</td><td>⭐⭐</td></tr>
+<tr><td>Deployability</td><td>⭐⭐⭐</td></tr>
+<tr><td>Elasticity</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Evolutionary</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Fault tolerance</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Modularity</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Reliability</td><td>⭐⭐⭐</td></tr>
+<tr><td>Performance</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Scalability</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Testability</td><td>⭐⭐</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Star Ratings</aside>
+      </section>
+
+      <section>
+        <p><strong>Reads as:</strong> unbeatable on the operational characteristics, brutal on simplicity & testability. Worth it when scale and decoupling matter.</p>
+<p>The pattern is stark: EDA excels at exactly the things that matter for high-scale production systems (elasticity, fault tolerance, scalability, performance) and struggles at exactly the things that matter for developer experience (simplicity, testability). The 5-star elasticity comes from independent consumer scaling — if order volume spikes, you scale the Order consumer without touching others. The 2-star testability reflects the difficulty of testing asynchronous, eventually-consistent workflows — you can't just assert a return value; you must wait for events to propagate through the system and check eventual state.</p>
+
+        <aside class="notes">Reads as: unbeatable on the operational characteristics, brutal on simplicity &amp; testability. Worth it when scale and decoupling matter. The pattern is stark: EDA excels at exactly the things that matter for high-scale production systems (elasticity, fault tolerance, scalability, performance) and struggles at exactly the things that matter for developer experience (simplicity, testability). The 5-star elasticity comes from independent consumer scaling — if order volume spikes, you scale the Order consumer without touching others. The 2-star testability reflects the difficulty of testing asynchronous, eventually-consistent workflows — you can't just assert a return value; you must wait for events to propagate through the system and check eventual state.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/10-event-driven-architecture-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

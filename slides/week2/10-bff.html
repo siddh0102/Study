@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>10 - Backends for Frontends (BFF)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>10 - Backends for Frontends (BFF)</h1>
+        <p style="font-size:0.7em;color:#8b949e;">microservices.io/patterns/apigateway.html — BFF section + Sam Newman's original SoundCloud BFF article</p>
+        <aside class="notes">This lesson covers: 10 - Backends for Frontends (BFF). Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> microservices.io/patterns/apigateway.html — BFF section + Sam Newman's original SoundCloud BFF article</blockquote>
+
+        <aside class="notes">Source: microservices.io/patterns/apigateway.html — BFF section + Sam Newman's original SoundCloud BFF article</aside>
+      </section>
+
+      <section>
+        <h2>Why a Single Gateway Isn't Enough</h2>
+        <p>A unified gateway becomes painful when client types have <strong>fundamentally different needs</strong>. The mobile team wants tiny payloads and aggressive caching; the web team wants richer data and server-side rendering support; the partner team wants a stable, versioned contract. Forcing all three through the same gateway means every change is a negotiation.</p>
+<div class="mermaid">
+flowchart LR
+    Mobile["Mobile<br/>tight bandwidth<br/>need slim payloads<br/>battery-aware"] --> One[Single Gateway]
+    Web["Web<br/>fast network<br/>needs richer data<br/>SEO-aware"] --> One
+    Partner["Partner / 3rd party<br/>strict contract<br/>versioned slowly"] --> One
+    style One stroke:red,stroke-width:3px
+</div>
+<p>Each client pulls the gateway in a different direction. The gateway team becomes a bottleneck — every feature request from any client team must be coordinated through them. Releases slow down, the gateway code becomes a maze of conditional logic, and no client gets exactly what it needs.</p>
+
+        <aside class="notes">A unified gateway becomes painful when client types have fundamentally different needs. The mobile team wants tiny payloads and aggressive caching; the web team wants richer data and server-side rendering support; the partner team wants a stable, versioned contract. Forcing all three through the same gateway means every change is a negotiation. Each client pulls the gateway in a different direction. The gateway team becomes a bottleneck — every feature request from any client team must be coordinated through them. Releases slow down, the gateway code becomes a maze of conditional logic, and no client gets exactly what it needs.</aside>
+      </section>
+
+      <section>
+        <h2>The BFF Idea</h2>
+        <blockquote><strong>One gateway per client type, owned by the team that builds that client.</strong></blockquote>
+<p>Each BFF is purpose-built for its specific client. The mobile BFF returns minimal JSON optimized for cellular networks. The web BFF returns richer payloads with SSR-friendly data structures. Each team can deploy their BFF independently without coordinating with other client teams.</p>
+<div class="mermaid">
+flowchart LR
+    Mobile --> MBff[Mobile BFF<br/>owned by mobile team]
+    Web --> WBff[Web BFF<br/>owned by web team]
+    Partner --> PBff[Partner BFF<br/>owned by API team]
+    MBff & WBff & PBff --> Core[Core microservices]
+</div>
+<p>Each BFF is shaped exactly for its client — payload size, error semantics, version cadence. The mobile team can add a new field to their BFF without the web team needing to review or deploy anything.</p>
+
+        <aside class="notes">One gateway per client type, owned by the team that builds that client. Each BFF is purpose-built for its specific client. The mobile BFF returns minimal JSON optimized for cellular networks. The web BFF returns richer payloads with SSR-friendly data structures. Each team can deploy their BFF independently without coordinating with other client teams. Each BFF is shaped exactly for its client — payload size, error semantics, version cadence. The mobile team can add a new field to their BFF without the web team needing to review or deploy anything.</aside>
+      </section>
+
+      <section>
+        <h2>Concrete Differences from a Single Gateway</h2>
+        <table>
+<thead><tr><th></th><th>Single Gateway</th><th>BFF</th></tr></thead>
+<tbody>
+<tr><td>Number of edge services</td><td>1</td><td>N (one per client type)</td></tr>
+<tr><td>Optimization</td><td>Compromise across clients</td><td>Per-client — each client gets exactly the shape it needs</td></tr>
+<tr><td>Team ownership</td><td>Platform team</td><td>Client team owns the BFF — aligns incentives</td></tr>
+<tr><td>Deploy cadence</td><td>Slowest client wins</td><td>Each evolves independently — no cross-team coordination</td></tr>
+<tr><td>Cross-cutting concerns (auth, rate limit)</td><td>Centralized</td><td>Shared library or sidecar — must be standardized separately</td></tr>
+</tbody></table>
+<p>The ownership model is the key insight. When the team building the client also owns the BFF, they can iterate on the API shape as fast as they iterate on the UI — no tickets, no waiting for the platform team.</p>
+
+        <aside class="notes">The ownership model is the key insight. When the team building the client also owns the BFF, they can iterate on the API shape as fast as they iterate on the UI — no tickets, no waiting for the platform team.</aside>
+      </section>
+
+      <section>
+        <h2>Where to Put What</h2>
+        <div class="mermaid">
+flowchart TD
+    BFF[BFF responsibilities] --> A[Per-client adaptation<br/>field shapes, payload trimming, error formats]
+    BFF --> B[Composition for that client]
+    BFF --> C[Client-specific caching & throttling]
+
+    Core[Core service responsibilities] --> D[Business logic]
+    Core --> E[Domain rules]
+    Core --> F[Persistence]
+</div>
+<blockquote><strong>Rule:</strong> if logic is the same for all clients, it lives in a service. If it's <em>only</em> useful for one client, it lives in that client's BFF. The BFF is a translation layer, not a business logic layer. For example: "calculate insurance premium" belongs in the service; "format premium as a compact mobile card widget" belongs in the mobile BFF.</blockquote>
+
+        <aside class="notes">Rule: if logic is the same for all clients, it lives in a service. If it's only useful for one client, it lives in that client's BFF. The BFF is a translation layer, not a business logic layer. For example: &quot;calculate insurance premium&quot; belongs in the service; &quot;format premium as a compact mobile card widget&quot; belongs in the mobile BFF.</aside>
+      </section>
+
+      <section>
+        <h2>When BFFs Win</h2>
+        <p>✅ Mobile + Web + 3rd-party clients with different needs. The more divergent the client requirements, the more value BFFs provide. ✅ Multiple mobile platforms (iOS, Android) with platform-specific quirks. Sometimes even iOS and Android need different data shapes or push notification formats. ✅ Client teams that want to ship independently. If your mobile team releases weekly but your partner API changes quarterly, a single gateway forces them into the same cadence. ✅ Microservice fleet stable; client innovation fast. When the backend services are mature but clients are evolving rapidly, BFFs let the front-end innovate without backend coordination.</p>
+
+        <aside class="notes">✅ Mobile + Web + 3rd-party clients with different needs. The more divergent the client requirements, the more value BFFs provide. ✅ Multiple mobile platforms (iOS, Android) with platform-specific quirks. Sometimes even iOS and Android need different data shapes or push notification formats. ✅ Client teams that want to ship independently. If your mobile team releases weekly but your partner API changes quarterly, a single gateway forces them into the same cadence. ✅ Microservice fleet stable; client innovation fast. When the backend services are mature but clients are evolving rapidly, BFFs let the front-end innovate without backend coordination.</aside>
+      </section>
+
+      <section>
+        <h2>When They're Overkill</h2>
+        <p>❌ Single client (don't build a BFF you'll never replicate). If you only have a web app, a BFF is just a gateway with extra terminology. ❌ Identical needs across clients. If mobile and web truly need the same data in the same shape, one gateway suffices. ❌ Small team — pure overhead. A 5-person team doesn't need the organizational decoupling that BFFs provide.</p>
+
+        <aside class="notes">❌ Single client (don't build a BFF you'll never replicate). If you only have a web app, a BFF is just a gateway with extra terminology. ❌ Identical needs across clients. If mobile and web truly need the same data in the same shape, one gateway suffices. ❌ Small team — pure overhead. A 5-person team doesn't need the organizational decoupling that BFFs provide.</aside>
+      </section>
+
+      <section>
+        <h2>Failure Modes</h2>
+        <div class="mermaid">
+flowchart LR
+    BFF1[BFF 1] -. "duplicate logic" .-> BFF2[BFF 2]
+    BFF2 -. "diverged behavior" .-> BFF3[BFF 3]
+</div>
+<ol>
+  <li><strong>Logic duplication</strong> across BFFs. Multiple BFFs independently implement the same business rules (e.g., eligibility checks), which then diverge. Mitigate with shared libraries (carefully — don't let the shared library become a monolith).</li>
+  <li><strong>BFF doing too much</strong> — becomes a layer of business logic. If your BFF is making business decisions (not just formatting), push that logic down to services where all clients benefit.</li>
+  <li><strong>BFF coupling</strong> — too many BFFs all coupled to one fragile service. If every BFF depends on the same service, that service's instability affects all clients equally — you haven't gained isolation.</li>
+  <li><strong>Confused ownership</strong> — who owns the cross-cutting BFF library? This needs explicit governance. Without it, the shared library becomes nobody's responsibility and rots.</li>
+</ol>
+
+        <aside class="notes">Logic duplication across BFFs. Multiple BFFs independently implement the same business rules (e.g., eligibility checks), which then diverge. Mitigate with shared libraries (carefully — don't let the shared library become a monolith). BFF doing too much — becomes a layer of business logic. If your BFF is making business decisions (not just formatting), push that logic down to services where all clients benefit. BFF coupling — too many BFFs all coupled to one fragile service. If every BFF depends on the same service, that service's instability affects all clients equally — you haven't gained isolation. Confused ownership — who owns the cross-cutting BFF library? This needs explicit governance. Without it, the shared library becomes nobody's responsibility and rots.</aside>
+      </section>
+
+      <section>
+        <h2>A Concrete Example (Modernization Lens)</h2>
+        <div class="mermaid">
+flowchart LR
+    Agent[Agent Portal<br/>web] --> ABff[Agent BFF]
+    Cust[Customer Mobile App] --> CBff[Customer BFF]
+    Partner[Reinsurer Partner] --> PBff[Partner BFF]
+
+    ABff & CBff & PBff --> Policy[Policy Service]
+    ABff & CBff & PBff --> Billing[Billing Service]
+    ABff & CBff & PBff --> Claims[Claims Service]
+</div>
+<p>In a typical insurance modernization:</p>
+<ul>
+  <li><strong>Agent BFF</strong>: dense data, document workflows, no payload constraints. Agents on desktop connections need full policy detail, attachments, and editing capabilities.</li>
+  <li><strong>Customer BFF</strong>: trimmed payloads, no sensitive ops, push notifications. Customers on mobile need a simplified view — policy summary, claim status, payment due dates.</li>
+  <li><strong>Partner BFF</strong>: strict OpenAPI contract, slow evolution, audit trail. Reinsurers need programmatic access with formal versioning and change notification.</li>
+</ul>
+
+        <aside class="notes">In a typical insurance modernization: Agent BFF: dense data, document workflows, no payload constraints. Agents on desktop connections need full policy detail, attachments, and editing capabilities. Customer BFF: trimmed payloads, no sensitive ops, push notifications. Customers on mobile need a simplified view — policy summary, claim status, payment due dates. Partner BFF: strict OpenAPI contract, slow evolution, audit trail. Reinsurers need programmatic access with formal versioning and change notification.</aside>
+      </section>
+
+      <section>
+        <p>Each BFF can be replaced or evolved independently. The Agent BFF might be rewritten from Node.js to Go without touching anything else.</p>
+
+        <aside class="notes">Each BFF can be replaced or evolved independently. The Agent BFF might be rewritten from Node.js to Go without touching anything else.</aside>
+      </section>
+
+      <section>
+        <h2>Combining with the Gateway</h2>
+        <p>You can run a thin gateway in front of multiple BFFs (e.g. for TLS termination, IP allow-listing). The thin gateway handles concerns that are truly universal (network-level security, DDoS protection), while each BFF handles its client-specific concerns.</p>
+<div class="mermaid">
+flowchart LR
+    Clients --> Edge[Edge Gateway<br/>TLS, WAF]
+    Edge --> M[Mobile BFF]
+    Edge --> W[Web BFF]
+    Edge --> P[Partner BFF]
+    M & W & P --> Services
+</div>
+<p>This is common in production. The edge gateway (often a CDN like CloudFront or Cloudflare) handles TLS, WAF rules, and geographic routing. Behind it, each BFF handles its client's specific needs.</p>
+
+        <aside class="notes">You can run a thin gateway in front of multiple BFFs (e.g. for TLS termination, IP allow-listing). The thin gateway handles concerns that are truly universal (network-level security, DDoS protection), while each BFF handles its client-specific concerns. This is common in production. The edge gateway (often a CDN like CloudFront or Cloudflare) handles TLS, WAF rules, and geographic routing. Behind it, each BFF handles its client's specific needs.</aside>
+      </section>
+
+      <section>
+        <h2>BFF vs API Composition Service</h2>
+        <p>A BFF <em>is</em> an API composition service. The distinction is <strong>ownership</strong>: a BFF is owned by the client team. An "API composition service" (the gateway / unified gateway model) is owned by a platform team. The technical implementation may be identical — the difference is organizational. This alignment with Conway's Law is what makes BFFs effective: the team closest to the user experience controls the API that serves it.</p>
+
+        <aside class="notes">A BFF is an API composition service. The distinction is ownership: a BFF is owned by the client team. An &quot;API composition service&quot; (the gateway / unified gateway model) is owned by a platform team. The technical implementation may be identical — the difference is organizational. This alignment with Conway's Law is what makes BFFs effective: the team closest to the user experience controls the API that serves it.</aside>
+      </section>
+
+      <section>
+        <h3>Pros</h3>
+        <ul>
+  <li><strong>Independent evolution</strong> — each client team owns its own gateway. No cross-team coordination for API changes.</li>
+  <li><strong>Tailored payloads</strong> — better mobile perf. No over-fetching — each client gets exactly what it needs and nothing more.</li>
+  <li><strong>Aligned with Conway's law</strong> — shape the architecture to your team boundaries. Teams communicate through well-defined service contracts, not shared codebases.</li>
+</ul>
+
+        <aside class="notes">Independent evolution — each client team owns its own gateway. No cross-team coordination for API changes. Tailored payloads — better mobile perf. No over-fetching — each client gets exactly what it needs and nothing more. Aligned with Conway's law — shape the architecture to your team boundaries. Teams communicate through well-defined service contracts, not shared codebases.</aside>
+      </section>
+
+      <section>
+        <h3>Cons</h3>
+        <ul>
+  <li><strong>More moving parts.</strong> N gateways instead of 1 means N deployments, N monitoring dashboards, N on-call rotations.</li>
+  <li><strong>Risk of code duplication.</strong> Auth logic, error handling, and retry patterns tend to be copy-pasted across BFFs.</li>
+  <li><strong>Cross-cutting concerns must be standardized</strong> (use a sidecar or shared library). Without standardization, each BFF reinvents auth, logging, and metrics differently.</li>
+</ul>
+
+        <aside class="notes">More moving parts. N gateways instead of 1 means N deployments, N monitoring dashboards, N on-call rotations. Risk of code duplication. Auth logic, error handling, and retry patterns tend to be copy-pasted across BFFs. Cross-cutting concerns must be standardized (use a sidecar or shared library). Without standardization, each BFF reinvents auth, logging, and metrics differently.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/10-bff-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

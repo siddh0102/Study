@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>06 - DDD: Bounded Contexts &amp; Strategic Design</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>06 - DDD: Bounded Contexts &amp; Strategic Design</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Domain-Driven Design Distilled</em> — Vaughn Vernon, Ch. 1–2</p>
+        <aside class="notes">This lesson covers: 06 - DDD: Bounded Contexts &amp; Strategic Design. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Domain-Driven Design Distilled</em> — Vaughn Vernon, Ch. 1–2</blockquote>
+
+        <aside class="notes">Source: Domain-Driven Design Distilled — Vaughn Vernon, Ch. 1–2</aside>
+      </section>
+
+      <section>
+        <h2>Why DDD Matters (Ch. 1)</h2>
+        <p>DDD exists because <strong>software projects fail when developers build the wrong thing</strong>, not when they build the thing wrong. The core value proposition:</p>
+<ul>
+  <li>Align software models with <strong>actual business domains</strong> — not technical layers. Most failed projects produce software that technically works but does not match how the business operates or evolves.</li>
+  <li>Force developers and domain experts to speak <strong>the same language</strong>. When the developer says "entity" and the business expert says "policy holder" and they mean the same thing but use different words, misunderstandings compound silently until the system does not match reality.</li>
+  <li>Produce software that maps to how the business thinks, not how the database is shaped. A well-modeled system lets you make business changes by changing business concepts in code, rather than tracing through technical layers trying to figure out where "discounts" are implemented.</li>
+</ul>
+<p>DDD is not about patterns in code. It is about <strong>how you decide what to build and where the boundaries are</strong>. The tactical patterns (Entities, Value Objects, Repositories) are useful, but they are secondary to the strategic question of "what are the right boundaries?" Getting the boundaries right matters more than getting the internal design right.</p>
+
+        <aside class="notes">DDD exists because software projects fail when developers build the wrong thing, not when they build the thing wrong. The core value proposition: Align software models with actual business domains — not technical layers. Most failed projects produce software that technically works but does not match how the business operates or evolves. Force developers and domain experts to speak the same language. When the developer says &quot;entity&quot; and the business expert says &quot;policy holder&quot; and they mean the same thing but use different words, misunderstandings compound silently until the system does not match reality. Produce software that maps to how the business thinks, not how the database is shaped. A well-modeled system lets you make business changes by changing business concepts in code, rather th...</aside>
+      </section>
+
+      <section>
+        <h2>Bounded Contexts — The Central Pattern</h2>
+        <p>A Bounded Context is a <strong>semantic boundary</strong> within which a domain model has a specific, unambiguous meaning. Think of it as a language border — just as the word "football" means a different sport depending on whether you are in London or New York, domain terms mean different things in different contexts. The bounded context makes this explicit rather than leaving it to cause confusion.</p>
+
+        <aside class="notes">A Bounded Context is a semantic boundary within which a domain model has a specific, unambiguous meaning. Think of it as a language border — just as the word &quot;football&quot; means a different sport depending on whether you are in London or New York, domain terms mean different things in different contexts. The bounded context makes this explicit rather than leaving it to cause confusion.</aside>
+      </section>
+
+      <section>
+        <h3>What it is</h3>
+        <ul>
+  <li>A linguistic boundary: every term has exactly one meaning inside. Within the "Billing" context, "account" means a financial ledger. Within the "Authentication" context, "account" means login credentials. Both are valid definitions — they just belong in different contexts.</li>
+  <li>A model boundary: the domain model is internally consistent. All the objects, relationships, and rules inside the context form a coherent, non-contradictory whole.</li>
+  <li>A team boundary: one team owns one bounded context. This alignment means the team can move fast without coordinating externally on model decisions.</li>
+</ul>
+
+        <aside class="notes">A linguistic boundary: every term has exactly one meaning inside. Within the &quot;Billing&quot; context, &quot;account&quot; means a financial ledger. Within the &quot;Authentication&quot; context, &quot;account&quot; means login credentials. Both are valid definitions — they just belong in different contexts. A model boundary: the domain model is internally consistent. All the objects, relationships, and rules inside the context form a coherent, non-contradictory whole. A team boundary: one team owns one bounded context. This alignment means the team can move fast without coordinating externally on model decisions.</aside>
+      </section>
+
+      <section>
+        <h3>What it is NOT</h3>
+        <ul>
+  <li>Not just a namespace or code module. A namespace is a technical organization tool; a bounded context represents a genuine semantic difference in how concepts are understood.</li>
+  <li>Not a deployment unit (though it often maps to one). You could deploy two bounded contexts together in one process — they would still be separate models with separate languages.</li>
+  <li>Not a database schema (though it often has its own). The schema is one artifact within a context, not the defining characteristic of it.</li>
+</ul>
+
+        <aside class="notes">Not just a namespace or code module. A namespace is a technical organization tool; a bounded context represents a genuine semantic difference in how concepts are understood. Not a deployment unit (though it often maps to one). You could deploy two bounded contexts together in one process — they would still be separate models with separate languages. Not a database schema (though it often has its own). The schema is one artifact within a context, not the defining characteristic of it.</aside>
+      </section>
+
+      <section>
+        <h2>Ubiquitous Language</h2>
+        <p>Each bounded context has its own <strong>Ubiquitous Language</strong> — the precise vocabulary shared by developers and domain experts within that context. The language is "ubiquitous" because it is used everywhere: in conversations, in code, in documentation, in tests. There is no translation between what the business says and what the code says.</p>
+<p>The table below illustrates why a single unified model fails. Each context has legitimate, specific needs from the concept of "Customer" — and forcing them into one model creates a bloated object that nobody fully understands.</p>
+<table>
+<thead><tr><th>Context</th><th>"Customer" means...</th></tr></thead>
+<tbody>
+<tr><td><strong>Billing</strong></td><td>Entity with payment methods, credit terms, invoices</td></tr>
+<tr><td><strong>Shipping</strong></td><td>Entity with delivery address, preferred carrier, signature rules</td></tr>
+<tr><td><strong>Identity</strong></td><td>Entity with credentials, roles, MFA settings</td></tr>
+<tr><td><strong>Support</strong></td><td>Entity with ticket history, satisfaction score, SLA tier</td></tr>
+</tbody></table>
+<p>The word is the same. The model is completely different. <strong>This is why you need boundaries.</strong></p>
+<blockquote>If you try to create one unified "Customer" model that serves all contexts, you get a bloated God Object that satisfies nobody and couples everything. Every change to any context's Customer needs requires touching the shared model, coordinating with all other teams, and regression-testing all the other contexts.</blockquote>
+
+        <aside class="notes">Each bounded context has its own Ubiquitous Language — the precise vocabulary shared by developers and domain experts within that context. The language is &quot;ubiquitous&quot; because it is used everywhere: in conversations, in code, in documentation, in tests. There is no translation between what the business says and what the code says. The table below illustrates why a single unified model fails. Each context has legitimate, specific needs from the concept of &quot;Customer&quot; — and forcing them into one model creates a bloated object that nobody fully understands. The word is the same. The model is completely different. This is why you need boundaries. If you try to create one unified &quot;Customer&quot; model that serves all contexts, you get a bloated God Object that satisfies nobody and couples everything....</aside>
+      </section>
+
+      <section>
+        <h2>Bounded Context vs Module vs Service</h2>
+        <p>This table clarifies how these related but distinct concepts differ. Many teams conflate them, leading to either under-separation (everything in one context) or over-separation (every module becomes a service).</p>
+<table>
+<thead><tr><th>Concept</th><th>Scope</th><th>Boundary type</th></tr></thead>
+<tbody>
+<tr><td><strong>Module / Package</strong></td><td>Code organization within a context</td><td>Technical (namespace)</td></tr>
+<tr><td><strong>Bounded Context</strong></td><td>Semantic model + language boundary</td><td>Linguistic + model</td></tr>
+<tr><td><strong>Microservice</strong></td><td>Deployment & runtime boundary</td><td>Physical (process/container)</td></tr>
+</tbody></table>
+<p>A bounded context may contain many modules. A microservice <strong>should</strong> align 1:1 with a bounded context. When they do not align, problems emerge: a microservice spanning multiple bounded contexts becomes a distributed monolith (mixed concerns, confused language); multiple microservices within one context create coordination overhead that defeats the purpose of decomposition.</p>
+<div class="mermaid">
+flowchart TD
+    subgraph BC[Bounded Context: Order Management]
+        M1[Module: Pricing]
+        M2[Module: Fulfillment Rules]
+        M3[Module: Order Lifecycle]
+    end
+    BC --> MS[Deployed as: Order Service]
+</div>
+
+        <aside class="notes">This table clarifies how these related but distinct concepts differ. Many teams conflate them, leading to either under-separation (everything in one context) or over-separation (every module becomes a service). A bounded context may contain many modules. A microservice should align 1:1 with a bounded context. When they do not align, problems emerge: a microservice spanning multiple bounded contexts becomes a distributed monolith (mixed concerns, confused language); multiple microservices within one context create coordination overhead that defeats the purpose of decomposition.</aside>
+      </section>
+
+      <section>
+        <p>Here the bounded context "Order Management" contains three internal modules that organize the code, but they are deployed together as one service because they share the same Ubiquitous Language and consistency requirements.</p>
+
+        <aside class="notes">Here the bounded context &quot;Order Management&quot; contains three internal modules that organize the code, but they are deployed together as one service because they share the same Ubiquitous Language and consistency requirements.</aside>
+      </section>
+
+      <section>
+        <h2>Mapping to Microservices</h2>
+        <p>The relationship is direct:</p>
+<ul>
+  <li><strong>1 Bounded Context = 1 Microservice</strong> (ideal). This means each service has clear ownership, a consistent internal language, and no semantic confusion.</li>
+  <li>If a microservice spans multiple bounded contexts, you've built a distributed monolith. The service contains multiple models with overlapping or conflicting terminology, and changes to one affect the other.</li>
+  <li>If multiple microservices serve one bounded context, you've over-split and have coordination overhead. You now need distributed transactions or complex choreography for operations that should be a single atomic operation within one consistency boundary.</li>
+</ul>
+
+        <aside class="notes">The relationship is direct: 1 Bounded Context = 1 Microservice (ideal). This means each service has clear ownership, a consistent internal language, and no semantic confusion. If a microservice spans multiple bounded contexts, you've built a distributed monolith. The service contains multiple models with overlapping or conflicting terminology, and changes to one affect the other. If multiple microservices serve one bounded context, you've over-split and have coordination overhead. You now need distributed transactions or complex choreography for operations that should be a single atomic operation within one consistency boundary.</aside>
+      </section>
+
+      <section>
+        <h2>Strategic vs Tactical DDD</h2>
+        <p>DDD has two layers. Strategic DDD tells you where to draw boundaries; tactical DDD tells you how to implement within those boundaries. Most teams spend too much time on tactical patterns and not enough on strategic design — which is unfortunate because a mistake in boundary placement costs months or years to fix, while a mistake in internal modeling costs days to refactor.</p>
+<table>
+<thead><tr><th>Layer</th><th>Question answered</th><th>Key patterns</th></tr></thead>
+<tbody>
+<tr><td><strong>Strategic</strong></td><td>Where are the boundaries? How do teams/contexts relate?</td><td>Bounded Contexts, Context Maps, Subdomains</td></tr>
+<tr><td><strong>Tactical</strong></td><td>How do we model <em>within</em> a bounded context?</td><td>Aggregates, Entities, Value Objects, Domain Events, Repositories</td></tr>
+</tbody></table>
+<p>Strategic DDD is <strong>more important</strong> and harder to fix later. A poorly-drawn boundary costs years. A poorly-designed aggregate costs days.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Strategic[Strategic DDD]
+        BC1[Bounded Contexts]
+        CM[Context Maps]
+        SD[Subdomains]
+    end
+    subgraph Tactical[Tactical DDD]
+        AG[Aggregates]
+        DE[Domain Events]
+        VO[Value Objects]
+    end
+    Strategic --> |"boundaries inform"| Tactical
+</div>
+
+        <aside class="notes">DDD has two layers. Strategic DDD tells you where to draw boundaries; tactical DDD tells you how to implement within those boundaries. Most teams spend too much time on tactical patterns and not enough on strategic design — which is unfortunate because a mistake in boundary placement costs months or years to fix, while a mistake in internal modeling costs days to refactor. Strategic DDD is more important and harder to fix later. A poorly-drawn boundary costs years. A poorly-designed aggregate costs days.</aside>
+      </section>
+
+      <section>
+        <p>The arrow matters: you do strategic design first to establish boundaries, then you apply tactical patterns within each boundary. Doing tactical DDD without strategic DDD is like furnishing rooms in a house before deciding the floor plan.</p>
+
+        <aside class="notes">The arrow matters: you do strategic design first to establish boundaries, then you apply tactical patterns within each boundary. Doing tactical DDD without strategic DDD is like furnishing rooms in a house before deciding the floor plan.</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>DDD aligns software with business reality; bounded contexts are the primary tool for this.</li>
+  <li>A bounded context is a <strong>linguistic boundary</strong> — same word, different model, different context.</li>
+  <li>One Ubiquitous Language per bounded context; no term is ambiguous within it.</li>
+  <li>Bounded contexts map 1:1 to microservices in a well-designed system.</li>
+  <li>Strategic DDD (boundaries) matters more than tactical DDD (patterns inside boundaries).</li>
+  <li>Get the boundaries wrong and no amount of good code saves you.</li>
+</ul>
+
+        <aside class="notes">DDD aligns software with business reality; bounded contexts are the primary tool for this. A bounded context is a linguistic boundary — same word, different model, different context. One Ubiquitous Language per bounded context; no term is ambiguous within it. Bounded contexts map 1:1 to microservices in a well-designed system. Strategic DDD (boundaries) matters more than tactical DDD (patterns inside boundaries). Get the boundaries wrong and no amount of good code saves you.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/06-ddd-bounded-contexts-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Space-Based Architecture</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Space-Based Architecture</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>Your e-commerce platform handles 5,000 requests/second normally but spikes to 500,000 during flash sales. The database connection pool saturates within seconds of a sale starting, causing cascading failures. How would you redesign this system, and what trade-offs would you accept?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Identifies the database as the bottleneck in the traditional request path</li>
+  <li>Proposes removing the DB from the hot path by introducing in-memory data grids in processing units</li>
+  <li>Explains the async write-behind mechanism (data writer batching updates to DB)</li>
+  <li>Acknowledges the trade-off of eventual consistency — data could be briefly stale</li>
+  <li>Mentions that the DB becomes a durable backup, not the primary read/write target</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting "just add read replicas" without addressing the fundamental bottleneck pattern</li>
+  <li>Not acknowledging the consistency trade-off (pretending you get strong consistency for free)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd adopt a space-based architecture where processing units hold operational data in replicated in-memory grids, removing the database from the request path entirely. Reads and writes hit RAM (microseconds) instead of the DB (milliseconds). The database is updated asynchronously via a data writer that batches changes. The key trade-off is accepting eventual consistency — during a flash sale, two PUs might briefly disagree about inventory counts, so the domain must tolerate this (e.g., with reservation + confirmation patterns). This gives us linear elasticity: we add PUs to absorb load, and each can serve any request.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>You've implemented a space-based architecture with replicated caching across 20 processing units. Writes are becoming increasingly expensive and latency is climbing. What's happening and how do you address it?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Diagnoses that replicated cache broadcasts every write to all 20 PUs</li>
+  <li>Explains the difference between replicated cache (full copy everywhere) and distributed cache (sharded)</li>
+  <li>Proposes switching to distributed cache for write-heavy data while keeping replicated cache for read-heavy, rarely-changing data</li>
+  <li>Discusses the trade-off: distributed cache requires network hops for reads on non-local partitions</li>
+  <li>Considers a hybrid approach — replicate reference/lookup data, distribute transactional data</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not understanding why write cost scales with the number of PUs in replicated mode</li>
+  <li>Suggesting "just add more PUs" which would actually make the write problem worse</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>With replicated caching, every write must be broadcast to all 20 PUs — write cost grows linearly with PU count. I'd transition the write-heavy datasets (e.g., active orders, session state) to a distributed cache where data is sharded across PUs, so writes only update one partition. Read-heavy, slow-changing data (product catalog, config) stays replicated for zero-latency reads. The trade-off is that distributed-cache reads for non-local data now require a network hop to the owning PU, but for write-heavy workloads this is a net win.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>Your team wants to adopt space-based architecture for a financial trading platform that requires strong consistency for account balances. How do you advise them?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Clearly states that space-based architecture is fundamentally eventually consistent</li>
+  <li>Explains why: async replication between PUs means brief disagreements are possible</li>
+  <li>Recommends against full space-based for the account balance use case</li>
+  <li>Proposes alternatives: space-based for the read/display path with a strongly-consistent write path, or a different architecture entirely for balance-critical operations</li>
+  <li>Mentions the partial adoption pattern: in-memory cache with write-behind for non-critical data, direct DB writes for balance-critical operations</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying "just use space-based, it'll be fine" without addressing the consistency requirement</li>
+  <li>Not knowing that space-based is eventually consistent by design</li>
+  <li>Conflating performance with correctness</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Space-based architecture fundamentally trades strong consistency for extreme throughput — data replicates asynchronously between PUs, so two nodes can briefly disagree. For a financial platform where account balances must never be incorrect, I'd advise against full space-based for the balance ledger. Instead, consider a hybrid: use space-based for market data display and order book views (read-heavy, stale-tolerant), but keep balance mutations on a strongly-consistent path with direct database writes. This gives you the performance benefits where consistency can be relaxed while protecting financial integrity where it cannot.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>Your space-based system has been running for a year. One day, all processing units crash simultaneously due to an infrastructure failure. When they restart, users see stale data from hours ago. What went wrong and how do you prevent this?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Identifies that the data writer's async batching created a gap between in-memory state and persisted state</li>
+  <li>Explains the data writer flush interval and how large intervals mean more potential data loss</li>
+  <li>Proposes reducing the write-behind interval (trading throughput for durability)</li>
+  <li>Mentions the data reader's role in repopulating PUs from the DB on cold start</li>
+  <li>Discusses operational safeguards: monitoring replication lag, alerting on write-behind queue depth</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not understanding that the DB is the recovery mechanism in space-based architecture</li>
+  <li>Suggesting synchronous DB writes (which defeats the purpose of space-based)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The data writer batches changes asynchronously, so there's always a window between the in-memory state and what's persisted. If all PUs crash simultaneously, the data reader repopulates from the DB — but if the last batch hadn't flushed, that data is lost. To mitigate: reduce the write-behind interval (e.g., from 30 seconds to 5 seconds), monitor write-behind queue depth as a key SLI, and implement a write-ahead log that persists to durable storage faster than the full DB write. The trade-off is slightly reduced throughput for significantly better durability guarantees.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>You're explaining to a skeptical CTO why the space-based architecture you're proposing will cost significantly more than the current traditional three-tier system. How do you justify the expense?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Acknowledges that space-based scores 1-star on cost (expensive middleware, more RAM, licensing)</li>
+  <li>Frames the cost against the business cost of downtime during traffic spikes</li>
+  <li>Quantifies the trade-off: cost of the platform vs. revenue lost during failed flash sales</li>
+  <li>Mentions that a partial space-based approach (cache tier in front of existing DB) can capture 80% of the benefit at lower cost</li>
+  <li>Discusses operational cost: team needs in-memory grid expertise, which is specialized and expensive</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not acknowledging the cost is genuinely high</li>
+  <li>Failing to connect architecture cost to business value</li>
+  <li>Not mentioning the partial/incremental adoption option</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Space-based is genuinely expensive — in-memory grids require significant RAM, middleware licensing is substantial, and you need specialized engineers who understand replication semantics and eviction policies. I justify it by quantifying the alternative cost: if each flash sale failure costs us $2M in lost revenue and brand damage, and we have 12 per year, that's $24M at risk. The platform costs $3M/year. I'd also propose starting with a partial approach — adding a Redis cache layer with write-behind in front of our existing Postgres — which gives us most of the spike-absorption benefits at a fraction of the full space-based cost.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>You're debugging a production issue where some users see item X as "in stock" while others see it as "sold out." Both are using the system at the same time. How do you explain this to the product team and what's your remediation strategy?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Explains that this is expected behavior in a replicated-cache space-based system due to replication lag</li>
+  <li>Describes how the write (stock decrement) propagated to some PUs but not all yet</li>
+  <li>Discusses whether this is acceptable given the domain (concert tickets vs. general retail)</li>
+  <li>Proposes solutions: shorter replication windows, reservation patterns, optimistic locking at the application level</li>
+  <li>Frames this as a UI/UX problem too — showing "in stock" should mean "likely available" not "guaranteed"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Treating this as a bug rather than an inherent characteristic of the architecture</li>
+  <li>Not having a strategy for when consistency windows matter (e.g., last few items)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is replication lag, not a bug — it's inherent to space-based architecture. When inventory decrements, the change propagates to all PUs but not instantaneously. I'd explain to the product team that "in stock" means "available as of the last replication cycle" (typically sub-second). For remediation: implement a reservation pattern where clicking "buy" places a soft hold via a distributed lock, and the UI shows "checking availability" rather than guaranteeing stock. For the last N items, we can route through a single authoritative PU to ensure accuracy at the cost of some latency.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>Your team is considering space-based architecture for a new order management system that processes complex multi-step workflows (order validation, fraud check, payment, fulfillment). Is this the right fit?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Identifies that complex multi-step transactions are a known weakness of space-based</li>
+  <li>Explains why: sagas and compensating transactions are difficult in an eventually-consistent in-memory grid</li>
+  <li>Suggests the system's primary need (workflow orchestration) maps better to event-driven or service-based</li>
+  <li>Notes that space-based could still serve a role for specific hot-path reads (e.g., order status lookups under load)</li>
+  <li>Recommends matching architecture to the dominant characteristic (workflow complexity vs. extreme load)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Recommending space-based purely because "it scales" without considering the workflow complexity anti-pattern</li>
+  <li>Not distinguishing between the read path (potentially space-based) and the write/workflow path (needs orchestration)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Space-based architecture is optimized for extreme load with simple read/write operations — not complex multi-step workflows. Order management with validation, fraud, payment, and fulfillment is inherently sequential and transactional, which maps poorly to an eventually-consistent in-memory grid. I'd recommend event-driven or service-based architecture for the workflow, potentially with a space-based tier just for the high-traffic read path (order status queries during peak). The dominant characteristic here is workflow reliability, not raw throughput — so the architecture should optimize for that.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>You're modernizing a legacy system and want to incrementally adopt space-based patterns without a full rearchitecture. What's your approach?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Proposes adding a cache tier (e.g., Redis with write-behind) in front of the existing database</li>
+  <li>Explains this gives most performance benefits without committing to full space-based topology</li>
+  <li>Describes the write-behind pattern: writes go to cache, async flush to DB</li>
+  <li>Identifies which data to cache (hot read paths, session data) vs. what stays direct-to-DB (transactional writes)</li>
+  <li>Positions this as an intermediate state during migration, not a permanent architecture</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Proposing a big-bang rewrite to full space-based</li>
+  <li>Not having a strategy for which data to cache vs. which to leave on the direct path</li>
+  <li>Ignoring the operational learning curve (cache invalidation, eviction policies)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd start by adding a Redis cluster with write-behind in front of the existing PostgreSQL database, targeting the hottest read paths first — product catalog lookups, session data, and frequently-accessed reference data. Writes continue to hit the DB directly for transactional integrity, but reads are served from cache with sub-millisecond latency. Over time, we can move selected write paths to write-behind as the team builds operational confidence with cache coherence, eviction policies, and monitoring. This gives us 80% of the spike-absorption benefit while the team develops in-memory grid expertise incrementally.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>A processing unit in your space-based system is experiencing a network partition — it can serve requests but can't replicate to other PUs. What happens to the system and how should it behave?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Identifies this as a split-brain scenario</li>
+  <li>Explains that the partitioned PU continues serving requests with its local data (availability preserved)</li>
+  <li>Notes that writes on the partitioned PU won't propagate, creating divergent state</li>
+  <li>Discusses resolution strategies: quorum-based writes, fencing tokens, conflict resolution on rejoin</li>
+  <li>Connects to the CAP theorem: space-based typically chooses AP (availability + partition tolerance)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not recognizing the split-brain risk</li>
+  <li>Assuming the system just "works fine" without acknowledging divergent state</li>
+  <li>Not having a conflict resolution strategy for when the partition heals</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>A network-partitioned PU creates a split-brain scenario. Since space-based architecture typically favors availability (AP in CAP terms), the partitioned PU keeps serving requests with its local data — users stay happy in the short term. However, writes on that PU diverge from the rest of the cluster. When the partition heals, we need conflict resolution: last-writer-wins for simple data, application-level merge logic for business-critical data, or rejection of the partitioned PU's writes if a quorum already processed conflicting updates. The system should monitor replication lag and potentially mark the partitioned PU as degraded to alert operators before divergence becomes significant.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>Your space-based system needs to be tested before a major release. The production environment has 15 processing units with replicated data grids. How do you approach testing?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>Acknowledges that testability is a known weakness (2-star rating) of space-based architecture</li>
+  <li>Explains the difficulty: simulating multi-node replication semantics in a test environment is hard</li>
+  <li>Proposes a multi-layer strategy: unit tests for business logic (no grid), integration tests with a small cluster (2-3 PUs), load tests with production-like topology</li>
+  <li>Mentions testing replication lag behavior, split-brain recovery, and data writer flush under load</li>
+  <li>Discusses the role of chaos engineering (kill PUs, partition networks) in validating resilience</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying "just test in production" without a pre-production strategy</li>
+  <li>Testing only single-PU behavior and missing replication edge cases</li>
+  <li>Ignoring the need to test failure modes (PU crash, replication lag, data writer backup)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Space-based architecture is notoriously hard to test because multi-node replication behavior doesn't reproduce in a single-instance test environment. I'd use a layered strategy: unit tests for pure business logic extracted from the PU (no grid dependency), integration tests with a minimal 2-3 node cluster to verify replication semantics, and load tests with a production-mirror topology to validate behavior under realistic concurrency. Critically, I'd add chaos engineering: kill PUs mid-operation, inject network partitions, and back-pressure the data writer to verify the system degrades gracefully. We also need to test cold-start scenarios — verifying the data reader correctly populates a new PU from the database.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

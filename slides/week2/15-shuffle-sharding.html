@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>15 - Shuffle-Sharding</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>15 - Shuffle-Sharding</h1>
+        <p style="font-size:0.7em;color:#8b949e;">AWS Builders' Library — <em>Workload isolation using shuffle-sharding</em> (Colm MacCárthaigh)</p>
+        <aside class="notes">This lesson covers: 15 - Shuffle-Sharding. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> AWS Builders' Library — <em>Workload isolation using shuffle-sharding</em> (Colm MacCárthaigh)</blockquote>
+
+        <aside class="notes">Source: AWS Builders' Library — Workload isolation using shuffle-sharding (Colm MacCárthaigh)</aside>
+      </section>
+
+      <section>
+        <h2>The Problem: Noisy Neighbors</h2>
+        <p>In a multi-tenant service, one customer's bad behavior (DDoS, runaway query, abusive load) can degrade everyone else. This is the fundamental challenge of shared infrastructure — you get cost efficiency from sharing, but you lose isolation. Without a mechanism to contain the blast radius, one customer's problem becomes every customer's problem.</p>
+<div class="mermaid">
+flowchart LR
+    A[Customer A — runaway] --> Pool[Shared service pool]
+    B[Customer B] --> Pool
+    C[Customer C] --> Pool
+    Pool --> Bad[All customers degraded]
+    style Bad stroke:red
+</div>
+<p>Without isolation, <strong>the blast radius of any failure = the whole service.</strong> One customer's DDoS attack, one runaway query, or one misconfigured client can consume all the shared resources and starve everyone else.</p>
+
+        <aside class="notes">In a multi-tenant service, one customer's bad behavior (DDoS, runaway query, abusive load) can degrade everyone else. This is the fundamental challenge of shared infrastructure — you get cost efficiency from sharing, but you lose isolation. Without a mechanism to contain the blast radius, one customer's problem becomes every customer's problem. Without isolation, the blast radius of any failure = the whole service. One customer's DDoS attack, one runaway query, or one misconfigured client can consume all the shared resources and starve everyone else.</aside>
+      </section>
+
+      <section>
+        <h2>Classical Sharding</h2>
+        <p>Split the fleet into N <strong>fixed shards</strong>. Each customer is assigned to one shard. This is the obvious isolation approach — divide your infrastructure into segments and give each customer a dedicated segment.</p>
+<div class="mermaid">
+flowchart LR
+    Cust1[Customers 1–100] --> S1[Shard 1]
+    Cust2[Customers 101–200] --> S2[Shard 2]
+    Cust3[Customers 201–300] --> S3[Shard 3]
+    Cust4[Customers 301–400] --> S4[Shard 4]
+</div>
+<p>If one shard goes down, <strong>25% of customers lose service.</strong> Better than 100%, but still bad. With 4 shards, a bad customer taking down their shard still affects 100 other customers on that same shard. You could use more shards, but the overhead grows linearly with shard count.</p>
+
+        <aside class="notes">Split the fleet into N fixed shards. Each customer is assigned to one shard. This is the obvious isolation approach — divide your infrastructure into segments and give each customer a dedicated segment. If one shard goes down, 25% of customers lose service. Better than 100%, but still bad. With 4 shards, a bad customer taking down their shard still affects 100 other customers on that same shard. You could use more shards, but the overhead grows linearly with shard count.</aside>
+      </section>
+
+      <section>
+        <h2>Shuffle-Sharding</h2>
+        <p>Each customer is assigned to a <strong>random subset of workers</strong>. Two customers might overlap on some workers but not all. The key insight is that instead of fixed partitions, you give each customer a unique random combination of workers — and the mathematics of combinations means the overlap between any two customers is vanishingly small.</p>
+<div class="mermaid">
+flowchart TD
+    Workers["Workers 1 2 3 4 5 6 7 8"]
+    Workers --> CA[Customer A → workers 2, 5]
+    Workers --> CB[Customer B → workers 1, 6]
+    Workers --> CC[Customer C → workers 3, 7]
+    Workers --> CD[Customer D → workers 4, 8]
+    Workers --> CE[Customer E → workers 2, 8]
+</div>
+<ul>
+  <li>Customer A and Customer E share <strong>worker 2</strong> but no other.</li>
+  <li>A failure at <em>one specific worker pair</em> affects only customers using <em>exactly that pair</em>.</li>
+</ul>
+<p>If Customer A's traffic kills workers 2 and 5, only customers who use BOTH worker 2 AND worker 5 are affected. Customers who happen to use worker 2 but not worker 5 (or vice versa) remain healthy because their other worker is fine.</p>
+
+        <aside class="notes">Each customer is assigned to a random subset of workers. Two customers might overlap on some workers but not all. The key insight is that instead of fixed partitions, you give each customer a unique random combination of workers — and the mathematics of combinations means the overlap between any two customers is vanishingly small. Customer A and Customer E share worker 2 but no other. A failure at one specific worker pair affects only customers using exactly that pair. If Customer A's traffic kills workers 2 and 5, only customers who use BOTH worker 2 AND worker 5 are affected. Customers who happen to use worker 2 but not worker 5 (or vice versa) remain healthy because their other worker is fine.</aside>
+      </section>
+
+      <section>
+        <h2>The Math</h2>
+        <p>Why this is so much better than regular sharding:</p>
+<blockquote>With <strong>N workers</strong> and <strong>k workers per shuffle shard</strong>, the number of possible shards is <strong>C(N, k) = N! / (k! x (N-k)!)</strong>.</blockquote>
+<p>This is the combinatorial explosion that makes shuffle-sharding powerful. The number of unique customer assignments grows factorially, meaning the probability of two customers sharing the exact same set of workers becomes astronomically small.</p>
+<p>Example: 8 workers, 2 per shuffle shard → <strong>C(8,2) = 28</strong> possible shards.</p>
+<ul>
+  <li>A bad customer disrupting their 2 workers affects <strong>1/28 = 3.6%</strong> of other customers (those who share <em>both</em> workers).</li>
+  <li>Compare to classical 4-shard sharding where the same incident affects <strong>25%</strong>.</li>
+</ul>
+<p>The improvement compounds as you add workers. With 100 workers and 2 per shard: C(100,2) = 4,950 possible shards — a bad customer affects only 0.02% of others.</p>
+
+        <aside class="notes">Why this is so much better than regular sharding: With N workers and k workers per shuffle shard, the number of possible shards is C(N, k) = N! / (k! x (N-k)!). This is the combinatorial explosion that makes shuffle-sharding powerful. The number of unique customer assignments grows factorially, meaning the probability of two customers sharing the exact same set of workers becomes astronomically small. Example: 8 workers, 2 per shuffle shard → C(8,2) = 28 possible shards. A bad customer disrupting their 2 workers affects 1/28 = 3.6% of other customers (those who share both workers). Compare to classical 4-shard sharding where the same incident affects 25%. The improvement compounds as you add workers. With 100 workers and 2 per shard: C(100,2) = 4,950 possible shards — a bad customer affect...</aside>
+      </section>
+
+      <section>
+        <h3>Route 53's Production Numbers</h3>
+        <p>Route 53 uses <strong>2,048 virtual name servers</strong>. Each customer domain is assigned <strong>4 virtual name servers</strong>.</p>
+<blockquote><strong>C(2048, 4) ~ 730 billion possible shuffle shards.</strong></blockquote>
+<p>Effectively <strong>every customer gets a unique shard</strong>. No two customers share more than 2 of their 4 name servers — close to <strong>complete isolation</strong>. Even a massive DDoS attack against one customer's DNS only hits their 4 name servers, leaving everyone else's unique combination unaffected.</p>
+<div class="mermaid">
+flowchart LR
+    DomainA[Domain A] --> NS["NS 41, 88, 511, 1024"]
+    DomainB[Domain B] --> NS2["NS 102, 203, 800, 1700"]
+    style NS stroke:green
+    style NS2 stroke:green
+</div>
+
+        <aside class="notes">Route 53 uses 2,048 virtual name servers. Each customer domain is assigned 4 virtual name servers. C(2048, 4) ~ 730 billion possible shuffle shards. Effectively every customer gets a unique shard. No two customers share more than 2 of their 4 name servers — close to complete isolation. Even a massive DDoS attack against one customer's DNS only hits their 4 name servers, leaving everyone else's unique combination unaffected.</aside>
+      </section>
+
+      <section>
+        <h2>Why It Works</h2>
+        <div class="mermaid">
+flowchart LR
+    Attack[DDoS on Customer A's domain] --> AS[Customer A's 4 NSes spike]
+    AS -. "no impact" .-> Other[Other customers' shards remain healthy]
+</div>
+<ul>
+  <li>An attack on one customer hits <strong>only the workers in their shuffle shard</strong>. The blast radius is contained to their k workers.</li>
+  <li>Other customers using <strong>different combinations</strong> are unaffected. Their workers are healthy because they don't overlap.</li>
+  <li>The "intersection" of any two random small subsets is statistically tiny. For two random 4-element subsets of 2048, the expected overlap is about 0.008 — essentially zero.</li>
+</ul>
+
+        <aside class="notes">An attack on one customer hits only the workers in their shuffle shard. The blast radius is contained to their k workers. Other customers using different combinations are unaffected. Their workers are healthy because they don't overlap. The &quot;intersection&quot; of any two random small subsets is statistically tiny. For two random 4-element subsets of 2048, the expected overlap is about 0.008 — essentially zero.</aside>
+      </section>
+
+      <section>
+        <h2>How to Pick Shard Size</h2>
+        <p>Trade-off:</p>
+<table>
+<thead><tr><th>Shard size</th><th>Pro</th><th>Con</th></tr></thead>
+<tbody>
+<tr><td><strong>Smaller</strong></td><td>Better isolation — fewer workers to corrupt</td><td>Less per-customer capacity — each customer has fewer workers to serve them</td></tr>
+<tr><td><strong>Larger</strong></td><td>More capacity — each customer has more serving power</td><td>Larger overlap → worse isolation — more workers in common between customers</td></tr>
+</tbody></table>
+<div class="mermaid">
+flowchart LR
+    Small[Small shard k=2<br/>great isolation, less capacity]
+    Large[Large shard k=8<br/>more capacity, more overlap]
+    Balance[k chosen to balance:<br/>steady-state load × needed capacity vs<br/>isolation under failure]
+</div>
+<p>In practice, pick k just large enough to handle steady-state load + headroom. Anything bigger is wasted isolation. If a customer needs 2 workers to serve their normal traffic, set k=2. If they need 4 workers during peak, set k=4. Don't set k=8 "for safety" — you're paying for weaker isolation.</p>
+
+        <aside class="notes">Trade-off: In practice, pick k just large enough to handle steady-state load + headroom. Anything bigger is wasted isolation. If a customer needs 2 workers to serve their normal traffic, set k=2. If they need 4 workers during peak, set k=4. Don't set k=8 &quot;for safety&quot; — you're paying for weaker isolation.</aside>
+      </section>
+
+      <section>
+        <h2>Recursive Shuffle-Sharding</h2>
+        <p>For platforms whose customers themselves serve customers (SaaS platforms, hosting providers):</p>
+<div class="mermaid">
+flowchart LR
+    Plat[Platform] --> SaaS1[SaaS Customer 1<br/>has end-customers]
+    Plat --> SaaS2[SaaS Customer 2<br/>has end-customers]
+    SaaS1 --> ESC1[End-customer A]
+    SaaS1 --> ESC2[End-customer B]
+</div>
+<p>Apply shuffle-sharding at <em>each level</em> — protects end-customers from each other within a SaaS customer's allocation. If SaaS Customer 1 has 100 end-customers, those end-customers are shuffle-sharded within Customer 1's allocated workers. A noisy end-customer only affects a fraction of their SaaS provider's other customers — the isolation is nested.</p>
+
+        <aside class="notes">For platforms whose customers themselves serve customers (SaaS platforms, hosting providers): Apply shuffle-sharding at each level — protects end-customers from each other within a SaaS customer's allocation. If SaaS Customer 1 has 100 end-customers, those end-customers are shuffle-sharded within Customer 1's allocated workers. A noisy end-customer only affects a fraction of their SaaS provider's other customers — the isolation is nested.</aside>
+      </section>
+
+      <section>
+        <h2>When to Use</h2>
+        <p>✅ Multi-tenant services with high noisy-neighbor risk. Any service where one customer can realistically overload shared resources. ✅ Public APIs where attacks on one customer are likely. DNS, CDN, and API gateway services are prime candidates. ✅ Large customer base — combinatorial math works in your favor. With 10,000 customers and 100 workers, the math is extremely favorable. ✅ Workloads that don't need server affinity (any worker can serve any request). Shuffle-sharding assumes stateless workers that can handle any customer's traffic.</p>
+
+        <aside class="notes">✅ Multi-tenant services with high noisy-neighbor risk. Any service where one customer can realistically overload shared resources. ✅ Public APIs where attacks on one customer are likely. DNS, CDN, and API gateway services are prime candidates. ✅ Large customer base — combinatorial math works in your favor. With 10,000 customers and 100 workers, the math is extremely favorable. ✅ Workloads that don't need server affinity (any worker can serve any request). Shuffle-sharding assumes stateless workers that can handle any customer's traffic.</aside>
+      </section>
+
+      <section>
+        <h2>When **Not** to Use</h2>
+        <p>❌ Stateful services where data is partitioned per worker (this is a <strong>routing</strong> pattern, not a data pattern). If each worker owns a specific data partition, you can't randomly assign customers to worker subsets. ❌ Few customers — combinatorial math doesn't help with 5 customers. C(8,2) = 28 unique shards doesn't matter if you only have 5 customers — you can't avoid overlap. ❌ When per-customer fairness already exists at a lower layer. If your infrastructure already provides resource isolation (dedicated VMs, CPU quotas), shuffle-sharding adds unnecessary complexity.</p>
+
+        <aside class="notes">❌ Stateful services where data is partitioned per worker (this is a routing pattern, not a data pattern). If each worker owns a specific data partition, you can't randomly assign customers to worker subsets. ❌ Few customers — combinatorial math doesn't help with 5 customers. C(8,2) = 28 unique shards doesn't matter if you only have 5 customers — you can't avoid overlap. ❌ When per-customer fairness already exists at a lower layer. If your infrastructure already provides resource isolation (dedicated VMs, CPU quotas), shuffle-sharding adds unnecessary complexity.</aside>
+      </section>
+
+      <section>
+        <h2>Implementation Sketch</h2>
+        <pre><code class="python">import hashlib
+
+def shuffle_shard(customer_id: str, total_workers: int, shard_size: int) -&gt; list[int]:
+    &quot;&quot;&quot;
+    Deterministically map a customer to k workers out of N.
+    Stable: same customer always gets same shard.
+    &quot;&quot;&quot;
+    seed = int(hashlib.sha256(customer_id.encode()).hexdigest(), 16)
+    rng = random.Random(seed)
+    return rng.sample(range(total_workers), shard_size)</code></pre>
+<p>The shard is <strong>stable per customer</strong> (so caching, sticky behavior, and operational reasoning all work) and <strong>uncorrelated across customers</strong> (so blast radii are statistically isolated). Using a hash of the customer ID as the random seed ensures the same customer always maps to the same workers — no state needed to remember assignments. The hash function ensures different customers get statistically independent assignments.</p>
+
+        <aside class="notes">The shard is stable per customer (so caching, sticky behavior, and operational reasoning all work) and uncorrelated across customers (so blast radii are statistically isolated). Using a hash of the customer ID as the random seed ensures the same customer always maps to the same workers — no state needed to remember assignments. The hash function ensures different customers get statistically independent assignments.</aside>
+      </section>
+
+      <section>
+        <h2>What Shuffle-Sharding Does NOT Do</h2>
+        <ul>
+  <li>It doesn't fix bugs in a single shard. If all 8 workers have the same software bug, shuffle-sharding doesn't help.</li>
+  <li>It doesn't isolate workers from infrastructure-wide failures (a region outage hits everyone). This is a pattern for customer-to-customer isolation, not availability.</li>
+  <li>It doesn't give per-customer SLAs — it gives <strong>statistical isolation</strong>. You can't guarantee any specific customer is fully isolated — you can only make the probability of correlated failure extremely small.</li>
+</ul>
+
+        <aside class="notes">It doesn't fix bugs in a single shard. If all 8 workers have the same software bug, shuffle-sharding doesn't help. It doesn't isolate workers from infrastructure-wide failures (a region outage hits everyone). This is a pattern for customer-to-customer isolation, not availability. It doesn't give per-customer SLAs — it gives statistical isolation. You can't guarantee any specific customer is fully isolated — you can only make the probability of correlated failure extremely small.</aside>
+      </section>
+
+      <section>
+        <h2>Modernization Application</h2>
+        <p>Multi-tenant cloud services that replace mainframe-era shared systems benefit enormously:</p>
+<div class="mermaid">
+flowchart LR
+    Tenant1[Tenant 1] --> SS[Shuffle-shard router]
+    Tenant2[Tenant 2] --> SS
+    Tenant3[Tenant 3] --> SS
+    SS --> W1[Worker pool]
+    SS --> W2[Worker pool]
+    SS --> W3[Worker pool]
+</div>
+<p>Old mainframe shared LPARs gave you natural noisy-neighbor problems (one big batch could starve the others). On the cloud side, shuffle-sharding gives you mathematical isolation without dedicated infrastructure per tenant. Instead of giving each customer their own VM (expensive) or sharing everything equally (risky), shuffle-sharding provides isolation that improves combinatorially as your fleet grows — the bigger the service, the better the isolation.</p>
+
+        <aside class="notes">Multi-tenant cloud services that replace mainframe-era shared systems benefit enormously: Old mainframe shared LPARs gave you natural noisy-neighbor problems (one big batch could starve the others). On the cloud side, shuffle-sharding gives you mathematical isolation without dedicated infrastructure per tenant. Instead of giving each customer their own VM (expensive) or sharing everything equally (risky), shuffle-sharding provides isolation that improves combinatorially as your fleet grows — the bigger the service, the better the isolation.</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li><strong>Classical sharding gives 1/N blast radius. Shuffle-sharding gives 1/C(N,k) — massively smaller.</strong> The improvement is not linear — it's combinatorial. Going from 8 workers to 16 workers doesn't double your isolation; it squares it.</li>
+  <li>The combinatorial math is the magic; the implementation is straightforward. A hash function and a random sample — that's the entire algorithm.</li>
+  <li>Pick shard size to balance per-customer capacity vs. isolation. The minimum k that handles peak load gives you maximum isolation.</li>
+  <li>Doesn't solve everything — but solves noisy neighbors elegantly. It's one tool in the isolation toolkit, not a silver bullet.</li>
+  <li>Used at scale in Route 53, S3, and many other AWS services. This is battle-tested at the largest possible scale — billions of requests per day.</li>
+</ul>
+
+        <aside class="notes">Classical sharding gives 1/N blast radius. Shuffle-sharding gives 1/C(N,k) — massively smaller. The improvement is not linear — it's combinatorial. Going from 8 workers to 16 workers doesn't double your isolation; it squares it. The combinatorial math is the magic; the implementation is straightforward. A hash function and a random sample — that's the entire algorithm. Pick shard size to balance per-customer capacity vs. isolation. The minimum k that handles peak load gives you maximum isolation. Doesn't solve everything — but solves noisy neighbors elegantly. It's one tool in the isolation toolkit, not a silver bullet. Used at scale in Route 53, S3, and many other AWS services. This is battle-tested at the largest possible scale — billions of requests per day.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/15-shuffle-sharding-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>05 - Growing Pains</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>05 - Growing Pains</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Monolith to Microservices</em> by Sam Newman, Ch. 5</p>
+        <aside class="notes">This lesson covers: 05 - Growing Pains. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <p>← Prev: Decomposing the Database · Index · Next: DDD Strategic: Bounded Contexts →</p>
+<blockquote><strong>Source:</strong> <em>Monolith to Microservices</em> by Sam Newman, Ch. 5</blockquote>
+
+        <aside class="notes">← Prev: Decomposing the Database · Index · Next: DDD Strategic: Bounded Contexts → Source: Monolith to Microservices by Sam Newman, Ch. 5</aside>
+      </section>
+
+      <section>
+        <h2>The Nature of Growing Pains</h2>
+        <p>These are problems that emerge <strong>as you scale</strong> microservices — not reasons to adopt or avoid them. Think of microservice adoption as turning a dial, not flipping a switch. As you turn it up, different pain points surface at different stages. Understanding when each pain point typically appears helps you invest in solutions proactively rather than reactively.</p>
+<div class="mermaid">
+flowchart LR
+    Few[Few Services<br/>~2-5] --> Some[Some Services<br/>~5-20]
+    Some --> Many[Many Services<br/>20+]
+    Few -.- P1[Breaking changes<br/>Reporting]
+    Some -.- P2[Monitoring<br/>Local dev<br/>Testing]
+    Many -.- P3[Ownership<br/>Platform team<br/>Orphaned services]
+</div>
+<blockquote>Pain points are roughly ordered by when they tend to bite. Your mileage will vary.</blockquote>
+
+        <aside class="notes">These are problems that emerge as you scale microservices — not reasons to adopt or avoid them. Think of microservice adoption as turning a dial, not flipping a switch. As you turn it up, different pain points surface at different stages. Understanding when each pain point typically appears helps you invest in solutions proactively rather than reactively. Pain points are roughly ordered by when they tend to bite. Your mileage will vary.</aside>
+      </section>
+
+      <section>
+        <h2>Ownership at Scale</h2>
+        <p><strong>Problem:</strong> With growing teams, who owns what service? Who can change it?</p>
+<p>As an organization grows, implicit knowledge ("everyone knows Alice owns the payment service") breaks down. New hires do not have this context, and when Alice leaves, nobody picks up ownership. This creates services that drift without accountability.</p>
+<p>Three ownership models (from Martin Fowler):</p>
+<table>
+<thead><tr><th>Model</th><th>Description</th><th>When it works</th></tr></thead>
+<tbody>
+<tr><td><strong>Strong ownership</strong></td><td>One team owns a service; others submit changes via PR</td><td>Larger orgs, distributed teams</td></tr>
+<tr><td><strong>Weak ownership</strong></td><td>One team "leads" the service but others can commit</td><td>Medium orgs, high trust</td></tr>
+<tr><td><strong>Collective ownership</strong></td><td>Anyone can change anything</td><td>Small, colocated teams (~20 devs)</td></tr>
+</tbody></table>
+<p><strong>When it surfaces:</strong> As developer count grows past ~20, or when teams are distributed. Collective ownership starts to break down — people "punch holes" in service boundaries without understanding the contracts. A developer who does not understand why an interface was shaped a certain way "fixes" it by exposing internal details, and coupling creeps in.</p>
+<p><strong>Solutions:</strong></p>
+<ul>
+  <li>Move toward strong ownership as you scale.</li>
+  <li>Assign explicit ownership for every service (no orphans).</li>
+  <li>Use internal open-source model: changes go through the owning team's review process. This preserves the flexibility to contribute across boundaries while maintaining quality gates.</li>
+</ul>
+
+        <aside class="notes">Problem: With growing teams, who owns what service? Who can change it? As an organization grows, implicit knowledge (&quot;everyone knows Alice owns the payment service&quot;) breaks down. New hires do not have this context, and when Alice leaves, nobody picks up ownership. This creates services that drift without accountability. Three ownership models (from Martin Fowler): When it surfaces: As developer count grows past ~20, or when teams are distributed. Collective ownership starts to break down — people &quot;punch holes&quot; in service boundaries without understanding the contracts. A developer who does not understand why an interface was shaped a certain way &quot;fixes&quot; it by exposing internal details, and coupling creeps in. Solutions: Move toward strong ownership as you scale. Assign explicit ownership fo...</aside>
+      </section>
+
+      <section>
+        <h2>Breaking Changes</h2>
+        <p><strong>Problem:</strong> Changing a service's contract breaks consumers in production.</p>
+<p><strong>How it manifests:</strong> Production outages from "innocent" changes. A field rename, a removed endpoint, or a changed response structure that nobody realized was depended upon. In a monolith, the compiler catches these at build time. In microservices, you discover them at runtime — in production.</p>
+
+        <aside class="notes">Problem: Changing a service's contract breaks consumers in production. How it manifests: Production outages from &quot;innocent&quot; changes. A field rename, a removed endpoint, or a changed response structure that nobody realized was depended upon. In a monolith, the compiler catches these at build time. In microservices, you discover them at runtime — in production.</aside>
+      </section>
+
+      <section>
+        <h3>Newman's Rules for Breaking Changes</h3>
+        <ol>
+  <li><strong>Eliminate accidental breaking changes</strong> — use explicit schemas, avoid magic serialization, make contracts visible. Tools like OpenAPI specs and Protobuf definitions make the contract machine-readable so changes can be detected before deployment.</li>
+  <li><strong>Think twice</strong> — prefer expansion changes (additive) over breaking ones. Adding a new field to a response is safe; removing or renaming a field is not. Design APIs with forwards-compatibility in mind.</li>
+  <li><strong>Give consumers time to migrate</strong> — support old + new contracts simultaneously. Announce deprecation, keep the old version running, wait for all consumers to move, then retire.</li>
+</ol>
+
+        <aside class="notes">Eliminate accidental breaking changes — use explicit schemas, avoid magic serialization, make contracts visible. Tools like OpenAPI specs and Protobuf definitions make the contract machine-readable so changes can be detected before deployment. Think twice — prefer expansion changes (additive) over breaking ones. Adding a new field to a response is safe; removing or renaming a field is not. Design APIs with forwards-compatibility in mind. Give consumers time to migrate — support old + new contracts simultaneously. Announce deprecation, keep the old version running, wait for all consumers to move, then retire.</aside>
+      </section>
+
+      <section>
+        <h3>Strategies When You Must Break</h3>
+        <table>
+<thead><tr><th>Strategy</th><th>How</th></tr></thead>
+<tbody>
+<tr><td>Coexist endpoint versions</td><td>Expose v1 and v2 on different paths/ports in the same service</td></tr>
+<tr><td>Run two service versions</td><td>Deploy old and new side by side (more operational overhead)</td></tr>
+<tr><td>Expand and contract</td><td>Add new fields/endpoints first, migrate consumers, then remove old</td></tr>
+<tr><td>Lock-step release</td><td>Deploy consumer + producer together (only within same team, rarely)</td></tr>
+</tbody></table>
+<blockquote>The more widely consumed your API, the higher the cost of breaking it. Be more relaxed within a team; be very careful across team boundaries. A service consumed by one other team-internal service can tolerate lock-step changes; a service consumed by 40 external teams needs versioning strategy.</blockquote>
+
+        <aside class="notes">The more widely consumed your API, the higher the cost of breaking it. Be more relaxed within a team; be very careful across team boundaries. A service consumed by one other team-internal service can tolerate lock-step changes; a service consumed by 40 external teams needs versioning strategy.</aside>
+      </section>
+
+      <section>
+        <h2>Reporting Across Services</h2>
+        <p><strong>Problem:</strong> No more single-DB reports. The monolith's reporting queries break when the schema is decomposed.</p>
+<p>This is one of the most commonly overlooked problems. Analysts and BI tools are accustomed to running SQL joins across tables that now live in different databases. The migration team is focused on application functionality and forgets that reporting stakeholders lose their data access.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Before
+        Mono[(Monolith DB)] --> BI[BI / Reporting]
+    end
+    subgraph After
+        S1[(Service A DB)]
+        S2[(Service B DB)]
+        S3[(Service C DB)]
+        S1 --> RDB[(Reporting DB)]
+        S2 --> RDB
+        S3 --> RDB
+        RDB --> BI2[BI / Reporting]
+    end
+</div>
+
+        <aside class="notes">Problem: No more single-DB reports. The monolith's reporting queries break when the schema is decomposed. This is one of the most commonly overlooked problems. Analysts and BI tools are accustomed to running SQL joins across tables that now live in different databases. The migration team is focused on application functionality and forgets that reporting stakeholders lose their data access.</aside>
+      </section>
+
+      <section>
+        <p>The "After" diagram shows the solution: a dedicated reporting database that aggregates data from all service databases, giving reporting tools a single place to query without coupling back to service internals.</p>
+<p><strong>When it bites:</strong> Early — often discovered mid-migration when stakeholders realize their dashboards are about to break.</p>
+<p><strong>Solutions:</strong></p>
+<ul>
+  <li><strong>Dedicated reporting database</strong> — services push data via CDC or events.</li>
+  <li><strong>Data lake / warehouse</strong> — aggregate from all services into an analytics-optimized store.</li>
+  <li><strong>Change data capture</strong> — stream changes from each service's DB into a central reporting schema.</li>
+  <li>Decouple the reporting schema design from any individual service's internal schema. The reporting schema should be shaped for analytical queries (star schema, denormalized) rather than mirroring any service's operational schema.</li>
+</ul>
+<blockquote>Consider reporting needs <strong>before</strong> you start decomposing. It's often overlooked because it sits outside normal dev workflows.</blockquote>
+
+        <aside class="notes">The &quot;After&quot; diagram shows the solution: a dedicated reporting database that aggregates data from all service databases, giving reporting tools a single place to query without coupling back to service internals. When it bites: Early — often discovered mid-migration when stakeholders realize their dashboards are about to break. Solutions: Dedicated reporting database — services push data via CDC or events. Data lake / warehouse — aggregate from all services into an analytics-optimized store. Change data capture — stream changes from each service's DB into a central reporting schema. Decouple the reporting schema design from any individual service's internal schema. The reporting schema should be shaped for analytical queries (star schema, denormalized) rather than mirroring any service's ope...</aside>
+      </section>
+
+      <section>
+        <h2>Monitoring and Observability</h2>
+        <p><strong>Problem:</strong> With 100 processes, a single one at 100% CPU might be fine — or catastrophic. Traditional monitoring assumptions break down.</p>
+<p>In a monolith, "the server is down" tells you everything. In microservices, "Service B's P99 latency increased 200ms" could mean Service B is slow, or it could mean Service C (which B depends on) is degrading. The failure surfaces in one place but originates in another. You need tools that let you trace causality across service boundaries.</p>
+
+        <aside class="notes">Problem: With 100 processes, a single one at 100% CPU might be fine — or catastrophic. Traditional monitoring assumptions break down. In a monolith, &quot;the server is down&quot; tells you everything. In microservices, &quot;Service B's P99 latency increased 200ms&quot; could mean Service B is slow, or it could mean Service C (which B depends on) is degrading. The failure surfaces in one place but originates in another. You need tools that let you trace causality across service boundaries.</aside>
+      </section>
+
+      <section>
+        <h3>Three Pillars</h3>
+        <table>
+<thead><tr><th>Pillar</th><th>What</th><th>Tools</th></tr></thead>
+<tbody>
+<tr><td><strong>Log aggregation</strong></td><td>Centralize logs from all services</td><td>ELK stack, Humio, Loki</td></tr>
+<tr><td><strong>Distributed tracing</strong></td><td>Follow a request across service boundaries</td><td>Jaeger, Zipkin, OpenTelemetry</td></tr>
+<tr><td><strong>Metrics & alerting</strong></td><td>Aggregate system/business metrics</td><td>Prometheus, Grafana, Datadog</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Monitoring and Observability - Three Pillars</aside>
+      </section>
+
+      <section>
+        <h3>Correlation IDs</h3>
+        <p>Tag every request with a unique ID at the edge; propagate it through every downstream call. Enables tracing a single user action across N services in aggregated logs. Without correlation IDs, debugging a production issue means searching through logs from 15 services trying to find the related entries — with them, one ID gives you the complete story.</p>
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant GW as Gateway
+    participant A as Service A
+    participant B as Service B
+
+    U->>GW: Request (assign correlationId=abc123)
+    GW->>A: correlationId=abc123
+    A->>B: correlationId=abc123
+    Note over GW,B: All logs tagged with abc123
+</div>
+
+        <aside class="notes">Tag every request with a unique ID at the edge; propagate it through every downstream call. Enables tracing a single user action across N services in aggregated logs. Without correlation IDs, debugging a production issue means searching through logs from 15 services trying to find the related entries — with them, one ID gives you the complete story.</aside>
+      </section>
+
+      <section>
+        <h3>Test in Production</h3>
+        <p>Use <strong>synthetic transactions</strong> — inject fake user behavior to verify end-to-end flows work. Alert when they fail. A synthetic transaction might create a test order every 5 minutes and verify it flows through all services correctly. This catches issues that only manifest under real production conditions.</p>
+<blockquote>Caveat: make sure synthetic orders don't ship 200 washing machines to your office. Use dedicated test accounts, flag synthetic transactions clearly, and ensure downstream systems (payment, fulfillment) recognize and skip them.</blockquote>
+
+        <aside class="notes">Use synthetic transactions — inject fake user behavior to verify end-to-end flows work. Alert when they fail. A synthetic transaction might create a test order every 5 minutes and verify it flows through all services correctly. This catches issues that only manifest under real production conditions. Caveat: make sure synthetic orders don't ship 200 washing machines to your office. Use dedicated test accounts, flag synthetic transactions clearly, and ensure downstream systems (payment, fulfillment) recognize and skip them.</aside>
+      </section>
+
+      <section>
+        <h3>Toward Observability</h3>
+        <p>Traditional monitoring = "anticipate what breaks, alert on it." You pre-define dashboards and alerts for known failure modes. Observability = "instrument broadly so you can ask arbitrary questions of your system after the fact." You emit rich telemetry data (traces, structured logs, metrics) so that when something unexpected happens, you can query the data to understand it — even if you never anticipated that specific failure.</p>
+<p><strong>Newman's top recommendation:</strong> Implement log aggregation <strong>first</strong>, before even deploying your first microservice. It's simple, immediately useful, and a litmus test for your org's operational maturity. If your organization cannot centralize logs from a monolith, it is not ready for the operational complexity of microservices.</p>
+
+        <aside class="notes">Traditional monitoring = &quot;anticipate what breaks, alert on it.&quot; You pre-define dashboards and alerts for known failure modes. Observability = &quot;instrument broadly so you can ask arbitrary questions of your system after the fact.&quot; You emit rich telemetry data (traces, structured logs, metrics) so that when something unexpected happens, you can query the data to understand it — even if you never anticipated that specific failure. Newman's top recommendation: Implement log aggregation first, before even deploying your first microservice. It's simple, immediately useful, and a litmus test for your org's operational maturity. If your organization cannot centralize logs from a monolith, it is not ready for the operational complexity of microservices.</aside>
+      </section>
+
+      <section>
+        <h2>Local Developer Experience</h2>
+        <p><strong>Problem:</strong> "Works on my machine" multiplied by N services. Developers need to run multiple services locally to test their changes.</p>
+<p><strong>How it manifests:</strong></p>
+<ul>
+  <li>Local builds slow down as more services must be stood up.</li>
+  <li>Developers request bigger machines.</li>
+  <li>Go/Node/Python services are lighter; JVM services are heavier — tech choice affects local capacity.</li>
+</ul>
+<p>This is a friction problem that compounds over time. Each new service makes local development slightly harder. Eventually developers spend more time fighting their local environment than writing code.</p>
+<p><strong>Solutions:</strong></p>
+<table>
+<thead><tr><th>Approach</th><th>Trade-off</th></tr></thead>
+<tbody>
+<tr><td>Stub/mock downstream services</td><td>Fast, but fidelity is low</td></tr>
+<tr><td>Shared dev environment</td><td>Realistic, but flaky and contended</td></tr>
+<tr><td>Selective local + remote</td><td>Run your service locally, point at shared instances of dependencies</td></tr>
+<tr><td>Docker Compose / Tilt / Telepresence</td><td>Increasingly common; works until service count exceeds machine capacity</td></tr>
+<tr><td>Invest in developer platform tooling</td><td>Long-term answer; requires dedicated effort</td></tr>
+</tbody></table>
+
+        <aside class="notes">Problem: &quot;Works on my machine&quot; multiplied by N services. Developers need to run multiple services locally to test their changes. How it manifests: Local builds slow down as more services must be stood up. Developers request bigger machines. Go/Node/Python services are lighter; JVM services are heavier — tech choice affects local capacity. This is a friction problem that compounds over time. Each new service makes local development slightly harder. Eventually developers spend more time fighting their local environment than writing code. Solutions:</aside>
+      </section>
+
+      <section>
+        <blockquote>This is a function of service count x resource footprint. Plan for it before it becomes a bottleneck. The organizations that scale microservices successfully invest heavily in developer experience — one-command local setup, fast feedback loops, realistic mocks.</blockquote>
+
+        <aside class="notes">This is a function of service count x resource footprint. Plan for it before it becomes a bottleneck. The organizations that scale microservices successfully invest heavily in developer experience — one-command local setup, fast feedback loops, realistic mocks.</aside>
+      </section>
+
+      <section>
+        <h2>Running Too Many Things</h2>
+        <p><strong>Problem:</strong> Existing deployment/configuration processes designed for 1 monolith don't scale to 50+ services.</p>
+<p><strong>When it bites:</strong> As you move past a handful of services and manual deployment becomes untenable. If deploying one service requires updating three config files, running two scripts, and notifying an ops team — that process multiplied by 50 services is unsustainable.</p>
+<p><strong>Key concept: Desired State Management</strong> — declare "I want 3 instances of Service A in region X" and let the platform ensure it. Instead of imperatively running commands to deploy, you describe the desired state and a reconciliation loop makes it so. This is the fundamental paradigm shift from traditional operations to platform engineering.</p>
+<p><strong>Solutions:</strong></p>
+<ul>
+  <li><strong>Kubernetes</strong> — desired state management + scheduling + scaling. Not developer-friendly out of the box; consider packaged distributions (OpenShift, EKS, GKE).</li>
+  <li><strong>Platform team</strong> — dedicated team providing paved roads (CI/CD templates, service templates, deploy tooling). Their job is to make it trivially easy for product teams to deploy, monitor, and operate their services.</li>
+  <li><strong>Self-service infrastructure</strong> — developers provision what they need without tickets. If getting a new database requires a JIRA ticket and a 2-week wait, teams will share databases to avoid the process — defeating the purpose of decomposition.</li>
+</ul>
+<blockquote>Don't adopt Kubernetes too early. If you have 3 services, a simpler deployment model is fine. Kubernetes becomes justified when manual processes actively hurt you.</blockquote>
+
+        <aside class="notes">Problem: Existing deployment/configuration processes designed for 1 monolith don't scale to 50+ services. When it bites: As you move past a handful of services and manual deployment becomes untenable. If deploying one service requires updating three config files, running two scripts, and notifying an ops team — that process multiplied by 50 services is unsustainable. Key concept: Desired State Management — declare &quot;I want 3 instances of Service A in region X&quot; and let the platform ensure it. Instead of imperatively running commands to deploy, you describe the desired state and a reconciliation loop makes it so. This is the fundamental paradigm shift from traditional operations to platform engineering. Solutions: Kubernetes — desired state management + scheduling + scaling. Not developer-fri...</aside>
+      </section>
+
+      <section>
+        <h2>End-to-End Testing</h2>
+        <p><strong>Problem:</strong> Broad-scope tests become exponentially harder to write, maintain, and debug as service count grows.</p>
+<table>
+<thead><tr><th>Challenge</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Slow feedback</td><td>Must deploy multiple services to run the test</td></tr>
+<tr><td>Flaky</td><td>Network, timing, shared environments</td></tr>
+<tr><td>Unclear ownership</td><td>Who fixes a broken cross-team test?</td></tr>
+<tr><td>Combinatorial explosion</td><td>N services x M versions = too many permutations</td></tr>
+</tbody></table>
+<p>The fundamental issue is that end-to-end tests in a microservices world require a complete production-like environment with all services running the right versions simultaneously. This is expensive to maintain, slow to execute, and breaks frequently for reasons unrelated to the code being tested.</p>
+
+        <aside class="notes">Problem: Broad-scope tests become exponentially harder to write, maintain, and debug as service count grows. The fundamental issue is that end-to-end tests in a microservices world require a complete production-like environment with all services running the right versions simultaneously. This is expensive to maintain, slow to execute, and breaks frequently for reasons unrelated to the code being tested.</aside>
+      </section>
+
+      <section>
+        <h3>The Testing Pyramid in Microservices</h3>
+        <div class="mermaid">
+graph TD
+    E2E[End-to-End Tests<br/>Few, expensive, slow] --> Int[Integration / Contract Tests<br/>More, focused on boundaries]
+    Int --> Unit[Unit Tests<br/>Many, fast, cheap]
+</div>
+<p>The key insight for microservices: the middle layer (contract tests) becomes far more important than in a monolith. Contract tests verify that two services agree on the shape of their communication without requiring both to be running simultaneously.</p>
+<p><strong>Solutions:</strong></p>
+<ul>
+  <li><strong>Limit scope</strong> — keep cross-service tests within a single team's services.</li>
+  <li><strong>Consumer-driven contract tests</strong> — verify the contract without full integration (Pact, Spring Cloud Contract). The consumer defines what it expects; the producer verifies it provides that. Neither needs the other to be running.</li>
+  <li><strong>Progressive delivery</strong> — canary releases, feature flags, blue-green deploys reduce reliance on pre-production testing.</li>
+  <li><strong>Test in production</strong> — synthetic transactions + observability as a safety net. Accept that some categories of bugs can only be caught in production, and invest in fast detection and recovery instead.</li>
+</ul>
+<blockquote>The broader the test scope, the less useful it becomes in a microservices world. Shift investment toward contracts and observability.</blockquote>
+
+        <aside class="notes">The key insight for microservices: the middle layer (contract tests) becomes far more important than in a monolith. Contract tests verify that two services agree on the shape of their communication without requiring both to be running simultaneously. Solutions: Limit scope — keep cross-service tests within a single team's services. Consumer-driven contract tests — verify the contract without full integration (Pact, Spring Cloud Contract). The consumer defines what it expects; the producer verifies it provides that. Neither needs the other to be running. Progressive delivery — canary releases, feature flags, blue-green deploys reduce reliance on pre-production testing. Test in production — synthetic transactions + observability as a safety net. Accept that some categories of bugs can only b...</aside>
+      </section>
+
+      <section>
+        <h2>Global vs. Local Optimization</h2>
+        <p><strong>Problem:</strong> Teams optimize locally (pick their own DB, framework, patterns) and the org ends up with incoherent architecture.</p>
+<p><strong>Example:</strong> Team A picks Oracle, Team B picks MongoDB, Team C picks PostgreSQL. Each is locally rational; globally it's an operational nightmare. The ops team must maintain expertise in three database technologies, each with different backup procedures, monitoring approaches, and scaling characteristics.</p>
+<p><strong>When it surfaces:</strong> After a scaling phase — rapid hiring means less organic knowledge transfer. Information silos form. Teams make decisions in isolation because they do not know what other teams have already decided or why.</p>
+<p><strong>Solutions:</strong></p>
+<ul>
+  <li>Distinguish <strong>reversible</strong> decisions (framework choice, internal patterns) from <strong>irreversible</strong> ones (data store, public API contract). Apply proportionate governance to each.</li>
+  <li>Irreversible decisions → involve people outside the team. Reversible → team decides.</li>
+  <li>Cross-cutting technical leadership group (architecture guild, tech leads forum). These groups provide guidance and coordination without becoming bottlenecks.</li>
+  <li>Lightweight RFCs or ADRs (Architecture Decision Records) for significant choices. Writing down "we chose PostgreSQL because X, Y, Z" helps future teams make consistent decisions.</li>
+  <li>Shared "golden path" / paved road — the default choice that most teams should use unless they have a compelling reason not to. "You can use any database, but if you pick PostgreSQL, we provide managed provisioning, automated backups, monitoring dashboards, and on-call support. If you pick something else, you own all of that yourself."</li>
+</ul>
+
+        <aside class="notes">Problem: Teams optimize locally (pick their own DB, framework, patterns) and the org ends up with incoherent architecture. Example: Team A picks Oracle, Team B picks MongoDB, Team C picks PostgreSQL. Each is locally rational; globally it's an operational nightmare. The ops team must maintain expertise in three database technologies, each with different backup procedures, monitoring approaches, and scaling characteristics. When it surfaces: After a scaling phase — rapid hiring means less organic knowledge transfer. Information silos form. Teams make decisions in isolation because they do not know what other teams have already decided or why. Solutions: Distinguish reversible decisions (framework choice, internal patterns) from irreversible ones (data store, public API contract). Apply propo...</aside>
+      </section>
+
+      <section>
+        <h2>Robustness and Resiliency</h2>
+        <p><strong>Problem:</strong> Distributed systems have failure modes (network partitions, timeouts, cascading failures) that monoliths don't.</p>
+<p><strong>How it manifests:</strong> Production outages from problems you never saw in dev/test — because those environments don't run long enough at scale to surface rare failures. A timeout that happens once per million requests is invisible in testing but occurs constantly at 10,000 requests/second.</p>
+
+        <aside class="notes">Problem: Distributed systems have failure modes (network partitions, timeouts, cascading failures) that monoliths don't. How it manifests: Production outages from problems you never saw in dev/test — because those environments don't run long enough at scale to surface rare failures. A timeout that happens once per million requests is invisible in testing but occurs constantly at 10,000 requests/second.</aside>
+      </section>
+
+      <section>
+        <h3>Cascading Failure Pattern</h3>
+        <p>A cascading failure happens when one service's degradation causes its callers to degrade, which causes their callers to degrade, propagating all the way to the user. The root cause is one failing service, but the symptom is system-wide failure.</p>
+<div class="mermaid">
+flowchart LR
+    A[Service A] -->|call| B[Service B]
+    B -->|call| C[Service C]
+    C -->|slow/down| X[💀]
+    X -.->|timeout queue fills| B
+    B -.->|timeout queue fills| A
+    A -.->|user-facing failure| User[User]
+</div>
+<p>Service C becomes slow. Service B waits for C, consuming a thread/connection for each pending request. B's thread pool fills up. Now B cannot handle requests from A either. A experiences timeouts from B and the same thing happens. The failure cascades upstream until the user sees errors — even though Services A and B have no bugs.</p>
+<p><strong>Solutions:</strong></p>
+<table>
+<thead><tr><th>Pattern</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td>Timeouts</td><td>Don't wait forever for a downstream call. Set aggressive timeouts so you fail fast rather than accumulating blocked threads.</td></tr>
+<tr><td>Circuit breakers</td><td>Stop calling a failing service; fail fast. After N failures, the circuit "opens" and immediately returns an error without attempting the call. Periodically "half-opens" to test if the downstream has recovered.</td></tr>
+<tr><td>Bulkheads</td><td>Isolate failures to one part of the system. Separate thread pools for separate downstream dependencies so one failing dependency cannot exhaust the shared pool. Named after ship bulkheads that prevent one flooded compartment from sinking the whole ship.</td></tr>
+<tr><td>Retries with backoff</td><td>Handle transient failures without overwhelming downstream. Retry with exponentially increasing delays (1s, 2s, 4s...) and add jitter to prevent thundering herd.</td></tr>
+<tr><td>Fallbacks</td><td>Degrade gracefully instead of failing completely. Return cached data, a default value, or a reduced-functionality response.</td></tr>
+</tbody></table>
+
+        <aside class="notes">A cascading failure happens when one service's degradation causes its callers to degrade, which causes their callers to degrade, propagating all the way to the user. The root cause is one failing service, but the symptom is system-wide failure. Service C becomes slow. Service B waits for C, consuming a thread/connection for each pending request. B's thread pool fills up. Now B cannot handle requests from A either. A experiences timeouts from B and the same thing happens. The failure cascades upstream until the user sees errors — even though Services A and B have no bugs. Solutions:</aside>
+      </section>
+
+      <section>
+        <h3>Cascading Failure Pattern (cont.)</h3>
+        <p><strong>Cultural approach:</strong></p>
+<ul>
+  <li>Document production incidents and what you learned.</li>
+  <li>Run game days / chaos engineering to surface weaknesses before they hit users. Deliberately inject failures (kill a service, add latency, partition the network) and observe how the system behaves.</li>
+  <li>Build a culture that treats failure as normal and invests in recovery mechanisms.</li>
+</ul>
+<blockquote>Rare failures become common at scale. The more services you have, the more likely <em>something</em> is broken at any given moment. Design for partial failure, not perfect uptime.</blockquote>
+
+        <aside class="notes">Cultural approach: Document production incidents and what you learned. Run game days / chaos engineering to surface weaknesses before they hit users. Deliberately inject failures (kill a service, add latency, partition the network) and observe how the system behaves. Build a culture that treats failure as normal and invests in recovery mechanisms. Rare failures become common at scale. The more services you have, the more likely something is broken at any given moment. Design for partial failure, not perfect uptime.</aside>
+      </section>
+
+      <section>
+        <h2>Orphaned Services</h2>
+        <p><strong>Problem:</strong> Services that nobody owns, nobody understands, and nobody wants to maintain — but they're still running in production.</p>
+<p><strong>When it surfaces:</strong> After using microservices long enough that original authors have moved on or left. The collective memory fades. These services quietly run for months or years until they break — and then nobody knows how to fix them, what they do, or whether turning them off would break something else.</p>
+<p><strong>How you detect it:</strong></p>
+<ul>
+  <li>No recent commits.</li>
+  <li>No assigned team.</li>
+  <li>Alerts go unacknowledged.</li>
+  <li>Nobody knows what it does or whether it can be turned off.</li>
+</ul>
+<p><strong>Solutions:</strong></p>
+<ul>
+  <li><strong>Service registry</strong> — catalog every service with metadata (owner, team, repo, runbook, health checks). This is the "address book" of your service ecosystem.</li>
+  <li><strong>System Operability Score</strong> (Financial Times model) — calculate a health score per service based on: team assigned, health checks present, documentation current, alerts configured. Services below a threshold get flagged for remediation.</li>
+  <li>Collective ownership orgs may be less prone (already have mechanisms for anyone to change any service).</li>
+  <li>When you discover an orphan: assign ownership or raise work items to bring it into compliance.</li>
+</ul>
+<blockquote>Prevention is better: require a registered owner for every service as a deployment gate. If a service cannot deploy without a valid owner in the registry, orphans cannot form.</blockquote>
+
+        <aside class="notes">Problem: Services that nobody owns, nobody understands, and nobody wants to maintain — but they're still running in production. When it surfaces: After using microservices long enough that original authors have moved on or left. The collective memory fades. These services quietly run for months or years until they break — and then nobody knows how to fix them, what they do, or whether turning them off would break something else. How you detect it: No recent commits. No assigned team. Alerts go unacknowledged. Nobody knows what it does or whether it can be turned off. Solutions: Service registry — catalog every service with metadata (owner, team, repo, runbook, health checks). This is the &quot;address book&quot; of your service ecosystem. System Operability Score (Financial Times model) — calculate ...</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Growing pains are <strong>proportional to service count</strong> — plan for them before they hit.</li>
+  <li>Implement <strong>log aggregation first</strong> — before your first microservice if possible.</li>
+  <li>Move from collective to <strong>strong ownership</strong> as you scale past ~20 developers.</li>
+  <li>Treat service contracts as <strong>public APIs</strong>: avoid breaking them; version when you must.</li>
+  <li>Reporting needs are easily overlooked — plan the reporting database early.</li>
+  <li>Shift testing investment from end-to-end tests toward <strong>contract tests + observability</strong>.</li>
+  <li>Global coherence requires lightweight governance (guilds, RFCs, golden paths) — not top-down mandates.</li>
+  <li>Distributed systems <strong>will</strong> fail in ways you didn't predict. Invest in resilience patterns and incident learning.</li>
+  <li>Every service must have a registered owner. Orphaned services are a liability that grows silently.</li>
+</ul>
+<p>← Prev: Decomposing the Database · Index · Next: DDD Strategic: Bounded Contexts →</p>
+
+        <aside class="notes">Growing pains are proportional to service count — plan for them before they hit. Implement log aggregation first — before your first microservice if possible. Move from collective to strong ownership as you scale past ~20 developers. Treat service contracts as public APIs: avoid breaking them; version when you must. Reporting needs are easily overlooked — plan the reporting database early. Shift testing investment from end-to-end tests toward contract tests + observability. Global coherence requires lightweight governance (guilds, RFCs, golden paths) — not top-down mandates. Distributed systems will fail in ways you didn't predict. Invest in resilience patterns and incident learning. Every service must have a registered owner. Orphaned services are a liability that grows silently. ← Prev: ...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/05-growing-pains-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

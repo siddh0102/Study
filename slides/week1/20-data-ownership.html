@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>20 - Service Granularity, Reuse &amp; Data Ownership</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>20 - Service Granularity, Reuse &amp; Data Ownership</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Software Architecture: The Hard Parts</em>, Ch. 7–9</p>
+        <aside class="notes">This lesson covers: 20 - Service Granularity, Reuse &amp; Data Ownership. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Software Architecture: The Hard Parts</em>, Ch. 7–9</blockquote>
+
+        <aside class="notes">Source: Software Architecture: The Hard Parts, Ch. 7–9</aside>
+      </section>
+
+      <section>
+        <h2>Part 1 — Service Granularity (Ch. 7)</h2>
+        <p>The single most argued question in microservices. The book frames it as a <strong>balance</strong> between disintegrators (force toward smaller) and integrators (force toward larger). There is no formula that produces the "right" size — but there is a structured way to reason about it.</p>
+
+        <aside class="notes">The single most argued question in microservices. The book frames it as a balance between disintegrators (force toward smaller) and integrators (force toward larger). There is no formula that produces the &quot;right&quot; size — but there is a structured way to reason about it.</aside>
+      </section>
+
+      <section>
+        <h3>Granularity Disintegrators (split further)</h3>
+        <p>Each of these drivers is a reason why a service might be too coarse-grained and should be broken into smaller pieces.</p>
+<table>
+<thead><tr><th>Driver</th><th>Why it pulls toward smaller</th></tr></thead>
+<tbody>
+<tr><td><strong>Service scope & function</strong></td><td>Single, well-defined responsibility. If you can't explain what a service does in one sentence without "and," it's doing too much.</td></tr>
+<tr><td><strong>Code volatility</strong></td><td>Some parts change weekly, others yearly — split so the volatile parts can ship fast without the stable ones. A service that deploys daily shouldn't be slowed by code that hasn't changed in 6 months.</td></tr>
+<tr><td><strong>Scalability / throughput</strong></td><td>One capability needs 10x scale; the rest don't. Running 50 instances of a service just because its search endpoint is hot wastes resources on the 80% that doesn't need scale.</td></tr>
+<tr><td><strong>Fault tolerance</strong></td><td>One failing capability shouldn't bring down the others. If PDF generation crashes, that shouldn't affect order placement. Smaller services have smaller blast radii.</td></tr>
+<tr><td><strong>Security</strong></td><td>Separate auth contexts, separate blast radius. PCI-compliant payment processing should be isolated so only that service needs the expensive audit and compliance overhead.</td></tr>
+<tr><td><strong>Extensibility</strong></td><td>Anticipated growth in one area justifies isolation. If you know the loyalty program will get 5 new features next quarter, isolating it now prevents churn in the rest of the system.</td></tr>
+</tbody></table>
+
+        <aside class="notes">Each of these drivers is a reason why a service might be too coarse-grained and should be broken into smaller pieces.</aside>
+      </section>
+
+      <section>
+        <h3>Granularity Integrators (consolidate)</h3>
+        <p>Each of these drivers is a reason why services might be too fine-grained and should be merged together.</p>
+<table>
+<thead><tr><th>Driver</th><th>Why it pulls toward larger</th></tr></thead>
+<tbody>
+<tr><td><strong>Database transactions</strong></td><td>ACID across capabilities means co-locate. If two operations must succeed or fail atomically, they belong in the same service with the same database. Sagas are a valid alternative but add significant complexity.</td></tr>
+<tr><td><strong>Workflow & choreography</strong></td><td>Lots of cross-service hops = chatty + brittle. If completing one user action requires 8 synchronous calls across services, you've created a fragile call chain where any single failure breaks the whole workflow.</td></tr>
+<tr><td><strong>Shared code</strong></td><td>If shared library churns constantly, services duplicate or co-locate. When a library changes weekly and all consumers must immediately upgrade, you've created tight coupling through the library. Merging the services eliminates the coordination cost.</td></tr>
+<tr><td><strong>Data relationships</strong></td><td>Tightly coupled data with frequent joins. If two "services" constantly need to JOIN each other's data for every operation, the boundary is in the wrong place.</td></tr>
+</tbody></table>
+<div class="mermaid">
+flowchart LR
+    Push[Disintegrators →<br/>split further] --> Balance{Right<br/>granularity}
+    Pull[← Integrators<br/>consolidate] --> Balance
+</div>
+<blockquote><strong>Practical rule:</strong> if a capability satisfies <em>2+ disintegrators</em> and <em>0–1 integrators</em>, split it. Otherwise keep it together. This heuristic prevents both over-splitting (nano-services) and under-splitting (mini-monoliths). Apply it per capability, not per service — one service might contain capabilities that score differently.</blockquote>
+
+        <aside class="notes">Each of these drivers is a reason why services might be too fine-grained and should be merged together. Practical rule: if a capability satisfies 2+ disintegrators and 0–1 integrators, split it. Otherwise keep it together. This heuristic prevents both over-splitting (nano-services) and under-splitting (mini-monoliths). Apply it per capability, not per service — one service might contain capabilities that score differently.</aside>
+      </section>
+
+      <section>
+        <h3>Anti-Pattern: Nano-services</h3>
+        <p>Going too small. Symptoms:</p>
+<ul>
+  <li>More inter-service calls than business calls. A single user request triggers 20+ internal API calls.</li>
+  <li>Every change touches 4+ services. Adding a field to the order summary requires coordinated PRs across Order, Customer, Product, and Pricing services.</li>
+  <li>"Add a field" means 5 PRs. What should be a simple enhancement becomes a multi-team, multi-sprint effort.</li>
+</ul>
+<p>The fix is to merge — and <em>that's OK</em>. Granularity is reversible. The industry narrative around microservices makes teams feel like merging services is "going backward," but optimizing granularity in both directions is normal and healthy. If you discover two services are always deployed together and constantly call each other, merging them reduces complexity with no loss of capability.</p>
+
+        <aside class="notes">Going too small. Symptoms: More inter-service calls than business calls. A single user request triggers 20+ internal API calls. Every change touches 4+ services. Adding a field to the order summary requires coordinated PRs across Order, Customer, Product, and Pricing services. &quot;Add a field&quot; means 5 PRs. What should be a simple enhancement becomes a multi-team, multi-sprint effort. The fix is to merge — and that's OK. Granularity is reversible. The industry narrative around microservices makes teams feel like merging services is &quot;going backward,&quot; but optimizing granularity in both directions is normal and healthy. If you discover two services are always deployed together and constantly call each other, merging them reduces complexity with no loss of capability.</aside>
+      </section>
+
+      <section>
+        <h2>Part 2 — Reuse Patterns (Ch. 8)</h2>
+        <p>Once decomposed, you'll have shared concerns. Four canonical strategies for how to handle code/logic that multiple services need. Each makes a different trade-off between coupling, consistency, and operational cost.</p>
+
+        <aside class="notes">Once decomposed, you'll have shared concerns. Four canonical strategies for how to handle code/logic that multiple services need. Each makes a different trade-off between coupling, consistency, and operational cost.</aside>
+      </section>
+
+      <section>
+        <h3>1. Code Replication</h3>
+        <p>Copy the code into each service.</p>
+<div class="mermaid">
+flowchart LR
+    Lib[Logging code]
+    Lib --> A[Service A copy]
+    Lib --> B[Service B copy]
+    Lib --> C[Service C copy]
+</div>
+<p>✅ Zero coupling. Each service is completely independent — no shared build artifacts, no shared runtime dependencies. ❌ Bug fixes must be applied N times. Drift. Over time, each copy evolves independently, making behavior inconsistent across services. A security vulnerability must be patched in every copy.</p>
+<p>Best for: small, stable utilities that rarely change (date formatting helpers, simple validators).</p>
+
+        <aside class="notes">Copy the code into each service. ✅ Zero coupling. Each service is completely independent — no shared build artifacts, no shared runtime dependencies. ❌ Bug fixes must be applied N times. Drift. Over time, each copy evolves independently, making behavior inconsistent across services. A security vulnerability must be patched in every copy. Best for: small, stable utilities that rarely change (date formatting helpers, simple validators).</aside>
+      </section>
+
+      <section>
+        <h3>2. Shared Library</h3>
+        <p>Pull into a library, version it.</p>
+<div class="mermaid">
+flowchart LR
+    Lib[Shared Library v1.2.3]
+    A[Service A] --> Lib
+    B[Service B] --> Lib
+    C[Service C] --> Lib
+</div>
+<p>✅ Single source of truth. Bugs are fixed once in the library. ❌ Coupling at deploy time. Library changes ripple. When the library releases a new major version, all consumers eventually need to upgrade. ❌ Different services may pin different versions → drift returns. In practice, you end up with Service A on v1.2, Service B on v1.4, and Service C on v2.0.</p>
+<blockquote>Use <strong>semver discipline</strong>: bump major for breaking, minor for additive. Avoid forcing all services off old majors quickly. Allowing multiple major versions to coexist temporarily prevents "library upgrade tsunamis" where all services must change at once.</blockquote>
+<p>Best for: domain-agnostic utilities (HTTP clients, serialization helpers, observability instrumentation).</p>
+
+        <aside class="notes">Pull into a library, version it. ✅ Single source of truth. Bugs are fixed once in the library. ❌ Coupling at deploy time. Library changes ripple. When the library releases a new major version, all consumers eventually need to upgrade. ❌ Different services may pin different versions → drift returns. In practice, you end up with Service A on v1.2, Service B on v1.4, and Service C on v2.0. Use semver discipline: bump major for breaking, minor for additive. Avoid forcing all services off old majors quickly. Allowing multiple major versions to coexist temporarily prevents &quot;library upgrade tsunamis&quot; where all services must change at once. Best for: domain-agnostic utilities (HTTP clients, serialization helpers, observability instrumentation).</aside>
+      </section>
+
+      <section>
+        <h3>3. Shared Service</h3>
+        <p>Extract the concern into its own service everyone calls.</p>
+<div class="mermaid">
+flowchart LR
+    A[Service A] --> S[Shared Service]
+    B[Service B] --> S
+    C[Service C] --> S
+</div>
+<p>✅ Strongest single source of truth. Logic runs in exactly one place — no versioning, no drift. ❌ Network call cost. Every invocation adds latency and a potential failure point. ❌ Shared service becomes critical path / bottleneck. If the auth service goes down, every other service that depends on it stops working.</p>
+<blockquote>Suitable for: high-value computations (auth, fraud check), legally-required centralization (audit log). Avoid for trivial operations where the network overhead exceeds the value of centralization.</blockquote>
+
+        <aside class="notes">Extract the concern into its own service everyone calls. ✅ Strongest single source of truth. Logic runs in exactly one place — no versioning, no drift. ❌ Network call cost. Every invocation adds latency and a potential failure point. ❌ Shared service becomes critical path / bottleneck. If the auth service goes down, every other service that depends on it stops working. Suitable for: high-value computations (auth, fraud check), legally-required centralization (audit log). Avoid for trivial operations where the network overhead exceeds the value of centralization.</aside>
+      </section>
+
+      <section>
+        <h3>4. Sidecar / Service Mesh</h3>
+        <p>Out-of-process companion attached to each service. Same physical isolation as code replication, but a single source of code.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Pod1
+        A[Service A]
+        SC1[Sidecar]
+    end
+    subgraph Pod2
+        B[Service B]
+        SC2[Sidecar]
+    end
+    Mesh[Mesh control plane] --- SC1
+    Mesh --- SC2
+</div>
+
+        <aside class="notes">Out-of-process companion attached to each service. Same physical isolation as code replication, but a single source of code.</aside>
+      </section>
+
+      <section>
+        <h3>4. Sidecar / Service Mesh (cont.)</h3>
+        <p>✅ Best of both worlds for cross-cutting infra concerns (mTLS, retries, metrics, tracing). The service gets the capability locally (fast, no network hop to a shared service) but the logic is managed centrally (single update deploys to all sidecars). ❌ Operational complexity (mesh). Running Istio or Linkerd adds significant infrastructure overhead and requires specialized knowledge.</p>
+<blockquote>Sidecar = process per service. Service mesh = sidecars + a coordinated control plane. The mesh adds features like traffic routing, canary deployments, and mutual TLS without changing service code.</blockquote>
+
+        <aside class="notes">✅ Best of both worlds for cross-cutting infra concerns (mTLS, retries, metrics, tracing). The service gets the capability locally (fast, no network hop to a shared service) but the logic is managed centrally (single update deploys to all sidecars). ❌ Operational complexity (mesh). Running Istio or Linkerd adds significant infrastructure overhead and requires specialized knowledge. Sidecar = process per service. Service mesh = sidecars + a coordinated control plane. The mesh adds features like traffic routing, canary deployments, and mutual TLS without changing service code.</aside>
+      </section>
+
+      <section>
+        <h3>Reuse Decision Matrix</h3>
+        <p>This table provides a quick reference for which pattern to use based on the type of shared concern.</p>
+<table>
+<thead><tr><th>Concern</th><th>Best pattern</th></tr></thead>
+<tbody>
+<tr><td>Logging format</td><td>Shared library</td></tr>
+<tr><td>Auth check</td><td>Shared service or sidecar</td></tr>
+<tr><td>Tracing instrumentation</td><td>Sidecar / service mesh</td></tr>
+<tr><td>Domain rules</td><td>Shared service</td></tr>
+<tr><td>Trivial helpers</td><td>Code replication or library</td></tr>
+</tbody></table>
+
+        <aside class="notes">This table provides a quick reference for which pattern to use based on the type of shared concern.</aside>
+      </section>
+
+      <section>
+        <h3>Three Data Ownership Models</h3>
+        <p>Every table/dataset in your system must be assigned to one of three ownership models. The default should be single ownership; the other two are for exceptional cases that you should justify explicitly.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Single[Single Ownership ✅ default]
+        S1[Service A] --- T1[(Customer table)]
+    end
+    subgraph Common[Common Ownership ⚠️ risky]
+        S2[Service A] --- T2[(Audit table)]
+        S3[Service B] --- T2
+        S4[Service C] --- T2
+    end
+    subgraph Joint[Joint Ownership 🔧 specific cases]
+        S5[Order Service]
+        S6[Fulfillment Service]
+        T3[(Order data)]
+        S5 --- T3
+        S6 --- T3
+    end
+</div>
+
+        <aside class="notes">Every table/dataset in your system must be assigned to one of three ownership models. The default should be single ownership; the other two are for exceptional cases that you should justify explicitly.</aside>
+      </section>
+
+      <section>
+        <h3>Three Data Ownership Models (cont.)</h3>
+        <table>
+<thead><tr><th>Model</th><th>When</th></tr></thead>
+<tbody>
+<tr><td><strong>Single ownership</strong></td><td>Default. One service writes; others read via API. This is the simplest and safest model — one service is the authority, and everyone else asks it for data.</td></tr>
+<tr><td><strong>Common ownership</strong></td><td>Many services <em>all</em> must write the same logical data (e.g. central audit log). Use messaging. All writers publish to a topic; a single consumer writes to the store. This avoids write conflicts.</td></tr>
+<tr><td><strong>Joint ownership</strong></td><td>A small number of services share a domain that genuinely is jointly owned. This is rare and should be questioned — see resolution techniques below.</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Part 3 — Data Ownership &amp; Distributed Transactions (Ch. 9) - Three Data Ownership Models (cont.)</aside>
+      </section>
+
+      <section>
+        <h3>Joint Ownership — Four Resolution Techniques</h3>
+        <p>When two services jointly own data, you have four options to resolve the ambiguity. Each represents a different philosophy about where the truth lives.</p>
+<ol>
+  <li><strong>Table split.</strong> Different columns owned by different services. Order Service owns <code>status</code>, <code>total</code>, <code>items</code>; Fulfillment Service owns <code>tracking_number</code>, <code>shipped_date</code>, <code>carrier</code>. Same physical table, different logical owners. Works when the columns change independently.</li>
+  <li><strong>Data domain.</strong> Co-own the table; both write directly. This requires coordination (e.g., optimistic locking) to prevent conflicts. Only works when write patterns don't overlap.</li>
+  <li><strong>Delegate.</strong> One service is the authority, the other goes through it. Fulfillment calls Order Service's API to update order status rather than writing directly. Simpler to reason about; adds a network hop.</li>
+  <li><strong>Service consolidation.</strong> Stop pretending they're separate; merge them. If two services are constantly writing to the same data with overlapping concerns, the boundary is wrong.</li>
+</ol>
+<blockquote>"Joint ownership" is often a <strong>smell</strong> that you misdrew the boundary. When you find yourself reaching for joint ownership, step back and ask: are these really two services, or is this one service that was incorrectly split?</blockquote>
+
+        <aside class="notes">When two services jointly own data, you have four options to resolve the ambiguity. Each represents a different philosophy about where the truth lives. Table split. Different columns owned by different services. Order Service owns status, total, items; Fulfillment Service owns tracking_number, shipped_date, carrier. Same physical table, different logical owners. Works when the columns change independently. Data domain. Co-own the table; both write directly. This requires coordination (e.g., optimistic locking) to prevent conflicts. Only works when write patterns don't overlap. Delegate. One service is the authority, the other goes through it. Fulfillment calls Order Service's API to update order status rather than writing directly. Simpler to reason about; adds a network hop. Service conso...</aside>
+      </section>
+
+      <section>
+        <h2>Distributed Transactions — Why Classic 2PC Doesn't Work</h2>
+        <p>Two-phase commit (2PC) is the textbook solution for distributed transactions, but it fails in practice for modern distributed systems.</p>
+<div class="mermaid">
+sequenceDiagram
+    participant A as Service A
+    participant TM as Transaction Manager
+    participant B as Service B
+
+    A->>TM: prepare
+    TM->>A: prepare
+    TM->>B: prepare
+    A-->>TM: ready
+    B-->>TM: ready
+    TM->>A: commit
+    TM->>B: commit
+</div>
+
+        <aside class="notes">Two-phase commit (2PC) is the textbook solution for distributed transactions, but it fails in practice for modern distributed systems.</aside>
+      </section>
+
+      <section>
+        <p>Two-phase commit blocks everyone, requires a global coordinator, and is fragile under network failures. <strong>Modern distributed systems don't use it.</strong> The problems: if the coordinator crashes between "prepare" and "commit," all participants are stuck holding locks indefinitely. If a participant crashes after "ready" but before "commit," recovery requires the coordinator to retry — which may also fail. And the blocking nature means throughput drops dramatically under load. Cloud managed databases (RDS, Cloud SQL, DynamoDB) don't even expose XA transaction interfaces.</p>
+
+        <aside class="notes">Two-phase commit blocks everyone, requires a global coordinator, and is fragile under network failures. Modern distributed systems don't use it. The problems: if the coordinator crashes between &quot;prepare&quot; and &quot;commit,&quot; all participants are stuck holding locks indefinitely. If a participant crashes after &quot;ready&quot; but before &quot;commit,&quot; recovery requires the coordinator to retry — which may also fail. And the blocking nature means throughput drops dramatically under load. Cloud managed databases (RDS, Cloud SQL, DynamoDB) don't even expose XA transaction interfaces.</aside>
+      </section>
+
+      <section>
+        <h3>The Saga Pattern (preview)</h3>
+        <p>We replace ACID with <strong>eventual consistency + compensation</strong>. Instead of one big transaction that succeeds or fails atomically, we execute a series of local transactions with defined undo operations for each step. Detailed in Week 2 → Saga.</p>
+<div class="mermaid">
+flowchart LR
+    O[Order placed] --> P[Reserve inventory]
+    P --> Pay[Charge card]
+    Pay --> Ship[Schedule ship]
+    Ship -.fail.-> CompPay[Refund card]
+    CompPay -.fail.-> CompP[Release inventory]
+    CompP -.fail.-> CompO[Mark order failed]
+</div>
+<p>Compensation actions run in <strong>reverse order</strong> of the forward actions when something fails downstream. This replaces atomic rollback with explicit compensation logic. The key insight is that each step succeeds independently (local ACID transaction), and if a later step fails, earlier steps are undone by running their compensating actions. This means the system is temporarily in an inconsistent state during failure recovery — which is why the UI must be designed to handle "pending" states gracefully.</p>
+
+        <aside class="notes">We replace ACID with eventual consistency + compensation. Instead of one big transaction that succeeds or fails atomically, we execute a series of local transactions with defined undo operations for each step. Detailed in Week 2 → Saga. Compensation actions run in reverse order of the forward actions when something fails downstream. This replaces atomic rollback with explicit compensation logic. The key insight is that each step succeeds independently (local ACID transaction), and if a later step fails, earlier steps are undone by running their compensating actions. This means the system is temporarily in an inconsistent state during failure recovery — which is why the UI must be designed to handle &quot;pending&quot; states gracefully.</aside>
+      </section>
+
+      <section>
+        <h2>Practical Output of Hard Parts (Ch. 7–9)</h2>
+        <p>You should now be able to:</p>
+<ul>
+  <li>Defend a granularity decision with <strong>named drivers</strong> (not "feels right"). When someone asks "why is this one service instead of two?" you can point to specific integrators.</li>
+  <li>Pick a reuse pattern per concern, with explicit trade-offs. "We use a shared library for logging because it changes rarely and the coupling cost is low."</li>
+  <li>Identify single vs joint vs common data ownership for every dataset. Each table should have a documented owner.</li>
+  <li>Recognize that joint ownership is usually a boundary error. Treat it as a signal to re-examine your domain boundaries.</li>
+  <li>Know that you've traded ACID for sagas — and accept the operational implications. This isn't a "gotcha" to discover later; it's a known cost of distribution.</li>
+</ul>
+
+        <aside class="notes">You should now be able to: Defend a granularity decision with named drivers (not &quot;feels right&quot;). When someone asks &quot;why is this one service instead of two?&quot; you can point to specific integrators. Pick a reuse pattern per concern, with explicit trade-offs. &quot;We use a shared library for logging because it changes rarely and the coupling cost is low.&quot; Identify single vs joint vs common data ownership for every dataset. Each table should have a documented owner. Recognize that joint ownership is usually a boundary error. Treat it as a signal to re-examine your domain boundaries. Know that you've traded ACID for sagas — and accept the operational implications. This isn't a &quot;gotcha&quot; to discover later; it's a known cost of distribution.</aside>
+      </section>
+
+      <section>
+        <h2>Bridge to Week 2</h2>
+        <p>Week 2 is the rigor pass. Now that you can <em>decompose</em>, you need to actually <em>operate</em> a distributed system. That means:</p>
+<ul>
+  <li>Replication (DDIA Ch 5)</li>
+  <li>Transactions (DDIA Ch 7)</li>
+  <li>Distributed-systems trouble (DDIA Ch 8)</li>
+  <li>Consistency & consensus (DDIA Ch 9)</li>
+  <li>Stream processing (DDIA Ch 11)</li>
+  <li>Concrete patterns (Saga, Outbox, CQRS, API Gateway, BFF, Sidecar)</li>
+  <li>Resilience patterns (timeouts, retries, fallback, caching, shuffle-sharding)</li>
+</ul>
+<p>→ On to Week 2</p>
+
+        <aside class="notes">Week 2 is the rigor pass. Now that you can decompose, you need to actually operate a distributed system. That means: Replication (DDIA Ch 5) Transactions (DDIA Ch 7) Distributed-systems trouble (DDIA Ch 8) Consistency &amp; consensus (DDIA Ch 9) Stream processing (DDIA Ch 11) Concrete patterns (Saga, Outbox, CQRS, API Gateway, BFF, Sidecar) Resilience patterns (timeouts, retries, fallback, caching, shuffle-sharding) → On to Week 2</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/20-data-ownership-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

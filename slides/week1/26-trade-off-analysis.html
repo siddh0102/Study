@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>26 - Build Your Own Trade-Off Analysis</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>26 - Build Your Own Trade-Off Analysis</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Software Architecture: The Hard Parts</em>, Ch. 15 — "Build Your Own Trade-Off Analysis"</p>
+        <aside class="notes">This lesson covers: 26 - Build Your Own Trade-Off Analysis. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Software Architecture: The Hard Parts</em>, Ch. 15 — "Build Your Own Trade-Off Analysis"</blockquote>
+
+        <aside class="notes">Source: Software Architecture: The Hard Parts, Ch. 15 — &quot;Build Your Own Trade-Off Analysis&quot;</aside>
+      </section>
+
+      <section>
+        <h2>Why You Need a Systematic Method</h2>
+        <p>Architecture decisions are rarely "right vs wrong." They're "trade-off A vs trade-off B." Without a method:</p>
+<ul>
+  <li>Decisions are driven by whoever argues loudest (HiPPO — Highest Paid Person's Opinion)</li>
+  <li>The same debates recur because there's no documented rationale (see Groundhog Day anti-pattern)</li>
+  <li>Post-mortems can't distinguish "bad decision" from "acceptable risk that materialized"</li>
+</ul>
+<p>The deeper issue: without a repeatable method, you cannot improve your decision-making over time. You cannot look back and say "our weighting was wrong" if you never made the weighting explicit. A systematic method turns architecture from "art practiced by gurus" into "discipline practiced by teams."</p>
+<blockquote><strong>At staff/principal level, interviewers don't want your answer. They want your method.</strong> They test whether you can walk through a structured analysis, surface trade-offs, and justify a choice under uncertainty.</blockquote>
+
+        <aside class="notes">Architecture decisions are rarely &quot;right vs wrong.&quot; They're &quot;trade-off A vs trade-off B.&quot; Without a method: Decisions are driven by whoever argues loudest (HiPPO — Highest Paid Person's Opinion) The same debates recur because there's no documented rationale (see Groundhog Day anti-pattern) Post-mortems can't distinguish &quot;bad decision&quot; from &quot;acceptable risk that materialized&quot; The deeper issue: without a repeatable method, you cannot improve your decision-making over time. You cannot look back and say &quot;our weighting was wrong&quot; if you never made the weighting explicit. A systematic method turns architecture from &quot;art practiced by gurus&quot; into &quot;discipline practiced by teams.&quot; At staff/principal level, interviewers don't want your answer. They want your method. They test whether you can walk thr...</aside>
+      </section>
+
+      <section>
+        <h2>The Trade-Off Analysis Technique</h2>
+        <p>The following seven steps form a complete decision framework. The key insight is that the steps are ordered to prevent common mistakes: framing the question correctly (Step 1) prevents solution bias; listing options before criteria (Step 2 before 3) prevents anchoring on one solution's strengths.</p>
+<div class="mermaid">
+flowchart TD
+    A[1. Identify the decision] --> B[2. List all viable options - MECE]
+    B --> C[3. Define evaluation criteria]
+    C --> D[4. Weight criteria by context]
+    D --> E[5. Score options against criteria]
+    E --> F[6. Analyze qualitative factors]
+    F --> G[7. Document decision + rejected options]
+</div>
+
+        <aside class="notes">The following seven steps form a complete decision framework. The key insight is that the steps are ordered to prevent common mistakes: framing the question correctly (Step 1) prevents solution bias; listing options before criteria (Step 2 before 3) prevents anchoring on one solution's strengths.</aside>
+      </section>
+
+      <section>
+        <h3>Step 1 — Identify the Decision</h3>
+        <p>Frame it as a question: "How should service X communicate with service Y?" not "Should we use Kafka?"</p>
+<p>Bad framing biases the answer. If you ask "Should we use Kafka?", you have already narrowed the solution space to one option — the "analysis" becomes a justification exercise rather than a genuine exploration. Always frame as an open question that admits multiple solutions.</p>
+
+        <aside class="notes">Frame it as a question: &quot;How should service X communicate with service Y?&quot; not &quot;Should we use Kafka?&quot; Bad framing biases the answer. If you ask &quot;Should we use Kafka?&quot;, you have already narrowed the solution space to one option — the &quot;analysis&quot; becomes a justification exercise rather than a genuine exploration. Always frame as an open question that admits multiple solutions.</aside>
+      </section>
+
+      <section>
+        <h3>Step 2 — List All Viable Options (MECE)</h3>
+        <p><strong>MECE = Mutually Exclusive, Collectively Exhaustive.</strong></p>
+<p>This is a consulting framework (from McKinsey) that ensures your option list is complete without overlap:</p>
+<ul>
+  <li>Options should not overlap (mutually exclusive) — if two options can be combined, they are not truly separate choices.</li>
+  <li>Options should cover the full solution space (collectively exhaustive) — if someone could propose an option you did not list, your list is incomplete.</li>
+</ul>
+<p>Example for inter-service communication:</p>
+<table>
+<thead><tr><th>Option</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Synchronous REST</td><td>Direct HTTP calls</td></tr>
+<tr><td>Synchronous gRPC</td><td>Binary RPC</td></tr>
+<tr><td>Async messaging (queue)</td><td>Point-to-point via broker</td></tr>
+<tr><td>Async messaging (topic)</td><td>Pub/sub via broker</td></tr>
+<tr><td>Shared database</td><td>Both services read/write same table</td></tr>
+</tbody></table>
+<p>If you can't list at least 3 options, you haven't explored the space. Conversely, if you have 10+ options, some probably overlap — consolidate.</p>
+
+        <aside class="notes">MECE = Mutually Exclusive, Collectively Exhaustive. This is a consulting framework (from McKinsey) that ensures your option list is complete without overlap: Options should not overlap (mutually exclusive) — if two options can be combined, they are not truly separate choices. Options should cover the full solution space (collectively exhaustive) — if someone could propose an option you did not list, your list is incomplete. Example for inter-service communication: If you can't list at least 3 options, you haven't explored the space. Conversely, if you have 10+ options, some probably overlap — consolidate.</aside>
+      </section>
+
+      <section>
+        <h3>Step 3 — Define Evaluation Criteria</h3>
+        <p>Pull from architecture characteristics relevant to the context:</p>
+<ul>
+  <li>Performance / latency</li>
+  <li>Coupling (afferent / efferent)</li>
+  <li>Error handling complexity</li>
+  <li>Data consistency guarantees</li>
+  <li>Operational cost</li>
+  <li>Team autonomy</li>
+  <li>Evolvability</li>
+</ul>
+<p>The criteria should come from the requirements and constraints of your specific situation, not from a generic checklist. If nobody has mentioned latency as a concern, do not include it just because it appears in textbooks.</p>
+
+        <aside class="notes">Pull from architecture characteristics relevant to the context: Performance / latency Coupling (afferent / efferent) Error handling complexity Data consistency guarantees Operational cost Team autonomy Evolvability The criteria should come from the requirements and constraints of your specific situation, not from a generic checklist. If nobody has mentioned latency as a concern, do not include it just because it appears in textbooks.</aside>
+      </section>
+
+      <section>
+        <h3>Step 4 — Weight Criteria by Context</h3>
+        <p>Not all criteria matter equally. A trading platform weights latency 5/5; an internal HR tool weights it 2/5. This step is where context makes the same analysis produce different answers for different organizations.</p>
+<p>The weights encode your priorities. Make them explicit so they can be debated separately from the scoring. A common failure mode is disagreeing about the answer when the real disagreement is about the weights.</p>
+<table>
+<thead><tr><th>Criteria</th><th>Weight (1–5)</th><th>Rationale</th></tr></thead>
+<tbody>
+<tr><td>Latency</td><td>5</td><td>User-facing checkout flow</td></tr>
+<tr><td>Coupling</td><td>4</td><td>Teams deploy independently</td></tr>
+<tr><td>Consistency</td><td>3</td><td>Eventual OK for this use case</td></tr>
+<tr><td>Ops cost</td><td>2</td><td>Budget is not constrained</td></tr>
+</tbody></table>
+
+        <aside class="notes">Not all criteria matter equally. A trading platform weights latency 5/5; an internal HR tool weights it 2/5. This step is where context makes the same analysis produce different answers for different organizations. The weights encode your priorities. Make them explicit so they can be debated separately from the scoring. A common failure mode is disagreeing about the answer when the real disagreement is about the weights.</aside>
+      </section>
+
+      <section>
+        <h3>Step 5 — Score Options Against Criteria</h3>
+        <p>Build a comparison matrix. Each cell is a 1-5 score representing how well that option satisfies that criterion. Multiply by weight to get the weighted contribution.</p>
+<table>
+<thead><tr><th>Criteria (weight)</th><th>REST (sync)</th><th>gRPC (sync)</th><th>Queue (async)</th><th>Topic (async)</th></tr></thead>
+<tbody>
+<tr><td>Latency (5)</td><td>4</td><td>5</td><td>2</td><td>2</td></tr>
+<tr><td>Coupling (4)</td><td>2</td><td>2</td><td>4</td><td>5</td></tr>
+<tr><td>Consistency (3)</td><td>5</td><td>5</td><td>3</td><td>2</td></tr>
+<tr><td>Ops cost (2)</td><td>5</td><td>4</td><td>3</td><td>3</td></tr>
+<tr><td><strong>Weighted total</strong></td><td><strong>50</strong></td><td><strong>52</strong></td><td><strong>43</strong></td><td><strong>44</strong></td></tr>
+</tbody></table>
+<blockquote>Weighted total = sum(score x weight) for each option.</blockquote>
+<p>A close score (within 10%) means the matrix alone cannot decide — move to Step 6. A dominant winner (20%+ ahead) is a strong signal, but still validate with qualitative factors.</p>
+
+        <aside class="notes">Build a comparison matrix. Each cell is a 1-5 score representing how well that option satisfies that criterion. Multiply by weight to get the weighted contribution. Weighted total = sum(score x weight) for each option. A close score (within 10%) means the matrix alone cannot decide — move to Step 6. A dominant winner (20%+ ahead) is a strong signal, but still validate with qualitative factors.</aside>
+      </section>
+
+      <section>
+        <h3>Step 6 — Analyze Qualitative Factors</h3>
+        <p>Numbers don't capture everything. Layer in factors that resist quantification but strongly influence success:</p>
+<ul>
+  <li>Team expertise (do we know Kafka? cost of learning curve vs. ongoing operational confidence)</li>
+  <li>Organizational constraints (compliance requires sync audit trail — this can override quantitative scores entirely)</li>
+  <li>Migration path (can we start with REST and move to async later? reversibility reduces risk)</li>
+  <li>Reversibility (how expensive to switch if wrong? — a low-reversibility choice deserves more analysis time)</li>
+</ul>
+
+        <aside class="notes">Numbers don't capture everything. Layer in factors that resist quantification but strongly influence success: Team expertise (do we know Kafka? cost of learning curve vs. ongoing operational confidence) Organizational constraints (compliance requires sync audit trail — this can override quantitative scores entirely) Migration path (can we start with REST and move to async later? reversibility reduces risk) Reversibility (how expensive to switch if wrong? — a low-reversibility choice deserves more analysis time)</aside>
+      </section>
+
+      <section>
+        <h3>Step 7 — Document Decision + Rejected Options</h3>
+        <p>Write an ADR (see 16-adrs.md) that includes:</p>
+<ul>
+  <li><strong>Decision:</strong> what you chose</li>
+  <li><strong>Context:</strong> the criteria and weights</li>
+  <li><strong>Options considered:</strong> the full matrix</li>
+  <li><strong>Why not:</strong> explicit rationale for each rejected option</li>
+</ul>
+<blockquote>Documenting "why not" is more valuable than documenting "why." Future teams will ask "why didn't they just use X?" — your ADR answers preemptively. Without this, every new team member spends weeks forming and then proposing the same rejected alternatives.</blockquote>
+
+        <aside class="notes">Write an ADR (see 16-adrs.md) that includes: Decision: what you chose Context: the criteria and weights Options considered: the full matrix Why not: explicit rationale for each rejected option Documenting &quot;why not&quot; is more valuable than documenting &quot;why.&quot; Future teams will ask &quot;why didn't they just use X?&quot; — your ADR answers preemptively. Without this, every new team member spends weeks forming and then proposing the same rejected alternatives.</aside>
+      </section>
+
+      <section>
+        <h2>Qualitative vs Quantitative Trade-Offs</h2>
+        <table>
+<thead><tr><th>Type</th><th>Characteristics</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><strong>Quantitative</strong></td><td>Measurable, numeric, comparable</td><td>Latency p99 < 100ms; cost < $500/month</td></tr>
+<tr><td><strong>Qualitative</strong></td><td>Judgment-based, contextual, harder to compare</td><td>"Team familiarity," "organizational readiness," "regulatory risk"</td></tr>
+</tbody></table>
+<p>Best analyses combine both. Use quantitative for the matrix (it provides structure and prevents analysis from being purely opinion-based), qualitative for the narrative around it (it captures context that numbers miss). A purely quantitative analysis is brittle — it gives false precision. A purely qualitative analysis is subjective — it gives no basis for comparison.</p>
+
+        <aside class="notes">Best analyses combine both. Use quantitative for the matrix (it provides structure and prevents analysis from being purely opinion-based), qualitative for the narrative around it (it captures context that numbers miss). A purely quantitative analysis is brittle — it gives false precision. A purely qualitative analysis is subjective — it gives no basis for comparison.</aside>
+      </section>
+
+      <section>
+        <h2>The MECE Principle in Practice</h2>
+        <div class="mermaid">
+flowchart TD
+    Space[Full solution space]
+    Space --> A[Option A]
+    Space --> B[Option B]
+    Space --> C[Option C]
+    Space --> D[Option D]
+    
+    style Space fill:#e8f4f8,stroke:#333
+</div>
+<p>Common mistakes:</p>
+<ul>
+  <li><strong>Overlapping options</strong> — "microservices" vs "event-driven microservices" (not mutually exclusive — one is a subset of the other)</li>
+  <li><strong>Missing options</strong> — forgetting "do nothing" or "hybrid" approaches. "Do nothing" forces you to articulate the cost of inaction, which is often lower than assumed.</li>
+  <li><strong>Premature elimination</strong> — removing an option before analysis because of bias ("we'd never use a monolith" eliminates a potentially valid choice without evaluation)</li>
+</ul>
+
+        <aside class="notes">Common mistakes: Overlapping options — &quot;microservices&quot; vs &quot;event-driven microservices&quot; (not mutually exclusive — one is a subset of the other) Missing options — forgetting &quot;do nothing&quot; or &quot;hybrid&quot; approaches. &quot;Do nothing&quot; forces you to articulate the cost of inaction, which is often lower than assumed. Premature elimination — removing an option before analysis because of bias (&quot;we'd never use a monolith&quot; eliminates a potentially valid choice without evaluation)</aside>
+      </section>
+
+      <section>
+        <p>Always include "do nothing / status quo" as an option. It forces you to quantify the cost of inaction. Often, the status quo is actually acceptable — and discovering this early saves the cost of an unnecessary migration.</p>
+
+        <aside class="notes">Always include &quot;do nothing / status quo&quot; as an option. It forces you to quantify the cost of inaction. Often, the status quo is actually acceptable — and discovering this early saves the cost of an unnecessary migration.</aside>
+      </section>
+
+      <section>
+        <h2>Connecting to ADRs</h2>
+        <p>The trade-off analysis IS the ADR content. They are not separate activities — the analysis produces the ADR naturally.</p>
+<table>
+<thead><tr><th>ADR Section</th><th>Maps to</th></tr></thead>
+<tbody>
+<tr><td>Title</td><td>Step 1 (the decision)</td></tr>
+<tr><td>Status</td><td>Accepted / Superseded</td></tr>
+<tr><td>Context</td><td>Steps 3–4 (criteria, weights, constraints)</td></tr>
+<tr><td>Decision</td><td>Step 5–6 winner</td></tr>
+<tr><td>Consequences</td><td>Trade-offs accepted by choosing this option</td></tr>
+<tr><td>Options considered</td><td>Step 2 (MECE list)</td></tr>
+<tr><td>Rejected alternatives</td><td>Step 7 ("why not")</td></tr>
+</tbody></table>
+<p>A good ADR without trade-off analysis is just an announcement. A trade-off analysis without an ADR is lost institutional knowledge. The two together create a durable record that serves current teams (shared understanding) and future teams (historical context).</p>
+
+        <aside class="notes">The trade-off analysis IS the ADR content. They are not separate activities — the analysis produces the ADR naturally. A good ADR without trade-off analysis is just an announcement. A trade-off analysis without an ADR is lost institutional knowledge. The two together create a durable record that serves current teams (shared understanding) and future teams (historical context).</aside>
+      </section>
+
+      <section>
+        <h2>Interview Application</h2>
+        <p>This is the <strong>meta-skill</strong> tested at staff/principal level. When asked "How would you decide between X and Y?":</p>
+<ol>
+  <li><strong>Don't jump to an answer.</strong> Say: "Let me walk through how I'd analyze this." This immediately signals structured thinking and distinguishes you from candidates who just advocate for their favorite technology.</li>
+  <li><strong>State your criteria</strong> — show you think about what matters for THIS context. Ask clarifying questions to establish weights: "Is latency or cost more important here?"</li>
+  <li><strong>Acknowledge trade-offs on both sides</strong> — no option is universally better. Saying "X is better in every way" is a red flag to interviewers.</li>
+  <li><strong>Make a recommendation with caveats</strong> — "Given these weights, I'd choose X, but if constraint Z changes, Y becomes better." This shows you understand that decisions are context-dependent.</li>
+  <li><strong>Name what you'd monitor</strong> — "I'd revisit if latency exceeds threshold T." This demonstrates operational thinking and the understanding that architecture decisions are not permanent.</li>
+</ol>
+<blockquote>The worst answer in an architecture interview is a confident, unqualified "just use X." The best answer is a structured walk-through that lands on a recommendation. The interviewer is testing your reasoning process, not your conclusion.</blockquote>
+
+        <aside class="notes">This is the meta-skill tested at staff/principal level. When asked &quot;How would you decide between X and Y?&quot;: Don't jump to an answer. Say: &quot;Let me walk through how I'd analyze this.&quot; This immediately signals structured thinking and distinguishes you from candidates who just advocate for their favorite technology. State your criteria — show you think about what matters for THIS context. Ask clarifying questions to establish weights: &quot;Is latency or cost more important here?&quot; Acknowledge trade-offs on both sides — no option is universally better. Saying &quot;X is better in every way&quot; is a red flag to interviewers. Make a recommendation with caveats — &quot;Given these weights, I'd choose X, but if constraint Z changes, Y becomes better.&quot; This shows you understand that decisions are context-dependent. N...</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Architecture is trade-off analysis. If you're not comparing options systematically, you're guessing. Gut feelings are valuable inputs, but they are not a method.</li>
+  <li>MECE ensures you've covered the solution space — always include "do nothing." The status quo is a valid option that forces you to justify the cost of change.</li>
+  <li>Weight criteria by context — the same decision in two companies can have opposite correct answers. A startup optimizes for speed-to-market; an enterprise optimizes for compliance.</li>
+  <li>Quantitative matrices provide structure; qualitative judgment provides wisdom. Use both. Neither alone is sufficient.</li>
+  <li>Document rejected options and their rationale — this is the most valuable part of an ADR. Future teams will thank you for explaining why the obvious alternative was not chosen.</li>
+  <li>At senior levels, your <strong>method</strong> matters more than your <strong>answer</strong>. Practice articulating the process until it is second nature.</li>
+  <li>Every ADR should contain a trade-off analysis. Every trade-off analysis should become an ADR.</li>
+</ul>
+
+        <aside class="notes">Architecture is trade-off analysis. If you're not comparing options systematically, you're guessing. Gut feelings are valuable inputs, but they are not a method. MECE ensures you've covered the solution space — always include &quot;do nothing.&quot; The status quo is a valid option that forces you to justify the cost of change. Weight criteria by context — the same decision in two companies can have opposite correct answers. A startup optimizes for speed-to-market; an enterprise optimizes for compliance. Quantitative matrices provide structure; qualitative judgment provides wisdom. Use both. Neither alone is sufficient. Document rejected options and their rationale — this is the most valuable part of an ADR. Future teams will thank you for explaining why the obvious alternative was not chosen. At se...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/26-trade-off-analysis-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

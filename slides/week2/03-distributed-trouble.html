@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>03 - The Trouble with Distributed Systems</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>03 - The Trouble with Distributed Systems</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Designing Data-Intensive Applications</em>, Ch. 8</p>
+        <aside class="notes">This lesson covers: 03 - The Trouble with Distributed Systems. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Designing Data-Intensive Applications</em>, Ch. 8</blockquote>
+
+        <aside class="notes">Source: Designing Data-Intensive Applications, Ch. 8</aside>
+      </section>
+
+      <section>
+        <h2>The Core Insight</h2>
+        <blockquote><em>"In distributed systems, partial failure is the norm, and the network is the most pessimistic part of all."</em></blockquote>
+<p>In a single-node program, things either work or crash. In distributed systems, things <strong>partially</strong> fail — and you usually can't even tell. A function call on a single machine either returns or throws; you always know what happened. A network call can succeed, fail silently, succeed but drop the response, or hang indefinitely — and from the caller's perspective these all look the same: silence.</p>
+
+        <aside class="notes">&quot;In distributed systems, partial failure is the norm, and the network is the most pessimistic part of all.&quot; In a single-node program, things either work or crash. In distributed systems, things partially fail — and you usually can't even tell. A function call on a single machine either returns or throws; you always know what happened. A network call can succeed, fail silently, succeed but drop the response, or hang indefinitely — and from the caller's perspective these all look the same: silence.</aside>
+      </section>
+
+      <section>
+        <h2>Three Categories of Trouble</h2>
+        <div class="mermaid">
+flowchart TD
+    T[Trouble] --> N[Networks]
+    T --> C[Clocks]
+    T --> P[Process pauses]
+    T --> B[Byzantine]
+</div>
+<p>These four categories cover essentially all the ways distributed systems misbehave. Networks lose or delay messages, clocks disagree across machines, processes pause unpredictably, and (rarely) nodes can behave irrationally. Understanding these failure modes is what separates "works on my laptop" from "works in production at scale."</p>
+
+        <aside class="notes">These four categories cover essentially all the ways distributed systems misbehave. Networks lose or delay messages, clocks disagree across machines, processes pause unpredictably, and (rarely) nodes can behave irrationally. Understanding these failure modes is what separates &quot;works on my laptop&quot; from &quot;works in production at scale.&quot;</aside>
+      </section>
+
+      <section>
+        <h2>Unreliable Networks</h2>
+        <div class="mermaid">
+flowchart LR
+    A[Node A] -- "request lost" --> B[Node B]
+    A -- "ack lost" --> B
+    A -- "B crashed" --> B
+    A -- "B paused (GC)" --> B
+    A -- "delayed" --> B
+</div>
+<p>When you don't get a response, you cannot tell which of the above happened. <strong>Timeouts are heuristics, not facts.</strong> This is the fundamental problem: the absence of a response is ambiguous. Maybe the remote node crashed, maybe the network dropped your packet, maybe the response is stuck in a buffer somewhere, or maybe the remote node processed your request but the acknowledgment was lost. You simply cannot distinguish these cases.</p>
+
+        <aside class="notes">When you don't get a response, you cannot tell which of the above happened. Timeouts are heuristics, not facts. This is the fundamental problem: the absence of a response is ambiguous. Maybe the remote node crashed, maybe the network dropped your packet, maybe the response is stuck in a buffer somewhere, or maybe the remote node processed your request but the acknowledgment was lost. You simply cannot distinguish these cases.</aside>
+      </section>
+
+      <section>
+        <h3>Timeout Selection</h3>
+        <ul>
+  <li><strong>Too short:</strong> false positives (declaring nodes dead that are alive). This triggers unnecessary failovers, wasting resources and potentially causing split-brain situations.</li>
+  <li><strong>Too long:</strong> real failures take forever to detect. Users experience long hangs, and downstream cascading failures have time to propagate.</li>
+  <li><strong>Static:</strong> fragile under load variance. A timeout that works at normal load is too aggressive during a traffic spike (when everything is legitimately slower).</li>
+  <li><strong>Adaptive:</strong> track p99 of recent responses; multiply by safety factor. This automatically adjusts as conditions change — the best approach for production systems.</li>
+</ul>
+<blockquote>The <strong>TCP retransmission</strong> mechanism is a classic adaptive timeout in action. TCP measures round-trip times and continuously recalculates its retransmission timeout based on observed network behavior.</blockquote>
+
+        <aside class="notes">Too short: false positives (declaring nodes dead that are alive). This triggers unnecessary failovers, wasting resources and potentially causing split-brain situations. Too long: real failures take forever to detect. Users experience long hangs, and downstream cascading failures have time to propagate. Static: fragile under load variance. A timeout that works at normal load is too aggressive during a traffic spike (when everything is legitimately slower). Adaptive: track p99 of recent responses; multiply by safety factor. This automatically adjusts as conditions change — the best approach for production systems. The TCP retransmission mechanism is a classic adaptive timeout in action. TCP measures round-trip times and continuously recalculates its retransmission timeout based on observed n...</aside>
+      </section>
+
+      <section>
+        <h3>Network Partitions</h3>
+        <p>The network splits into segments that can communicate within but not across. A partition doesn't mean "the network is down" — it means some nodes can talk to each other but not to others.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph DC1
+        A[Node A]
+        B[Node B]
+    end
+    subgraph DC2
+        C[Node C]
+        D[Node D]
+    end
+    A <--> B
+    C <--> D
+    A -. "partition!" .-> C
+</div>
+
+        <aside class="notes">The network splits into segments that can communicate within but not across. A partition doesn't mean &quot;the network is down&quot; — it means some nodes can talk to each other but not to others.</aside>
+      </section>
+
+      <section>
+        <h3>Network Partitions (cont.)</h3>
+        <p><strong>You don't get to avoid partitions.</strong> You get to choose how the system <em>behaves</em> during one (CAP theorem — Week 2 → Consistency). Partitions happen in real networks — switches fail, cables get cut, firewall rules misconfigure, BGP routes change. Your design must have a plan for what happens when part of the cluster becomes unreachable.</p>
+
+        <aside class="notes">You don't get to avoid partitions. You get to choose how the system behaves during one (CAP theorem — Week 2 → Consistency). Partitions happen in real networks — switches fail, cables get cut, firewall rules misconfigure, BGP routes change. Your design must have a plan for what happens when part of the cluster becomes unreachable.</aside>
+      </section>
+
+      <section>
+        <h3>Network Faults Are Not Rare</h3>
+        <ul>
+  <li>Real-world studies (FB, Microsoft, GCP) show partial network failures monthly to weekly.</li>
+  <li>Design assuming they will happen this quarter. These aren't theoretical concerns — they are operational reality at every scale above a single rack.</li>
+</ul>
+
+        <aside class="notes">Real-world studies (FB, Microsoft, GCP) show partial network failures monthly to weekly. Design assuming they will happen this quarter. These aren't theoretical concerns — they are operational reality at every scale above a single rack.</aside>
+      </section>
+
+      <section>
+        <h2>Unreliable Clocks</h2>
+        <p>Two kinds of clocks, serving fundamentally different purposes:</p>
+<table>
+<thead><tr><th></th><th>Time-of-day (<code>Date.now</code>)</th><th>Monotonic (<code>System.nanoTime</code>)</th></tr></thead>
+<tbody>
+<tr><td>Source</td><td>Synced via NTP</td><td>Local hardware tick</td></tr>
+<tr><td>Can go backwards?</td><td>YES (NTP corrections)</td><td>No</td></tr>
+<tr><td>Use for</td><td>Timestamps, displaying to users</td><td>Measuring elapsed time</td></tr>
+<tr><td>Comparing across machines?</td><td>Risky (NTP skew)</td><td>Meaningless</td></tr>
+</tbody></table>
+<p>The distinction matters because developers often use time-of-day clocks for things that need monotonic clocks (measuring durations) or use wall-clock timestamps for things that need logical ordering (determining which write happened "last" across machines).</p>
+<blockquote><strong>Rule:</strong> Never use time-of-day clocks for distributed ordering. Use monotonic clocks for elapsed time. Use logical clocks (Lamport, vector) for causal ordering across machines. Wall-clock time cannot establish a reliable ordering of events across different machines because those machines' clocks are never perfectly synchronized.</blockquote>
+
+        <aside class="notes">Two kinds of clocks, serving fundamentally different purposes: The distinction matters because developers often use time-of-day clocks for things that need monotonic clocks (measuring durations) or use wall-clock timestamps for things that need logical ordering (determining which write happened &quot;last&quot; across machines). Rule: Never use time-of-day clocks for distributed ordering. Use monotonic clocks for elapsed time. Use logical clocks (Lamport, vector) for causal ordering across machines. Wall-clock time cannot establish a reliable ordering of events across different machines because those machines' clocks are never perfectly synchronized.</aside>
+      </section>
+
+      <section>
+        <h3>NTP and Clock Skew</h3>
+        <ul>
+  <li>Even with NTP, machines can be off by tens to hundreds of ms. NTP synchronizes clocks over the network, but network delays are variable — the correction itself is imprecise.</li>
+  <li>Without NTP, drift can be seconds per day. Quartz oscillators in commodity hardware are accurate to about 35 ppm (parts per million), which translates to roughly 1 second of drift every 8 hours.</li>
+  <li>VM migrations, leap seconds, and clock-skew bugs have caused major outages. Cloudflare's 2017 DNS outage was caused by a leap-second handling bug; VM live migrations can cause time to jump forward or backward by the duration of the migration.</li>
+</ul>
+
+        <aside class="notes">Even with NTP, machines can be off by tens to hundreds of ms. NTP synchronizes clocks over the network, but network delays are variable — the correction itself is imprecise. Without NTP, drift can be seconds per day. Quartz oscillators in commodity hardware are accurate to about 35 ppm (parts per million), which translates to roughly 1 second of drift every 8 hours. VM migrations, leap seconds, and clock-skew bugs have caused major outages. Cloudflare's 2017 DNS outage was caused by a leap-second handling bug; VM live migrations can cause time to jump forward or backward by the duration of the migration.</aside>
+      </section>
+
+      <section>
+        <h3>Spanner's TrueTime</h3>
+        <p>Google's Spanner uses <em>bounded uncertainty intervals</em> for clocks (<code>TT.now()</code> returns <code>[earliest, latest]</code>). Solves the clock problem with <strong>atomic clocks + GPS</strong> in every DC. Instead of pretending clocks are precise, Spanner explicitly models the uncertainty — it knows "the real time is somewhere in this 7ms window" and waits out the uncertainty before committing. Not available to most of us — it requires specialized hardware in every datacenter.</p>
+
+        <aside class="notes">Google's Spanner uses bounded uncertainty intervals for clocks (TT.now() returns [earliest, latest]). Solves the clock problem with atomic clocks + GPS in every DC. Instead of pretending clocks are precise, Spanner explicitly models the uncertainty — it knows &quot;the real time is somewhere in this 7ms window&quot; and waits out the uncertainty before committing. Not available to most of us — it requires specialized hardware in every datacenter.</aside>
+      </section>
+
+      <section>
+        <h2>Process Pauses</h2>
+        <p>A node thread can pause for <strong>seconds</strong> without warning. Unlike network failures, which are external, process pauses mean your own node stops executing while the rest of the world moves on. The node has no idea it paused — from its perspective, no time passed.</p>
+<table>
+<thead><tr><th>Cause</th><th>Typical duration</th></tr></thead>
+<tbody>
+<tr><td>GC stop-the-world</td><td>100 ms – 10s of seconds</td></tr>
+<tr><td>VM live migration</td><td>seconds</td></tr>
+<tr><td>Disk swap</td><td>seconds</td></tr>
+<tr><td>OS scheduler delay</td><td>up to seconds</td></tr>
+<tr><td><code>SIGSTOP</code> / debugger</td><td>unbounded</td></tr>
+</tbody></table>
+<div class="mermaid">
+sequenceDiagram
+    L as Leader
+    F as Follower
+    L->>F: heartbeat
+    Note over L: GC pause (5s)
+    F->>F: timeout, declare leader dead
+    F->>F: elect new leader
+    Note over L: GC done — sends commits to old followers
+    L--xF: ❌ stale leader
+</div>
+
+        <aside class="notes">A node thread can pause for seconds without warning. Unlike network failures, which are external, process pauses mean your own node stops executing while the rest of the world moves on. The node has no idea it paused — from its perspective, no time passed.</aside>
+      </section>
+
+      <section>
+        <p>The "old leader" can issue writes long after the cluster has elected someone else. This is dangerous because the old leader doesn't know it's been deposed — it still thinks it holds the leadership lease. Fence those writes (e.g., <strong>fencing tokens</strong> — monotonically increasing IDs that downstream services check). The fencing token ensures that even if a stale leader sends a command, the recipient can reject it because it has already seen a higher-numbered token from the new leader.</p>
+
+        <aside class="notes">The &quot;old leader&quot; can issue writes long after the cluster has elected someone else. This is dangerous because the old leader doesn't know it's been deposed — it still thinks it holds the leadership lease. Fence those writes (e.g., fencing tokens — monotonically increasing IDs that downstream services check). The fencing token ensures that even if a stale leader sends a command, the recipient can reject it because it has already seen a higher-numbered token from the new leader.</aside>
+      </section>
+
+      <section>
+        <h2>Byzantine Faults</h2>
+        <p>Nodes that lie or behave maliciously. <strong>Most systems explicitly assume non-byzantine</strong> behavior; Byzantine fault tolerance is required for blockchains, military, aerospace. In a Byzantine-fault-tolerant system, the algorithm must reach correct consensus even if up to 1/3 of nodes send deliberately wrong or contradictory messages.</p>
+<blockquote>Beyond the scope of typical enterprise; mention only to explain why your services trust each other and your input validation lives at the boundary. In a corporate environment, you assume your own servers aren't actively lying — but you still validate inputs from external sources (user input, third-party APIs) at the service boundary.</blockquote>
+
+        <aside class="notes">Nodes that lie or behave maliciously. Most systems explicitly assume non-byzantine behavior; Byzantine fault tolerance is required for blockchains, military, aerospace. In a Byzantine-fault-tolerant system, the algorithm must reach correct consensus even if up to 1/3 of nodes send deliberately wrong or contradictory messages. Beyond the scope of typical enterprise; mention only to explain why your services trust each other and your input validation lives at the boundary. In a corporate environment, you assume your own servers aren't actively lying — but you still validate inputs from external sources (user input, third-party APIs) at the service boundary.</aside>
+      </section>
+
+      <section>
+        <h2>The Truth Is Defined by the Majority</h2>
+        <p>In a distributed system, no single node has a complete view. The only reliable notion of "what is true" is:</p>
+<blockquote><strong>What a majority (quorum) of nodes agree on.</strong></blockquote>
+<p>This is profound: a node cannot even trust its own judgment about whether it's the leader, whether another node is dead, or what the current value of a register is. Only the collective decision of a majority constitutes "truth." This is why a node that has been network-partitioned away from the majority must step down — it literally cannot know what's true anymore.</p>
+<p>This is the foundation of consensus algorithms (Raft, Paxos), covered in the next file.</p>
+
+        <aside class="notes">In a distributed system, no single node has a complete view. The only reliable notion of &quot;what is true&quot; is: What a majority (quorum) of nodes agree on. This is profound: a node cannot even trust its own judgment about whether it's the leader, whether another node is dead, or what the current value of a register is. Only the collective decision of a majority constitutes &quot;truth.&quot; This is why a node that has been network-partitioned away from the majority must step down — it literally cannot know what's true anymore. This is the foundation of consensus algorithms (Raft, Paxos), covered in the next file.</aside>
+      </section>
+
+      <section>
+        <h3>1. Fencing Tokens</h3>
+        <div class="mermaid">
+sequenceDiagram
+    Client->>Lock: acquire (gets token=33)
+    Note over Client: GC pause
+    Lock->>Lock: token=33 expires
+    Client2->>Lock: acquire (gets token=34)
+    Client->>Storage: write (token=33)
+    Storage->>Storage: reject — saw token=34
+</div>
+<p>Anyone holding state checks the token; old tokens are rejected. The storage layer keeps track of the highest token it has seen. This simple mechanism prevents stale clients (who think they still hold a lock or lease) from corrupting data after their lease has expired and been given to someone else.</p>
+
+        <aside class="notes">Anyone holding state checks the token; old tokens are rejected. The storage layer keeps track of the highest token it has seen. This simple mechanism prevents stale clients (who think they still hold a lock or lease) from corrupting data after their lease has expired and been given to someone else.</aside>
+      </section>
+
+      <section>
+        <h3>2. Idempotent Operations</h3>
+        <p>Make it safe to retry. <em>Every</em> networked operation should be idempotent if at all possible. Because you can never be sure whether a request succeeded (maybe it succeeded but the ack was lost), the safest design is one where sending the same request twice produces the same result as sending it once.</p>
+
+        <aside class="notes">Make it safe to retry. Every networked operation should be idempotent if at all possible. Because you can never be sure whether a request succeeded (maybe it succeeded but the ack was lost), the safest design is one where sending the same request twice produces the same result as sending it once.</aside>
+      </section>
+
+      <section>
+        <h3>3. Bounded Resource Allocation</h3>
+        <p>Timeouts, queue limits, connection pools. Unbounded = cascading failure. If any queue or pool can grow without limit, a slow downstream will cause memory exhaustion, thread starvation, or connection exhaustion in the caller — which then cascades to the caller's callers.</p>
+
+        <aside class="notes">Timeouts, queue limits, connection pools. Unbounded = cascading failure. If any queue or pool can grow without limit, a slow downstream will cause memory exhaustion, thread starvation, or connection exhaustion in the caller — which then cascades to the caller's callers.</aside>
+      </section>
+
+      <section>
+        <h3>4. Observability</h3>
+        <p>Distributed tracing (OpenTelemetry), correlation IDs, structured logs. You can't debug what you can't see. In a distributed system, a single user request may touch 10+ services. Without a correlation ID threading through all of them, you cannot reconstruct what happened during an incident.</p>
+
+        <aside class="notes">Distributed tracing (OpenTelemetry), correlation IDs, structured logs. You can't debug what you can't see. In a distributed system, a single user request may touch 10+ services. Without a correlation ID threading through all of them, you cannot reconstruct what happened during an incident.</aside>
+      </section>
+
+      <section>
+        <h2>Mental Model</h2>
+        <div class="mermaid">
+flowchart TD
+    F[Single-node thinking] --> Wrong[fast • atomic • clocks agree]
+    F --> Reality[messages lost / delayed / reordered<br/>nodes pause / die / lie<br/>clocks drift • truth is voted on]
+    style Wrong stroke:red
+</div>
+<p>Internalize this and 80% of distributed-systems "weirdness" stops being weird. The mental shift is from "operations either succeed or fail" to "operations may be in an unknown state, and that unknown state is the common case, not the exception."</p>
+
+        <aside class="notes">Internalize this and 80% of distributed-systems &quot;weirdness&quot; stops being weird. The mental shift is from &quot;operations either succeed or fail&quot; to &quot;operations may be in an unknown state, and that unknown state is the common case, not the exception.&quot;</aside>
+      </section>
+
+      <section>
+        <h2>What This Means for Modernization</h2>
+        <p>When migrating mainframe workloads — where calls inside the LPAR were essentially synchronous and reliable — to a distributed cloud, every assumption breaks. On a mainframe, a CICS transaction calling a VSAM file is an in-process call with nanosecond latency and shared-fate failure semantics. In the cloud, that same logical operation becomes a network call with millisecond latency, ambiguous failure modes, and independent failure domains. <strong>Plan for partial failure</strong> as a first-class architectural concern, not as exception handling.</p>
+
+        <aside class="notes">When migrating mainframe workloads — where calls inside the LPAR were essentially synchronous and reliable — to a distributed cloud, every assumption breaks. On a mainframe, a CICS transaction calling a VSAM file is an in-process call with nanosecond latency and shared-fate failure semantics. In the cloud, that same logical operation becomes a network call with millisecond latency, ambiguous failure modes, and independent failure domains. Plan for partial failure as a first-class architectural concern, not as exception handling.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/03-distributed-trouble-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

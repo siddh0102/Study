@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>01 - Architectural Thinking</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>01 - Architectural Thinking</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em> (Richards & Ford), Ch. 1–2</p>
+        <aside class="notes">This lesson covers: 01 - Architectural Thinking. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em> (Richards & Ford), Ch. 1–2</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture (Richards &amp; Ford), Ch. 1–2</aside>
+      </section>
+
+      <section>
+        <h2>What Is Software Architecture?</h2>
+        <p>There is no industry-standard definition. Richards & Ford frame architecture as <strong>four interlocking elements</strong>:</p>
+<div class="mermaid">
+flowchart LR
+    S[Structure<br/>monolith / microservices / event-driven / etc.] --> A[Architecture]
+    C[Architecture Characteristics<br/>the -ilities] --> A
+    D[Architecture Decisions<br/>rules of construction] --> A
+    P[Design Principles<br/>guidelines, not rules] --> A
+</div>
+<p>Think of these four elements as lenses you apply to any system. No single one defines the architecture alone — it's the combination that does.</p>
+<ul>
+  <li><strong>Structure</strong> = the architectural style chosen (microservices, layered, etc.). Tells you <em>what</em> the system is, not why. Structure is the skeleton — it determines how pieces physically fit together, but says nothing about what qualities the system delivers or what constraints guided the choice.</li>
+  <li><strong>Characteristics</strong> = the non-functional success criteria (availability, scalability, security…). These are the "-ilities" that define what "good" means for this particular system. A banking app and a social media app may share the same structure but differ wildly in which characteristics matter most.</li>
+  <li><strong>Decisions</strong> = hard rules (e.g. all access goes through the BL layer). Hard to reverse. Decisions constrain the development team — they fence off options to preserve architectural intent. Once made, changing them usually requires significant rework, so they deserve careful documentation (e.g., in an Architecture Decision Record).</li>
+  <li><strong>Design principles</strong> = guidelines that bend (e.g. prefer async messaging between services). Unlike decisions, principles leave room for judgment. They express the architect's preferred direction without mandating compliance in every edge case.</li>
+</ul>
+
+        <aside class="notes">There is no industry-standard definition. Richards &amp; Ford frame architecture as four interlocking elements: Think of these four elements as lenses you apply to any system. No single one defines the architecture alone — it's the combination that does. Structure = the architectural style chosen (microservices, layered, etc.). Tells you what the system is, not why. Structure is the skeleton — it determines how pieces physically fit together, but says nothing about what qualities the system delivers or what constraints guided the choice. Characteristics = the non-functional success criteria (availability, scalability, security…). These are the &quot;-ilities&quot; that define what &quot;good&quot; means for this particular system. A banking app and a social media app may share the same structure but differ wildly...</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Decision vs principle:</strong> a decision is binary and enforced; a principle is directional and contextual. Example: "All inter-service communication must go through the API gateway" is a decision. "Prefer asynchronous messaging when latency is not critical" is a principle.</blockquote>
+
+        <aside class="notes">Decision vs principle: a decision is binary and enforced; a principle is directional and contextual. Example: &quot;All inter-service communication must go through the API gateway&quot; is a decision. &quot;Prefer asynchronous messaging when latency is not critical&quot; is a principle.</aside>
+      </section>
+
+      <section>
+        <h2>What Architects Actually Do — 8 Expectations</h2>
+        <p>These expectations define the difference between a senior developer and an architect. The role is broader than "person who draws diagrams" — it's about guiding, governing, and connecting technical work to business outcomes.</p>
+<ol>
+  <li><strong>Make architectural decisions</strong> — guide rather than dictate. The architect sets guardrails, not implementation details. Saying "use a message queue between services" is architectural; saying "use RabbitMQ with durable queues" might be overstepping into design.</li>
+  <li><strong>Continually analyze</strong> — architecture is never "done"; it must keep up with business and tech change. This means regularly revisiting past decisions as the system grows. The architecture that was right at 10 users may be wrong at 10,000.</li>
+  <li><strong>Keep current with trends</strong> — once you make a call, it's hard to walk back. You don't need to master every new framework, but you must understand the landscape well enough to know what options exist when making decisions today that will live for years.</li>
+  <li><strong>Ensure compliance</strong> — own that what's built matches what was decided. Without governance, architecture erodes. This means fitness functions, code reviews, and automated checks that enforce the rules you set.</li>
+  <li><strong>Diverse exposure</strong> — breadth over depth. A developer who only knows Java may build everything in Java. An architect must know enough about alternatives to recognize when a different tool fits better.</li>
+  <li><strong>Business domain knowledge</strong> — without it, you can't push back on requirements. If the business asks for real-time consistency and you know the domain tolerates seconds of staleness, you can save enormous complexity. Domain ignorance leads to over-engineering.</li>
+  <li><strong>Interpersonal skills</strong> — architecture is a team sport. Your beautiful architecture is worthless if developers don't understand it, don't buy in, or can't execute on it. Convincing, teaching, and listening are core skills.</li>
+  <li><strong>Politics</strong> — your decisions will be challenged. Get used to it. Every architectural choice benefits some teams and constrains others. Being right technically is insufficient — you also need to navigate organizational dynamics.</li>
+</ol>
+
+        <aside class="notes">These expectations define the difference between a senior developer and an architect. The role is broader than &quot;person who draws diagrams&quot; — it's about guiding, governing, and connecting technical work to business outcomes. Make architectural decisions — guide rather than dictate. The architect sets guardrails, not implementation details. Saying &quot;use a message queue between services&quot; is architectural; saying &quot;use RabbitMQ with durable queues&quot; might be overstepping into design. Continually analyze — architecture is never &quot;done&quot;; it must keep up with business and tech change. This means regularly revisiting past decisions as the system grows. The architecture that was right at 10 users may be wrong at 10,000. Keep current with trends — once you make a call, it's hard to walk back. You don't ...</aside>
+      </section>
+
+      <section>
+        <h2>Architecture vs Design</h2>
+        <div class="mermaid">
+flowchart LR
+    A[Architects] -- decisions, characteristics, structure --> B[Boundary]
+    D[Developers] -- class design, framework choices, coding --> B
+    B -. constant collaboration .- T[Working system]
+</div>
+<p>In healthy teams the line moves. The mistake is treating "architecture" and "design" as a hand-off. In practice, the architect makes high-level structural decisions (e.g., "we'll use event-driven communication between these two domains"), while developers make lower-level design choices (e.g., "this class will use the observer pattern"). But the boundary is porous — if the architect disappears into an ivory tower, the design will drift from the architectural intent. If developers never push back, the architecture will be impractical. The best teams have a constant feedback loop between the two.</p>
+
+        <aside class="notes">In healthy teams the line moves. The mistake is treating &quot;architecture&quot; and &quot;design&quot; as a hand-off. In practice, the architect makes high-level structural decisions (e.g., &quot;we'll use event-driven communication between these two domains&quot;), while developers make lower-level design choices (e.g., &quot;this class will use the observer pattern&quot;). But the boundary is porous — if the architect disappears into an ivory tower, the design will drift from the architectural intent. If developers never push back, the architecture will be impractical. The best teams have a constant feedback loop between the two.</aside>
+      </section>
+
+      <section>
+        <h2>The Knowledge Pyramid (Technical Breadth)</h2>
+        <div class="mermaid">
+flowchart TD
+    K1[Stuff you know — depth]
+    K2[Stuff you know you don't know — gaps you're aware of]
+    K3[Stuff you don't know you don't know — unknown unknowns]
+    K1 --> K2 --> K3
+</div>
+<p>This pyramid explains why the career transition from developer to architect feels so uncomfortable. You're asked to trade mastery for awareness.</p>
+<ul>
+  <li><strong>Developers</strong> are valued for the <em>top</em> slice (deep mastery). A developer who deeply knows Java concurrency can solve problems others can't. The value is in depth.</li>
+  <li><strong>Architects</strong> are valued for the <em>middle</em> slice — the broader your awareness of options, the better your trade-off analysis. An architect doesn't need to write Kafka consumers from scratch, but must know that Kafka exists, what it's good at, and when to pick it over RabbitMQ or SQS.</li>
+  <li>The bottom slice (unknown unknowns) is what bites you. Curiosity reduces it. Every conference talk attended, every blog post skimmed, every "I wonder how X works" moment pushes something from the bottom slice to the middle.</li>
+</ul>
+<blockquote><strong>T-shaped:</strong> deep in 1–2 areas, broadly aware of many. This is the ideal profile — you maintain enough depth to be credible with developers, while having enough breadth to see the full option space.</blockquote>
+
+        <aside class="notes">This pyramid explains why the career transition from developer to architect feels so uncomfortable. You're asked to trade mastery for awareness. Developers are valued for the top slice (deep mastery). A developer who deeply knows Java concurrency can solve problems others can't. The value is in depth. Architects are valued for the middle slice — the broader your awareness of options, the better your trade-off analysis. An architect doesn't need to write Kafka consumers from scratch, but must know that Kafka exists, what it's good at, and when to pick it over RabbitMQ or SQS. The bottom slice (unknown unknowns) is what bites you. Curiosity reduces it. Every conference talk attended, every blog post skimmed, every &quot;I wonder how X works&quot; moment pushes something from the bottom slice to the mi...</aside>
+      </section>
+
+      <section>
+        <h2>The Two Laws of Software Architecture</h2>
+        <blockquote><strong>First Law:</strong> <em>Everything in software architecture is a trade-off.</em>  If you think you've found something that isn't a trade-off, you haven't recognized the trade-off yet.</blockquote>
+<p>This is not philosophical hand-waving — it's operational truth. Caching improves performance but adds staleness. Microservices improve deployability but add network complexity. Event-driven systems improve decoupling but complicate debugging. Every "good" choice has a price; the architect's job is to pay the right price for the right benefit.</p>
+<blockquote><strong>Second Law:</strong> <em>"Why" is more important than "how."</em>  The "how" rots as the codebase changes. The "why" is what an ADR captures and what the next architect needs.</blockquote>
+<p>Code tells you how the system works today. But three years from now, when a new architect wonders "why did they use a message broker here instead of direct REST calls?", only documented reasoning can answer that. Without it, people either blindly preserve decisions they don't understand or rip them out and re-learn the lessons the hard way.</p>
+
+        <aside class="notes">First Law: Everything in software architecture is a trade-off. If you think you've found something that isn't a trade-off, you haven't recognized the trade-off yet. This is not philosophical hand-waving — it's operational truth. Caching improves performance but adds staleness. Microservices improve deployability but add network complexity. Event-driven systems improve decoupling but complicate debugging. Every &quot;good&quot; choice has a price; the architect's job is to pay the right price for the right benefit. Second Law: &quot;Why&quot; is more important than &quot;how.&quot; The &quot;how&quot; rots as the codebase changes. The &quot;why&quot; is what an ADR captures and what the next architect needs. Code tells you how the system works today. But three years from now, when a new architect wonders &quot;why did they use a message broker ...</aside>
+      </section>
+
+      <section>
+        <h2>Practical Trade-Off Thinking</h2>
+        <p>When evaluating any choice, force yourself to write down:</p>
+<table>
+<thead><tr><th>Dimension</th><th>Option A</th><th>Option B</th></tr></thead>
+<tbody>
+<tr><td>Performance</td><td></td><td></td></tr>
+<tr><td>Scalability</td><td></td><td></td></tr>
+<tr><td>Operational complexity</td><td></td><td></td></tr>
+<tr><td>Cost</td><td></td><td></td></tr>
+<tr><td>Team skill fit</td><td></td><td></td></tr>
+<tr><td>Time-to-market</td><td></td><td></td></tr>
+<tr><td>Reversibility</td><td></td><td></td></tr>
+</tbody></table>
+<p>The discipline matters more than the table. The act of filling in columns forces you to confront trade-offs you'd otherwise handwave. "Option A is better" becomes "Option A is better on performance but worse on operational complexity and team skill fit." That second framing leads to better decisions because it makes the cost visible. Even if you never show this table to anyone, the exercise of completing it reveals blind spots.</p>
+
+        <aside class="notes">When evaluating any choice, force yourself to write down: The discipline matters more than the table. The act of filling in columns forces you to confront trade-offs you'd otherwise handwave. &quot;Option A is better&quot; becomes &quot;Option A is better on performance but worse on operational complexity and team skill fit.&quot; That second framing leads to better decisions because it makes the cost visible. Even if you never show this table to anyone, the exercise of completing it reveals blind spots.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/01-architectural-thinking-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

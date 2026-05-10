@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>04 - Consistency &amp; Consensus</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>04 - Consistency &amp; Consensus</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Designing Data-Intensive Applications</em>, Ch. 9</p>
+        <aside class="notes">This lesson covers: 04 - Consistency &amp; Consensus. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Designing Data-Intensive Applications</em>, Ch. 9</blockquote>
+
+        <aside class="notes">Source: Designing Data-Intensive Applications, Ch. 9</aside>
+      </section>
+
+      <section>
+        <h2>The Spectrum of Consistency</h2>
+        <div class="mermaid">
+flowchart LR
+    Strong[Linearizability<br/>strongest] --> Causal[Causal consistency]
+    Causal --> Read[Read-your-writes / Monotonic reads]
+    Read --> Eventual[Eventual consistency<br/>weakest]
+</div>
+<p>Consistency models are not binary — they form a spectrum from "behaves as if there's one copy" (linearizability) down to "replicas will converge... eventually." Each step down the spectrum gives you better performance and availability but weaker guarantees about what readers see.</p>
+<p>Stronger consistency is more useful but harder to achieve and lower performance. The trade-off is <strong>fundamental</strong>, not an implementation detail. You cannot engineer your way out of this — physics and the speed of light impose real limits on how quickly geographically distributed nodes can agree.</p>
+
+        <aside class="notes">Consistency models are not binary — they form a spectrum from &quot;behaves as if there's one copy&quot; (linearizability) down to &quot;replicas will converge... eventually.&quot; Each step down the spectrum gives you better performance and availability but weaker guarantees about what readers see. Stronger consistency is more useful but harder to achieve and lower performance. The trade-off is fundamental, not an implementation detail. You cannot engineer your way out of this — physics and the speed of light impose real limits on how quickly geographically distributed nodes can agree.</aside>
+      </section>
+
+      <section>
+        <h2>Linearizability — The Gold Standard</h2>
+        <blockquote><em>"The system behaves as if there is only one copy of the data, and all operations on it are atomic."</em></blockquote>
+<p>Equivalently: once a write completes, <strong>everyone</strong> sees that value (or a later one) on subsequent reads. There is a single, global ordering of all operations, and every client observes that same ordering. It's as if the entire distributed system were a single machine with a single variable.</p>
+<div class="mermaid">
+sequenceDiagram
+    Client A->>System: write x=1
+    System-->>Client A: ack
+    Client B->>System: read x
+    System-->>Client B: 1 ✅ (linearizable)
+    Client B->>System: read x
+    System-->>Client B: 0 ❌ (not linearizable)
+</div>
+<p>The second scenario is non-linearizable because once Client A received an ack for x=1, and Client B saw x=1, no subsequent read should ever return 0. Linearizability means you can never "go back in time."</p>
+
+        <aside class="notes">&quot;The system behaves as if there is only one copy of the data, and all operations on it are atomic.&quot; Equivalently: once a write completes, everyone sees that value (or a later one) on subsequent reads. There is a single, global ordering of all operations, and every client observes that same ordering. It's as if the entire distributed system were a single machine with a single variable. The second scenario is non-linearizable because once Client A received an ack for x=1, and Client B saw x=1, no subsequent read should ever return 0. Linearizability means you can never &quot;go back in time.&quot;</aside>
+      </section>
+
+      <section>
+        <h3>Where You Need It</h3>
+        <ul>
+  <li>Locking and leader election. If two nodes both think they acquired the lock, you have split-brain. Linearizability ensures at most one holder at any time.</li>
+  <li>Uniqueness constraints (usernames, account numbers). If two users try to register the same username simultaneously, exactly one must win and the other must fail.</li>
+  <li>Cross-channel timing dependencies (you save a record then notify a queue; consumer must see the record). If the notification arrives before the record is visible, the consumer fails.</li>
+</ul>
+
+        <aside class="notes">Locking and leader election. If two nodes both think they acquired the lock, you have split-brain. Linearizability ensures at most one holder at any time. Uniqueness constraints (usernames, account numbers). If two users try to register the same username simultaneously, exactly one must win and the other must fail. Cross-channel timing dependencies (you save a record then notify a queue; consumer must see the record). If the notification arrives before the record is visible, the consumer fails.</aside>
+      </section>
+
+      <section>
+        <h3>The Cost</h3>
+        <p>CAP theorem: in the presence of a partition (P), you must choose <strong>C</strong>onsistency (linearizability) or <strong>A</strong>vailability. <strong>There is no way to have both.</strong> During a network partition, a linearizable system must reject requests (sacrifice availability) because it cannot guarantee that all nodes agree on the current state. An available system continues serving requests but cannot guarantee linearizability.</p>
+<p>Even without partitions, linearizability is slow — it requires consensus, which means cross-node coordination. Every linearizable operation needs at least one round-trip to a quorum of nodes, adding latency proportional to the network distance between them.</p>
+<blockquote><strong>PACELC</strong> generalizes: under Partition, choose C or A; <strong>E</strong>lse (no partition), choose <strong>L</strong>atency or <strong>C</strong>onsistency. This refinement recognizes that even when everything is healthy, you still pay a latency cost for consistency. Systems like DynamoDB choose low latency over consistency even in the absence of partitions.</blockquote>
+
+        <aside class="notes">CAP theorem: in the presence of a partition (P), you must choose Consistency (linearizability) or Availability. There is no way to have both. During a network partition, a linearizable system must reject requests (sacrifice availability) because it cannot guarantee that all nodes agree on the current state. An available system continues serving requests but cannot guarantee linearizability. Even without partitions, linearizability is slow — it requires consensus, which means cross-node coordination. Every linearizable operation needs at least one round-trip to a quorum of nodes, adding latency proportional to the network distance between them. PACELC generalizes: under Partition, choose C or A; Else (no partition), choose Latency or Consistency. This refinement recognizes that even when ev...</aside>
+      </section>
+
+      <section>
+        <h2>Causal Consistency — A Practical Sweet Spot</h2>
+        <p>Operations that have a <strong>happens-before</strong> relationship are seen in that order; concurrent operations may be reordered. This captures the intuition that "if X could have influenced Y, then everyone should see X before Y" — but operations that are truly independent can appear in any order.</p>
+<div class="mermaid">
+flowchart LR
+    A[Write: comment] --> B[Write: like that comment]
+    B -.causal.-> C[Read: must see comment before like]
+</div>
+<p>If someone likes a comment, the comment must have existed first — that's a causal dependency. But two independent comments with no relationship between them can be ordered differently on different replicas without causing confusion.</p>
+<p><strong>How to capture causality:</strong></p>
+<ul>
+  <li><strong>Lamport timestamps</strong> — give a total ordering, but not enough to detect concurrency. They assign a number to every event such that causally-related events get ordered correctly, but concurrent events get an arbitrary (though consistent) order.</li>
+  <li><strong>Vector clocks</strong> — capture causality and concurrency. Each node maintains a vector of counters (one per node). By comparing vectors, you can determine whether two events are causally related or truly concurrent.</li>
+</ul>
+<blockquote>Causal consistency is strictly weaker than linearizable but strictly stronger than eventual. Achievable without consensus, so much faster. This makes it the sweet spot for many real-world systems where you need sensible ordering (conversations, social feeds) without the latency penalty of full linearizability.</blockquote>
+
+        <aside class="notes">Operations that have a happens-before relationship are seen in that order; concurrent operations may be reordered. This captures the intuition that &quot;if X could have influenced Y, then everyone should see X before Y&quot; — but operations that are truly independent can appear in any order. If someone likes a comment, the comment must have existed first — that's a causal dependency. But two independent comments with no relationship between them can be ordered differently on different replicas without causing confusion. How to capture causality: Lamport timestamps — give a total ordering, but not enough to detect concurrency. They assign a number to every event such that causally-related events get ordered correctly, but concurrent events get an arbitrary (though consistent) order. Vector clocks —...</aside>
+      </section>
+
+      <section>
+        <h2>Total Order Broadcast = Consensus</h2>
+        <blockquote>Reliable, ordered delivery of every message to every node in the same order.</blockquote>
+<p>This means every node processes the same sequence of messages in exactly the same order. It's equivalent to <strong>consensus</strong>: agreeing on a single value (or a sequence of values). If you can solve one, you can solve the other — they are formally equivalent problems.</p>
+<div class="mermaid">
+flowchart LR
+    M1[msg1] -- order: 1 --> N1[Node 1]
+    M2[msg2] -- order: 2 --> N1
+    M1 -- order: 1 --> N2[Node 2]
+    M2 -- order: 2 --> N2
+</div>
+<p>If you have total order broadcast, you can build:</p>
+<ul>
+  <li>Linearizable storage (everyone applies updates in the same order). Since all nodes see the same sequence, they all end up in the same state.</li>
+  <li>Distributed locks (first to claim the lock wins). Since everyone agrees on the order, everyone agrees on who was "first."</li>
+  <li>Leader election (first to declare leadership wins). Same logic — a total order provides a fair tiebreaker.</li>
+</ul>
+
+        <aside class="notes">Reliable, ordered delivery of every message to every node in the same order. This means every node processes the same sequence of messages in exactly the same order. It's equivalent to consensus: agreeing on a single value (or a sequence of values). If you can solve one, you can solve the other — they are formally equivalent problems. If you have total order broadcast, you can build: Linearizable storage (everyone applies updates in the same order). Since all nodes see the same sequence, they all end up in the same state. Distributed locks (first to claim the lock wins). Since everyone agrees on the order, everyone agrees on who was &quot;first.&quot; Leader election (first to declare leadership wins). Same logic — a total order provides a fair tiebreaker.</aside>
+      </section>
+
+      <section>
+        <h2>Atomic Commit — 2PC</h2>
+        <p>The classic distributed transaction protocol for making multiple databases commit or abort together:</p>
+<div class="mermaid">
+sequenceDiagram
+    Coord->>P1: prepare
+    Coord->>P2: prepare
+    P1-->>Coord: ready
+    P2-->>Coord: ready
+    Coord->>P1: commit
+    Coord->>P2: commit
+</div>
+<p>In phase 1 (prepare), the coordinator asks each participant "can you commit?" Participants do all the work (validate, acquire locks, write to WAL) and respond "yes" or "no." In phase 2 (commit), if all said yes, the coordinator tells everyone to commit. The critical rule: once a participant votes "yes," it must commit if told to — it cannot change its mind.</p>
+<p><strong>Why 2PC is fragile:</strong></p>
+<ul>
+  <li>Coordinator is a single point of failure. If it crashes, the entire distributed transaction hangs.</li>
+  <li>If coordinator crashes between prepare and commit, participants are <strong>blocked</strong> holding locks indefinitely. They voted "yes" and must wait for the coordinator's decision, which may never arrive.</li>
+  <li>Doesn't scale across many DBs. Each additional participant increases the probability of failure and the duration of lock-holding.</li>
+  <li>Cross-DB coordination (XA) has poor real-world ergonomics. Few modern databases support it well, timeouts are hard to configure, and recovery after failure is complex.</li>
+</ul>
+
+        <aside class="notes">The classic distributed transaction protocol for making multiple databases commit or abort together: In phase 1 (prepare), the coordinator asks each participant &quot;can you commit?&quot; Participants do all the work (validate, acquire locks, write to WAL) and respond &quot;yes&quot; or &quot;no.&quot; In phase 2 (commit), if all said yes, the coordinator tells everyone to commit. The critical rule: once a participant votes &quot;yes,&quot; it must commit if told to — it cannot change its mind. Why 2PC is fragile: Coordinator is a single point of failure. If it crashes, the entire distributed transaction hangs. If coordinator crashes between prepare and commit, participants are blocked holding locks indefinitely. They voted &quot;yes&quot; and must wait for the coordinator's decision, which may never arrive. Doesn't scale across many DBs...</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Modern systems avoid 2PC.</strong> Use sagas + outbox + idempotency for cross-service consistency (Week 2 patterns). The insight is that 2PC trades availability for atomicity across services — in a microservices world, eventual consistency with compensating transactions is usually a better trade-off.</blockquote>
+
+        <aside class="notes">Modern systems avoid 2PC. Use sagas + outbox + idempotency for cross-service consistency (Week 2 patterns). The insight is that 2PC trades availability for atomicity across services — in a microservices world, eventual consistency with compensating transactions is usually a better trade-off.</aside>
+      </section>
+
+      <section>
+        <h2>Consensus Algorithms</h2>
+        <p>Algorithms that let nodes agree on a value despite failures (up to a minority). A consensus algorithm works as long as a majority of nodes (e.g., 3 out of 5) are functioning. If a majority fails, the algorithm halts rather than producing an incorrect result.</p>
+<div class="mermaid">
+flowchart LR
+    Paxos --> Multi-Paxos
+    Multi-Paxos --> Raft
+    VSR[Viewstamped<br/>Replication] --> Raft
+    Zab[ZooKeeper<br/>Atomic Broadcast]
+    Raft --- etcd
+    Raft --- Consul
+    Zab --- ZooKeeper
+</div>
+
+        <aside class="notes">Algorithms that let nodes agree on a value despite failures (up to a minority). A consensus algorithm works as long as a majority of nodes (e.g., 3 out of 5) are functioning. If a majority fails, the algorithm halts rather than producing an incorrect result.</aside>
+      </section>
+
+      <section>
+        <h3>Common Properties of Consensus</h3>
+        <p>These four properties define what it means for an algorithm to achieve consensus correctly:</p>
+<ol>
+  <li><strong>Uniform agreement</strong> — no two nodes decide differently. This is the core safety guarantee — the whole point of consensus.</li>
+  <li><strong>Integrity</strong> — no node decides twice. Once a decision is made, it's final.</li>
+  <li><strong>Validity</strong> — the decided value was proposed by some node. The algorithm can't invent values out of thin air.</li>
+  <li><strong>Termination</strong> — every non-crashed node eventually decides. This is the liveness guarantee — the algorithm doesn't get stuck forever.</li>
+</ol>
+
+        <aside class="notes">These four properties define what it means for an algorithm to achieve consensus correctly: Uniform agreement — no two nodes decide differently. This is the core safety guarantee — the whole point of consensus. Integrity — no node decides twice. Once a decision is made, it's final. Validity — the decided value was proposed by some node. The algorithm can't invent values out of thin air. Termination — every non-crashed node eventually decides. This is the liveness guarantee — the algorithm doesn't get stuck forever.</aside>
+      </section>
+
+      <section>
+        <h3>FLP Impossibility</h3>
+        <blockquote>In a fully asynchronous system with even one faulty node, no deterministic algorithm can guarantee termination.</blockquote>
+<p>This 1985 impossibility result (Fischer, Lynch, Paterson) proves that perfect consensus is impossible if you cannot bound message delays. It's a theoretical result, not a practical death sentence.</p>
+<p>Practical consensus algorithms work around this with <strong>randomization</strong> or <strong>timeouts</strong> (which assume bounded delay) — that's why they're "eventually correct." Raft and Paxos use timeouts to trigger leader elections, effectively adding a weak timing assumption that makes the system practical while remaining safe (they may stall but never decide incorrectly).</p>
+
+        <aside class="notes">In a fully asynchronous system with even one faulty node, no deterministic algorithm can guarantee termination. This 1985 impossibility result (Fischer, Lynch, Paterson) proves that perfect consensus is impossible if you cannot bound message delays. It's a theoretical result, not a practical death sentence. Practical consensus algorithms work around this with randomization or timeouts (which assume bounded delay) — that's why they're &quot;eventually correct.&quot; Raft and Paxos use timeouts to trigger leader elections, effectively adding a weak timing assumption that makes the system practical while remaining safe (they may stall but never decide incorrectly).</aside>
+      </section>
+
+      <section>
+        <h2>Real-World Coordination Services</h2>
+        <p>You usually don't implement Paxos/Raft yourself. You use a service that does:</p>
+<table>
+<thead><tr><th>Service</th><th>Algorithm</th><th>Common use</th></tr></thead>
+<tbody>
+<tr><td><strong>etcd</strong></td><td>Raft</td><td>Kubernetes control plane — stores cluster state, schedules workloads</td></tr>
+<tr><td><strong>Consul</strong></td><td>Raft</td><td>Service discovery, distributed KV store, health checking</td></tr>
+<tr><td><strong>ZooKeeper</strong></td><td>Zab</td><td>Hadoop, Kafka (older versions), HBase coordination</td></tr>
+<tr><td><strong>Spanner</strong></td><td>Paxos + TrueTime</td><td>Google's globally distributed DB with external consistency</td></tr>
+</tbody></table>
+<p>These services give you <strong>linearizable</strong> primitives: locks, leader election, configuration, membership. You pay the latency cost of consensus once (in the coordination service) and build everything else on top of those guarantees.</p>
+
+        <aside class="notes">You usually don't implement Paxos/Raft yourself. You use a service that does: These services give you linearizable primitives: locks, leader election, configuration, membership. You pay the latency cost of consensus once (in the coordination service) and build everything else on top of those guarantees.</aside>
+      </section>
+
+      <section>
+        <h2>When to Reach for Consensus</h2>
+        <div class="mermaid">
+flowchart TD
+    Q1{Need uniqueness or<br/>strong ordering?}
+    Q1 -- yes --> C[Use consensus]
+    Q1 -- no --> Q2{Need causal order?}
+    Q2 -- yes --> Cz[Vector clocks / causal store]
+    Q2 -- no --> Ev[Eventual consistency suffices]
+</div>
+<blockquote>Consensus is <strong>expensive</strong>. Use it where required (leader election, locks, config); use weaker models everywhere else. The design pattern is to isolate the parts of your system that truly need consensus (usually a small coordination layer) and let everything else operate with cheaper consistency models.</blockquote>
+
+        <aside class="notes">Consensus is expensive. Use it where required (leader election, locks, config); use weaker models everywhere else. The design pattern is to isolate the parts of your system that truly need consensus (usually a small coordination layer) and let everything else operate with cheaper consistency models.</aside>
+      </section>
+
+      <section>
+        <h2>Practical Cheatsheet for Architects</h2>
+        <p>This table maps common architectural decisions to the appropriate consistency model. The key insight: most operations in a typical system do NOT need consensus.</p>
+<table>
+<thead><tr><th>Decision</th><th>Default</th></tr></thead>
+<tbody>
+<tr><td>User comment ordering</td><td>Causal (per partition)</td></tr>
+<tr><td>Account balance reads</td><td>Linearizable on the owning service</td></tr>
+<tr><td>Leader election</td><td>Consensus (etcd/ZK)</td></tr>
+<tr><td>Cache</td><td>Eventual</td></tr>
+<tr><td>Inventory reservation</td><td>Conditional update + saga</td></tr>
+<tr><td>Username uniqueness</td><td>Linearizable</td></tr>
+<tr><td>Audit log</td><td>Append-only, no consensus needed</td></tr>
+</tbody></table>
+
+        <aside class="notes">This table maps common architectural decisions to the appropriate consistency model. The key insight: most operations in a typical system do NOT need consensus.</aside>
+      </section>
+
+      <section>
+        <h2>Lamport Timestamps (in 30 seconds)</h2>
+        <p>A small algorithm that gives a total order across distributed events:</p>
+<pre><code class="">on local event:    counter++
+on send:           counter++; piggyback counter
+on receive(c):     counter = max(counter, c) + 1</code></pre>
+<p>The rule is simple: every event gets a number, and whenever you learn about a higher number from another node, you jump your counter past it. This guarantees that if event A causally precedes event B, then A's timestamp is smaller than B's.</p>
+<p>Provides total order; doesn't capture concurrency. Use <strong>vector clocks</strong> if you need to detect concurrent updates (e.g., for conflict resolution). Lamport timestamps cannot tell you whether two events are causally related or merely concurrent — vector clocks can, at the cost of O(n) space per event (where n is the number of nodes).</p>
+
+        <aside class="notes">A small algorithm that gives a total order across distributed events: The rule is simple: every event gets a number, and whenever you learn about a higher number from another node, you jump your counter past it. This guarantees that if event A causally precedes event B, then A's timestamp is smaller than B's. Provides total order; doesn't capture concurrency. Use vector clocks if you need to detect concurrent updates (e.g., for conflict resolution). Lamport timestamps cannot tell you whether two events are causally related or merely concurrent — vector clocks can, at the cost of O(n) space per event (where n is the number of nodes).</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/04-consistency-consensus-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

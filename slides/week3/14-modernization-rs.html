@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>14 - The Modernization Rs (7Rs of Migration)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>14 - The Modernization Rs (7Rs of Migration)</h1>
+        
+        <aside class="notes">This lesson covers: 14 - The Modernization Rs (7Rs of Migration). Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Sources:</strong> AWS Migration & Modernization Blog, <em>The 7 Rs Explained</em>; Gartner, <em>5 Rs of Rationalization</em></blockquote>
+
+        <aside class="notes">Sources: AWS Migration &amp; Modernization Blog, The 7 Rs Explained; Gartner, 5 Rs of Rationalization</aside>
+      </section>
+
+      <section>
+        <h2>The Evolution of the Rs</h2>
+        <p>The Rs framework evolved over time as cloud migration matured from a niche practice to an industry-standard methodology. Gartner established the initial vocabulary; AWS expanded it based on real-world customer migrations involving hundreds of thousands of applications.</p>
+<div class="mermaid">
+flowchart LR
+    G5[Gartner 5Rs<br/>2011] --> A6[AWS 6Rs<br/>2016]
+    A6 --> A7[AWS 7Rs<br/>2020]
+</div>
+<table>
+<thead><tr><th>Framework</th><th>The Rs</th></tr></thead>
+<tbody>
+<tr><td><strong>Gartner 5Rs</strong></td><td>Rehost, Refactor, Revise, Rebuild, Replace</td></tr>
+<tr><td><strong>AWS 6Rs</strong></td><td>Rehost, Replatform, Repurchase, Refactor, Retire, Retain</td></tr>
+<tr><td><strong>AWS 7Rs</strong></td><td>Retire, Retain, Rehost, Relocate, Repurchase, Replatform, Refactor/Re-architect</td></tr>
+</tbody></table>
+<p>The 7Rs represent the full spectrum of options when deciding what to do with each application in a portfolio. The value is not in the labels themselves but in forcing a deliberate decision for every application rather than applying a single strategy to everything.</p>
+
+        <aside class="notes">The Rs framework evolved over time as cloud migration matured from a niche practice to an industry-standard methodology. Gartner established the initial vocabulary; AWS expanded it based on real-world customer migrations involving hundreds of thousands of applications. The 7Rs represent the full spectrum of options when deciding what to do with each application in a portfolio. The value is not in the labels themselves but in forcing a deliberate decision for every application rather than applying a single strategy to everything.</aside>
+      </section>
+
+      <section>
+        <h3>1. Retire</h3>
+        <p><strong>Shut it down.</strong> The application is no longer needed. This is often the easiest win in a migration — you discover applications that serve no users, have been superseded by another system, or exist only because nobody remembered to turn them off.</p>
+<ul>
+  <li>Identified during portfolio discovery — often 10-20% of apps can be retired. This number surprises most organizations, which means they have been paying licensing and hosting costs for unused software.</li>
+  <li>Reduces attack surface, licensing costs, and operational burden.</li>
+  <li>Requires validation that no other system depends on it. Check monitoring for incoming traffic, review network connections, and confirm with business stakeholders.</li>
+</ul>
+
+        <aside class="notes">Shut it down. The application is no longer needed. This is often the easiest win in a migration — you discover applications that serve no users, have been superseded by another system, or exist only because nobody remembered to turn them off. Identified during portfolio discovery — often 10-20% of apps can be retired. This number surprises most organizations, which means they have been paying licensing and hosting costs for unused software. Reduces attack surface, licensing costs, and operational burden. Requires validation that no other system depends on it. Check monitoring for incoming traffic, review network connections, and confirm with business stakeholders.</aside>
+      </section>
+
+      <section>
+        <h3>2. Retain (Revisit)</h3>
+        <p><strong>Keep as-is</strong> — not worth migrating now. This is not a permanent decision; it is a "not yet" decision. The application stays where it is, and you revisit the decision in a future planning cycle.</p>
+<ul>
+  <li>Recently upgraded, tightly regulated, or end-of-life soon. An application that was just upgraded to a new version does not benefit from another disruption. An application with pending decommission does not justify migration investment.</li>
+  <li>"Park it" decision — revisit in 6-12 months.</li>
+  <li>May require on-premises infrastructure to remain. This means your data center does not go to zero — plan for a tail of retained applications.</li>
+</ul>
+
+        <aside class="notes">Keep as-is — not worth migrating now. This is not a permanent decision; it is a &quot;not yet&quot; decision. The application stays where it is, and you revisit the decision in a future planning cycle. Recently upgraded, tightly regulated, or end-of-life soon. An application that was just upgraded to a new version does not benefit from another disruption. An application with pending decommission does not justify migration investment. &quot;Park it&quot; decision — revisit in 6-12 months. May require on-premises infrastructure to remain. This means your data center does not go to zero — plan for a tail of retained applications.</aside>
+      </section>
+
+      <section>
+        <h3>3. Rehost (Lift-and-Shift)</h3>
+        <p><strong>Move to cloud IaaS</strong> without code changes. Take the application as-is — same OS, same runtime, same configuration — and run it on cloud virtual machines instead of physical servers.</p>
+<ul>
+  <li>VM → EC2, on-prem storage → EBS/S3.</li>
+  <li>Fastest migration path; automation tools available (AWS MGN, Azure Migrate). These tools can replicate running VMs to the cloud with minimal downtime.</li>
+  <li>No cloud-native benefits yet, but gets you off on-prem hardware. You still pay for always-on VMs, but you gain hardware refresh elimination, geographic flexibility, and a foundation for future optimization.</li>
+  <li>Often a stepping stone to further modernization. Once rehosted, you can replatform or refactor at your own pace without data center contract deadlines forcing the timeline.</li>
+</ul>
+
+        <aside class="notes">Move to cloud IaaS without code changes. Take the application as-is — same OS, same runtime, same configuration — and run it on cloud virtual machines instead of physical servers. VM → EC2, on-prem storage → EBS/S3. Fastest migration path; automation tools available (AWS MGN, Azure Migrate). These tools can replicate running VMs to the cloud with minimal downtime. No cloud-native benefits yet, but gets you off on-prem hardware. You still pay for always-on VMs, but you gain hardware refresh elimination, geographic flexibility, and a foundation for future optimization. Often a stepping stone to further modernization. Once rehosted, you can replatform or refactor at your own pace without data center contract deadlines forcing the timeline.</aside>
+      </section>
+
+      <section>
+        <h3>4. Relocate (Lift-and-Shift at Infrastructure Level)</h3>
+        <p><strong>Move to containers or cloud VMs</strong> without code changes. This is even less intrusive than rehost — you move the entire infrastructure platform (like VMware or Kubernetes) to the cloud.</p>
+<ul>
+  <li>VMware on-prem → VMware Cloud on AWS.</li>
+  <li>Kubernetes on-prem → EKS/AKS.</li>
+  <li>Even less change than rehost — infrastructure-level migration. Your applications do not know they moved; the platform underneath them changed transparently.</li>
+  <li>Maintains existing operational model. Teams keep using the same tools, runbooks, and processes.</li>
+</ul>
+
+        <aside class="notes">Move to containers or cloud VMs without code changes. This is even less intrusive than rehost — you move the entire infrastructure platform (like VMware or Kubernetes) to the cloud. VMware on-prem → VMware Cloud on AWS. Kubernetes on-prem → EKS/AKS. Even less change than rehost — infrastructure-level migration. Your applications do not know they moved; the platform underneath them changed transparently. Maintains existing operational model. Teams keep using the same tools, runbooks, and processes.</aside>
+      </section>
+
+      <section>
+        <h3>5. Repurchase (Drop-and-Shop)</h3>
+        <p><strong>Replace with SaaS or COTS.</strong> Stop running custom software for a capability that a vendor does better, cheaper, and with dedicated support.</p>
+<ul>
+  <li>Custom CRM → Salesforce.</li>
+  <li>Custom HR system → Workday.</li>
+  <li>Custom email → M365.</li>
+  <li>Trade customization for reduced maintenance burden. You lose the ability to change anything, but you also lose the obligation to maintain, patch, and scale it.</li>
+  <li>Requires data migration and process change. Users must learn a new system; integrations must be rebuilt against the vendor's API.</li>
+</ul>
+<p>This R maps directly to the DDD concept of Generic Subdomains — capabilities that do not differentiate your business should be purchased, not built.</p>
+
+        <aside class="notes">Replace with SaaS or COTS. Stop running custom software for a capability that a vendor does better, cheaper, and with dedicated support. Custom CRM → Salesforce. Custom HR system → Workday. Custom email → M365. Trade customization for reduced maintenance burden. You lose the ability to change anything, but you also lose the obligation to maintain, patch, and scale it. Requires data migration and process change. Users must learn a new system; integrations must be rebuilt against the vendor's API. This R maps directly to the DDD concept of Generic Subdomains — capabilities that do not differentiate your business should be purchased, not built.</aside>
+      </section>
+
+      <section>
+        <h3>6. Replatform (Lift-Tinker-Shift)</h3>
+        <p><strong>Minor optimizations</strong> during migration — no architecture change. You keep the application code essentially the same but swap out one or two infrastructure components for managed cloud equivalents.</p>
+<ul>
+  <li>Swap database from self-managed MySQL → RDS. You stop managing backups, patching, and replication; AWS does it for you.</li>
+  <li>Move from IIS on EC2 → Elastic Beanstalk.</li>
+  <li>Add managed caching (ElastiCache) or managed messaging (SQS).</li>
+  <li>Low effort, meaningful operational improvement. You reduce operational toil without taking on the risk of architectural change.</li>
+</ul>
+
+        <aside class="notes">Minor optimizations during migration — no architecture change. You keep the application code essentially the same but swap out one or two infrastructure components for managed cloud equivalents. Swap database from self-managed MySQL → RDS. You stop managing backups, patching, and replication; AWS does it for you. Move from IIS on EC2 → Elastic Beanstalk. Add managed caching (ElastiCache) or managed messaging (SQS). Low effort, meaningful operational improvement. You reduce operational toil without taking on the risk of architectural change.</aside>
+      </section>
+
+      <section>
+        <h3>7. Refactor / Re-architect</h3>
+        <p><strong>Rethink with cloud-native patterns.</strong> This is the most transformative R — you fundamentally redesign the application to exploit cloud capabilities. It is also the most expensive and risky, which is why it should be reserved for applications where the payoff justifies the investment.</p>
+<ul>
+  <li>Decompose monolith into microservices.</li>
+  <li>Move to serverless (Lambda, Step Functions).</li>
+  <li>Adopt event-driven architecture.</li>
+  <li>Implement CQRS, domain events, container orchestration.</li>
+  <li>Highest effort but highest long-term value for core domain systems. This is where all the patterns from earlier in this week (strangler fig, ACL, bounded contexts) come into play.</li>
+</ul>
+
+        <aside class="notes">Rethink with cloud-native patterns. This is the most transformative R — you fundamentally redesign the application to exploit cloud capabilities. It is also the most expensive and risky, which is why it should be reserved for applications where the payoff justifies the investment. Decompose monolith into microservices. Move to serverless (Lambda, Step Functions). Adopt event-driven architecture. Implement CQRS, domain events, container orchestration. Highest effort but highest long-term value for core domain systems. This is where all the patterns from earlier in this week (strangler fig, ACL, bounded contexts) come into play.</aside>
+      </section>
+
+      <section>
+        <h2>Decision Matrix</h2>
+        <p>This matrix helps you make the classification decision for each application. The "When to Choose" column provides the key signal for each R:</p>
+<table>
+<thead><tr><th>R</th><th>Effort</th><th>Risk</th><th>Value</th><th>When to Choose</th></tr></thead>
+<tbody>
+<tr><td><strong>Retire</strong></td><td>Minimal</td><td>Low</td><td>Immediate cost savings</td><td>App has no users or is redundant</td></tr>
+<tr><td><strong>Retain</strong></td><td>None</td><td>None</td><td>Status quo</td><td>Compliance constraints, recent investment, end-of-life</td></tr>
+<tr><td><strong>Rehost</strong></td><td>Low</td><td>Low</td><td>Quick cloud entry</td><td>Need to exit data center fast; optimize later</td></tr>
+<tr><td><strong>Relocate</strong></td><td>Low</td><td>Low</td><td>Infrastructure modernization</td><td>VMware/container workloads, no code access</td></tr>
+<tr><td><strong>Repurchase</strong></td><td>Medium</td><td>Medium</td><td>Reduced ops burden</td><td>Generic capability, SaaS does it better</td></tr>
+<tr><td><strong>Replatform</strong></td><td>Medium</td><td>Low-Medium</td><td>Operational improvement</td><td>Easy wins available (managed DB, managed cache)</td></tr>
+<tr><td><strong>Refactor</strong></td><td>High</td><td>Medium-High</td><td>Maximum cloud-native value</td><td>Core domain, competitive advantage, scale requirements</td></tr>
+</tbody></table>
+
+        <aside class="notes">This matrix helps you make the classification decision for each application. The &quot;When to Choose&quot; column provides the key signal for each R:</aside>
+      </section>
+
+      <section>
+        <h2>The Assessment Workflow</h2>
+        <p>This is the operational process for classifying an entire portfolio. Enterprises typically run this as a structured program over 4-8 weeks, involving architecture, operations, and business stakeholders.</p>
+<div class="mermaid">
+flowchart TD
+    Inventory[1. Inventory<br/>Discover all applications] --> Classify[2. Classify<br/>Assign an R to each app]
+    Classify --> Prioritize[3. Prioritize<br/>Wave planning by risk/value]
+    Prioritize --> Execute[4. Execute<br/>Migrate in waves]
+    Execute --> Optimize[5. Optimize<br/>Post-migration improvements]
+</div>
+
+        <aside class="notes">This is the operational process for classifying an entire portfolio. Enterprises typically run this as a structured program over 4-8 weeks, involving architecture, operations, and business stakeholders.</aside>
+      </section>
+
+      <section>
+        <h3>Step Details</h3>
+        <table>
+<thead><tr><th>Step</th><th>Activities</th></tr></thead>
+<tbody>
+<tr><td><strong>Inventory</strong></td><td>Catalog all apps, owners, dependencies, tech stack, business criticality. This is often harder than expected — most enterprises do not have a complete application catalog.</td></tr>
+<tr><td><strong>Classify</strong></td><td>For each app: what R fits? Use decision criteria above. Involve both technical staff (who understand constraints) and business staff (who understand value).</td></tr>
+<tr><td><strong>Prioritize</strong></td><td>Group into waves; start with low-risk rehost/retire; save refactors for later waves. Early waves build organizational capability and confidence.</td></tr>
+<tr><td><strong>Execute</strong></td><td>Apply the chosen R per wave; use strangler fig for refactors. Each wave should be 6-12 weeks to maintain momentum.</td></tr>
+<tr><td><strong>Optimize</strong></td><td>After migration: right-size, add auto-scaling, improve observability. Cloud cost optimization alone typically yields 20-40% savings post-migration.</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: The Assessment Workflow - Step Details</aside>
+      </section>
+
+      <section>
+        <h2>Presenting a Portfolio-Level Strategy</h2>
+        <p>Most enterprises have 200-2000 applications. A typical portfolio distribution:</p>
+<div class="mermaid">
+pie title Typical Portfolio Distribution
+    "Retire" : 15
+    "Retain" : 10
+    "Rehost" : 30
+    "Relocate" : 5
+    "Repurchase" : 15
+    "Replatform" : 15
+    "Refactor" : 10
+</div>
+<p>The key insight: <strong>most apps get rehosted or retired</strong>. Only the core domain applications justify the cost of refactoring. This distribution is counterintuitive to engineers who want to refactor everything, but it reflects the economic reality that most applications are not competitive differentiators and do not justify deep investment.</p>
+
+        <aside class="notes">Most enterprises have 200-2000 applications. A typical portfolio distribution: The key insight: most apps get rehosted or retired. Only the core domain applications justify the cost of refactoring. This distribution is counterintuitive to engineers who want to refactor everything, but it reflects the economic reality that most applications are not competitive differentiators and do not justify deep investment.</aside>
+      </section>
+
+      <section>
+        <h3>Communication Framework</h3>
+        <p>Different audiences need different messages. Tailoring the communication prevents the common failure mode where executives think you are proposing to refactor everything (expensive and scary) or engineers think you are just doing lift-and-shift (boring and non-transformative):</p>
+<table>
+<thead><tr><th>Audience</th><th>Message</th></tr></thead>
+<tbody>
+<tr><td><strong>Executive</strong></td><td>"We'll move 70% of apps in 12 months (rehost + retire), achieving 40% infra cost reduction"</td></tr>
+<tr><td><strong>Architecture</strong></td><td>"Core domain apps (10%) get refactored over 18 months using strangler fig and ACL patterns"</td></tr>
+<tr><td><strong>Operations</strong></td><td>"Wave 1 is 50 rehost apps with automation tooling; your runbooks adapt incrementally"</td></tr>
+</tbody></table>
+
+        <aside class="notes">Different audiences need different messages. Tailoring the communication prevents the common failure mode where executives think you are proposing to refactor everything (expensive and scary) or engineers think you are just doing lift-and-shift (boring and non-transformative):</aside>
+      </section>
+
+      <section>
+        <h2>Relationship to Other Week 3 Patterns</h2>
+        <p>This table connects the 7Rs framework to the tactical patterns studied earlier. The R tells you <em>what</em> to do; the pattern tells you <em>how</em> to do it:</p>
+<table>
+<thead><tr><th>Pattern</th><th>Which R?</th><th>How?</th></tr></thead>
+<tbody>
+<tr><td><strong>Strangler Fig</strong></td><td>Refactor / Re-architect</td><td>Incremental extraction of bounded contexts from monolith</td></tr>
+<tr><td><strong>Anti-Corruption Layer</strong></td><td>Refactor + Replatform</td><td>Enables gradual transition; protects new from old during coexistence</td></tr>
+<tr><td><strong>Event Storming</strong></td><td>Refactor (discovery phase)</td><td>Discovers the domain model before you decide how to decompose</td></tr>
+<tr><td><strong>Bounded Context Canvas</strong></td><td>Refactor (planning phase)</td><td>Documents each context's boundaries and communication before extraction</td></tr>
+</tbody></table>
+
+        <aside class="notes">This table connects the 7Rs framework to the tactical patterns studied earlier. The R tells you what to do; the pattern tells you how to do it:</aside>
+      </section>
+
+      <section>
+        <h2>Why a Mix of Rs</h2>
+        <p>No enterprise uses a single R for everything. The portfolio strategy is a deliberate mix driven by different pressures on different applications:</p>
+<ul>
+  <li><strong>Cost pressure</strong> → Retire + Rehost (fast wins). Data center exit deadlines force rapid movement; these Rs are the fastest.</li>
+  <li><strong>Competitive advantage</strong> → Refactor core domain. Your differentiating capabilities need cloud-native architecture to evolve quickly.</li>
+  <li><strong>Commodity functions</strong> → Repurchase with SaaS. Stop maintaining what vendors do better.</li>
+  <li><strong>Compliance constraints</strong> → Retain until regulation allows. Some applications cannot move until regulatory approval is obtained.</li>
+  <li><strong>Quick operational wins</strong> → Replatform (managed services). Swap self-managed infrastructure for managed equivalents to reduce toil.</li>
+</ul>
+<p>The portfolio strategy is a <strong>heat map</strong>, not a single decision. Each application gets its own R based on business value, technical debt, and strategic importance. The strategy document shows the full map: "here is what we do with each application, and here is why."</p>
+
+        <aside class="notes">No enterprise uses a single R for everything. The portfolio strategy is a deliberate mix driven by different pressures on different applications: Cost pressure → Retire + Rehost (fast wins). Data center exit deadlines force rapid movement; these Rs are the fastest. Competitive advantage → Refactor core domain. Your differentiating capabilities need cloud-native architecture to evolve quickly. Commodity functions → Repurchase with SaaS. Stop maintaining what vendors do better. Compliance constraints → Retain until regulation allows. Some applications cannot move until regulatory approval is obtained. Quick operational wins → Replatform (managed services). Swap self-managed infrastructure for managed equivalents to reduce toil. The portfolio strategy is a heat map, not a single decision. Eac...</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>The 7Rs provide a <strong>complete decision framework</strong> for what to do with every application in a portfolio</li>
+  <li>Most apps get rehosted or retired — only core domain justifies refactoring</li>
+  <li>The Rs are not mutually exclusive over time: rehost now, replatform next quarter, refactor next year</li>
+  <li>Assessment workflow: Inventory → Classify → Prioritize → Execute → Optimize</li>
+  <li>Strangler fig is the primary execution pattern for the Refactor R</li>
+  <li>ACL enables coexistence between migrated and unmigrated applications</li>
+  <li>Present the strategy as waves: fast wins first (retire/rehost), high-value refactors last</li>
+  <li>A portfolio-level view prevents the "rewrite everything" trap that kills modernization programs</li>
+</ul>
+
+        <aside class="notes">The 7Rs provide a complete decision framework for what to do with every application in a portfolio Most apps get rehosted or retired — only core domain justifies refactoring The Rs are not mutually exclusive over time: rehost now, replatform next quarter, refactor next year Assessment workflow: Inventory → Classify → Prioritize → Execute → Optimize Strangler fig is the primary execution pattern for the Refactor R ACL enables coexistence between migrated and unmigrated applications Present the strategy as waves: fast wins first (retire/rehost), high-value refactors last A portfolio-level view prevents the &quot;rewrite everything&quot; trap that kills modernization programs</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/14-modernization-rs-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>17 - Coupling &amp; Architectural Decomposition (Hard Parts)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>17 - Coupling &amp; Architectural Decomposition (Hard Parts)</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Software Architecture: The Hard Parts</em>, Ch. 1–3</p>
+        <aside class="notes">This lesson covers: 17 - Coupling &amp; Architectural Decomposition (Hard Parts). Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Software Architecture: The Hard Parts</em>, Ch. 1–3</blockquote>
+
+        <aside class="notes">Source: Software Architecture: The Hard Parts, Ch. 1–3</aside>
+      </section>
+
+      <section>
+        <h2>Why &quot;Hard Parts&quot;</h2>
+        <p>The first book taught vocabulary; this one teaches <strong>trade-off analysis on the questions that actually break designs.</strong> Three foundational ideas open the book:</p>
+<ol>
+  <li><strong>There are no best practices in architecture.</strong> Patterns aren't recipes; they're trade-off shapes. A "best practice" implies one right answer, but architecture decisions always involve giving something up. The same pattern that saves one team will sink another operating under different constraints.</li>
+  <li><strong>Architecture is a series of small, hard trade-offs.</strong> Speed vs scale. Coupling vs cohesion. Synchronous vs asynchronous. Every decision forecloses options and opens others. The architect's job is to make these trade-offs consciously and document them.</li>
+  <li><strong>The "hard parts" are mostly about distributed-system decisions.</strong> Once you cross the network, every decision gets harder. In a monolith, a method call is reliable, fast, and transactional. Across the network, calls can fail, lag, partially succeed, or timeout — and you must handle every case.</li>
+</ol>
+<div class="mermaid">
+flowchart LR
+    Q[Question] --> M[Identify dimensions]
+    M --> T[Map trade-offs]
+    T --> D[Pick + write ADR]
+</div>
+<p>This three-step process — identify the dimensions of the decision, map the trade-offs for each option, then pick and record — is the book's core methodology. Every chapter applies this pattern to a different class of hard decision.</p>
+
+        <aside class="notes">The first book taught vocabulary; this one teaches trade-off analysis on the questions that actually break designs. Three foundational ideas open the book: There are no best practices in architecture. Patterns aren't recipes; they're trade-off shapes. A &quot;best practice&quot; implies one right answer, but architecture decisions always involve giving something up. The same pattern that saves one team will sink another operating under different constraints. Architecture is a series of small, hard trade-offs. Speed vs scale. Coupling vs cohesion. Synchronous vs asynchronous. Every decision forecloses options and opens others. The architect's job is to make these trade-offs consciously and document them. The &quot;hard parts&quot; are mostly about distributed-system decisions. Once you cross the network, every...</aside>
+      </section>
+
+      <section>
+        <h2>The Two Coupling Dimensions</h2>
+        <p>Coupling is not one thing — it comes in two fundamentally different flavors. Understanding both is essential because they require different remedies and have different costs.</p>
+
+        <aside class="notes">Coupling is not one thing — it comes in two fundamentally different flavors. Understanding both is essential because they require different remedies and have different costs.</aside>
+      </section>
+
+      <section>
+        <h3>Static Coupling</h3>
+        <p>What's "wired together" at design / compile time. Visible in the code & deployment graph.</p>
+<p>Static coupling means Service A literally imports, references, or depends on something from Service B. You can see it by examining the source code without running anything. It constrains what you can deploy independently — if A uses B's SDK, updating B's SDK forces A to recompile.</p>
+<div class="mermaid">
+flowchart LR
+    A[Service A] -- imports SDK --> B[Service B SDK]
+    A -- depends on --> Lib[Shared library]
+    A -- compiled against --> Schema[Shared schema]
+</div>
+<p><strong>Measure:</strong> static analysis. Afferent / efferent coupling between services. Afferent = how many things depend on me (I'm depended upon). Efferent = how many things I depend on (I reach out). High afferent means you're a critical shared component. High efferent means you're a "god service" that knows too much.</p>
+
+        <aside class="notes">What's &quot;wired together&quot; at design / compile time. Visible in the code &amp; deployment graph. Static coupling means Service A literally imports, references, or depends on something from Service B. You can see it by examining the source code without running anything. It constrains what you can deploy independently — if A uses B's SDK, updating B's SDK forces A to recompile. Measure: static analysis. Afferent / efferent coupling between services. Afferent = how many things depend on me (I'm depended upon). Efferent = how many things I depend on (I reach out). High afferent means you're a critical shared component. High efferent means you're a &quot;god service&quot; that knows too much.</aside>
+      </section>
+
+      <section>
+        <h3>Dynamic Coupling</h3>
+        <p>How services interact at runtime. The interaction's <em>shape</em>: synchronous vs async, orchestrated vs choreographed, atomic vs eventual.</p>
+<p>Dynamic coupling is invisible in code analysis — you only see it when the system runs. Service A might look independent in the source code, but at runtime it makes a synchronous HTTP call to Service B and blocks until it responds. That's tight dynamic coupling even if the static coupling is low.</p>
+<div class="mermaid">
+flowchart LR
+    A[Service A] -- "sync HTTP call" --> B[Service B]
+    A -- "async event" --> C[Service C]
+</div>
+<p><strong>Three dynamic-coupling axes:</strong></p>
+<table>
+<thead><tr><th>Axis</th><th>Options</th></tr></thead>
+<tbody>
+<tr><td><strong>Communication</strong></td><td>Synchronous (call) ↔ Asynchronous (event). Sync means the caller waits; async means the caller moves on.</td></tr>
+<tr><td><strong>Consistency</strong></td><td>Atomic (all-or-nothing) ↔ Eventual (converges over time). Atomic requires coordination; eventual allows independence.</td></tr>
+<tr><td><strong>Coordination</strong></td><td>Orchestrated (central) ↔ Choreographed (peer). Orchestrated uses a conductor; choreographed uses events with no central controller.</td></tr>
+</tbody></table>
+
+        <aside class="notes">How services interact at runtime. The interaction's shape: synchronous vs async, orchestrated vs choreographed, atomic vs eventual. Dynamic coupling is invisible in code analysis — you only see it when the system runs. Service A might look independent in the source code, but at runtime it makes a synchronous HTTP call to Service B and blocks until it responds. That's tight dynamic coupling even if the static coupling is low. Three dynamic-coupling axes:</aside>
+      </section>
+
+      <section>
+        <h3>Dynamic Coupling (cont.)</h3>
+        <blockquote><strong>Eight combinations.</strong> The book argues that only some are coherent and useful — the rest are anti-patterns or compromises in disguise. For example, synchronous + eventual + choreographed is incoherent: if you're calling synchronously, you're already blocking for a response, so eventual consistency adds confusion without benefit.</blockquote>
+
+        <aside class="notes">Eight combinations. The book argues that only some are coherent and useful — the rest are anti-patterns or compromises in disguise. For example, synchronous + eventual + choreographed is incoherent: if you're calling synchronously, you're already blocking for a response, so eventual consistency adds confusion without benefit.</aside>
+      </section>
+
+      <section>
+        <h2>Architecture Modularity</h2>
+        <p>A new system is "well-modularized" if you can change one piece without coordinating with another. This is the ultimate goal of all decomposition — independent changeability. Three forces drive <em>re-modularization</em> (i.e., breaking apart a monolith):</p>
+<div class="mermaid">
+flowchart LR
+    M[Monolith] --> Drivers
+    Drivers --> D1[Maintainability<br/>change is too painful]
+    Drivers --> D2[Testability<br/>tests too slow / brittle]
+    Drivers --> D3[Deployability<br/>deploy is too risky / slow]
+    Drivers --> D4[Scalability<br/>can't scale unequal parts]
+    Drivers --> D5[Availability<br/>one bug crashes everything]
+    Drivers --> D6[Fault tolerance<br/>everything goes when one fails]
+</div>
+<p>These are also the <strong>business cases</strong> you need to argue for re-architecting. "We want microservices" is not a business case. "Deploys take 4 hours and require a full-team coordination meeting" is. "A bug in the reporting module brought down the order pipeline for 2 hours" is. Always connect the architectural change to a measurable business pain.</p>
+
+        <aside class="notes">A new system is &quot;well-modularized&quot; if you can change one piece without coordinating with another. This is the ultimate goal of all decomposition — independent changeability. Three forces drive re-modularization (i.e., breaking apart a monolith): These are also the business cases you need to argue for re-architecting. &quot;We want microservices&quot; is not a business case. &quot;Deploys take 4 hours and require a full-team coordination meeting&quot; is. &quot;A bug in the reporting module brought down the order pipeline for 2 hours&quot; is. Always connect the architectural change to a measurable business pain.</aside>
+      </section>
+
+      <section>
+        <h2>Decomposition Strategies</h2>
+        <p>Two top-level approaches to breaking a monolith apart. Neither is universally better — the choice depends on the state of the existing codebase.</p>
+
+        <aside class="notes">Two top-level approaches to breaking a monolith apart. Neither is universally better — the choice depends on the state of the existing codebase.</aside>
+      </section>
+
+      <section>
+        <h3>1. Component-Based Decomposition</h3>
+        <p>Identify components (logical groupings of related classes), then iteratively pull them into services. This is the surgical approach: you analyze the existing structure, clean it up, then extract pieces one at a time while the system keeps running.</p>
+<div class="mermaid">
+flowchart TD
+    A[Monolith with rough class boundaries]
+    A --> B[Identify components]
+    B --> C[Right-size & flatten components]
+    C --> D[Identify component domains]
+    D --> E[Extract domain services]
+</div>
+<p>✅ Works well when the codebase has at least <em>some</em> logical structure. If packages/namespaces already roughly correspond to business capabilities, you have a head start. ✅ Incremental — system stays running. You extract one service at a time, validate it works, then move to the next. No big-bang cutover. ✅ Less risky. At each step, you can stop and ship what you have.</p>
+
+        <aside class="notes">Identify components (logical groupings of related classes), then iteratively pull them into services. This is the surgical approach: you analyze the existing structure, clean it up, then extract pieces one at a time while the system keeps running. ✅ Works well when the codebase has at least some logical structure. If packages/namespaces already roughly correspond to business capabilities, you have a head start. ✅ Incremental — system stays running. You extract one service at a time, validate it works, then move to the next. No big-bang cutover. ✅ Less risky. At each step, you can stop and ship what you have.</aside>
+      </section>
+
+      <section>
+        <h3>2. Tactical Forking</h3>
+        <p>Clone the entire codebase. In each clone, <strong>delete what isn't needed</strong> until each clone implements just one service. Merge as you go.</p>
+<p>This sounds counterintuitive — why copy everything? — but it's effective when code is so entangled that you can't identify clean boundaries. Instead of trying to untangle, you duplicate and then pare down. Each fork starts as a working system (because it's a full copy), so you can incrementally remove code and verify nothing breaks.</p>
+<div class="mermaid">
+flowchart LR
+    M[Monolith] --> F1[Fork 1<br/>delete everything not Order]
+    M --> F2[Fork 2<br/>delete everything not Customer]
+    M --> F3[Fork 3<br/>delete everything not Catalog]
+</div>
+<p>✅ Useful when the monolith is <em>highly entangled</em> and component boundaries are unclear. When classes cross-reference each other in unpredictable ways and static analysis shows a "big ball of mud." ✅ Faster initial slicing. You get running services quickly because each fork already works. ❌ Significant duplication during transition. Until you clean up each fork, you have N copies of the full codebase. ❌ Each fork starts as a full monolith — must trim aggressively. The work shifts from extraction to deletion, which requires its own discipline.</p>
+
+        <aside class="notes">Clone the entire codebase. In each clone, delete what isn't needed until each clone implements just one service. Merge as you go. This sounds counterintuitive — why copy everything? — but it's effective when code is so entangled that you can't identify clean boundaries. Instead of trying to untangle, you duplicate and then pare down. Each fork starts as a working system (because it's a full copy), so you can incrementally remove code and verify nothing breaks. ✅ Useful when the monolith is highly entangled and component boundaries are unclear. When classes cross-reference each other in unpredictable ways and static analysis shows a &quot;big ball of mud.&quot; ✅ Faster initial slicing. You get running services quickly because each fork already works. ❌ Significant duplication during transition. Unti...</aside>
+      </section>
+
+      <section>
+        <h2>Picking a Decomposition Strategy</h2>
+        <div class="mermaid">
+flowchart TD
+    Q1{Code is mostly<br/>untangled?}
+    Q1 -- yes --> A[Component-based]
+    Q1 -- no --> Q2{Can we afford temporary<br/>duplication?}
+    Q2 -- yes --> B[Tactical forking]
+    Q2 -- no --> C[Re-modularize first<br/>as a monolith,<br/>then decompose]
+</div>
+<p>Most legacy modernization programs benefit from <strong>component-based</strong> decomposition once a <em>re-modularization</em> pass has been done first. Tactical forking is for unusual cases. The third option — re-modularize first — means you clean up the monolith's internal structure (fix package boundaries, break cycles, enforce layering) <em>before</em> attempting to extract services. This is often the most cost-effective first step because it de-risks the eventual extraction.</p>
+
+        <aside class="notes">Most legacy modernization programs benefit from component-based decomposition once a re-modularization pass has been done first. Tactical forking is for unusual cases. The third option — re-modularize first — means you clean up the monolith's internal structure (fix package boundaries, break cycles, enforce layering) before attempting to extract services. This is often the most cost-effective first step because it de-risks the eventual extraction.</aside>
+      </section>
+
+      <section>
+        <h2>The Trade-Off Worksheet</h2>
+        <p>For every distributed decision the book asks you to fill in:</p>
+<table>
+<thead><tr><th>Dimension</th><th>Option A</th><th>Option B</th></tr></thead>
+<tbody>
+<tr><td>Performance</td><td></td><td></td></tr>
+<tr><td>Scalability</td><td></td><td></td></tr>
+<tr><td>Availability</td><td></td><td></td></tr>
+<tr><td>Fault tolerance</td><td></td><td></td></tr>
+<tr><td>Operational complexity</td><td></td><td></td></tr>
+<tr><td>Developer experience</td><td></td><td></td></tr>
+<tr><td>Data consistency</td><td></td><td></td></tr>
+</tbody></table>
+<p>Then write an ADR with the chosen option, the rejected option(s), and <strong>why</strong>.</p>
+<blockquote>The discipline matters more than the table. Force yourself to write down what you're giving up. The human tendency is to focus on what you gain and handwave the costs. This worksheet forces honest accounting. When the team debates a decision, filling in this table for each option makes the trade-offs visible and turns subjective arguments into structured analysis.</blockquote>
+
+        <aside class="notes">For every distributed decision the book asks you to fill in: Then write an ADR with the chosen option, the rejected option(s), and why. The discipline matters more than the table. Force yourself to write down what you're giving up. The human tendency is to focus on what you gain and handwave the costs. This worksheet forces honest accounting. When the team debates a decision, filling in this table for each option makes the trade-offs visible and turns subjective arguments into structured analysis.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/17-hard-parts-coupling-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

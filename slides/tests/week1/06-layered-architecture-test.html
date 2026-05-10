@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Layered (n-Tier) Architecture</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Layered (n-Tier) Architecture</h1>
+        <p style="color:#8b949e;">9 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 9</span>
+        <h2>You're reviewing a layered architecture where the presentation layer directly queries the database for read-only data "because it's faster." The team says the business layer adds no value for these queries. What's your guidance?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>This violates the closed-layer principle — the whole point of layered architecture is isolation through indirection</li>
+  <li>Recognize this is the "architecture sinkhole" tension — some requests genuinely pass through without logic</li>
+  <li>Apply the 80/20 rule: if 80%+ of requests are sinkholes, the architecture may be wrong; if it's 20%, live with the indirection cost</li>
+  <li>Alternatives: mark a layer as "open" (explicit escape hatch), or consider whether a different style (CQRS, modular monolith) fits better</li>
+  <li>The cost of bypassing is that DB schema changes now ripple to the presentation layer — breaking isolation</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Flatly forbidding the bypass without acknowledging the sinkhole problem</li>
+  <li>Allowing unrestricted bypassing without recognizing it destroys the architecture's value proposition</li>
+  <li>Not mentioning the 80/20 heuristic</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The team has identified a real problem (sinkhole requests) but chosen a dangerous solution (bypassing layers). If the presentation layer talks directly to the database, then schema changes break the UI — you've lost the isolation that justifies having layers at all. My guidance: if this is a minority of requests (<20%), accept the passthrough cost in the business layer as the price of isolation. If it's the majority (>80%), the architecture is wrong — consider CQRS (separate read model), or a modular monolith where read paths are naturally shorter. If you must bypass, make it an explicit "open layer" decision, documented as an architectural decision, not ad-hoc developer shortcuts.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 9</span>
+        <h2>Your company has a 15-year-old layered monolith. It works, but deployments take 4 hours and happen monthly because of risk. Leadership wants weekly deployments. What's your migration strategy?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Recognize that 1-star deployability is inherent to layered monoliths — you can't fix it within the style</li>
+  <li>First step: improve within the monolith (automated testing, CI/CD pipeline, blue-green deploys) to reduce deployment risk</li>
+  <li>Second step: modular monolith — re-partition by domain within the same deployment to enable feature toggles and reduced blast radius</li>
+  <li>Third step: extract high-churn domains as coarse-grained services (service-based architecture)</li>
+  <li>The goal is not "microservices" — it's "weekly deployments with acceptable risk"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Proposing a full rewrite as the first step</li>
+  <li>Jumping directly to microservices without intermediate steps</li>
+  <li>Not addressing the testing and CI/CD foundation first</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The 4-hour monthly deployment isn't just an architecture problem — it's a testing and process problem. Phase 1 (weeks): Automate testing and create a CI/CD pipeline with blue-green deployment. This alone might halve deployment time and risk. Phase 2 (months): Re-partition the monolith by domain (modular monolith). Now you can use feature flags to release individual domain changes independently, reducing blast radius. Phase 3 (quarters): Extract the highest-churn domains (the ones that drive the monthly deployment cadence) as separate services. Each now deploys independently on its own schedule. You're not migrating to microservices — you're buying deployability incrementally, stopping as soon as weekly deployments are achievable.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 9</span>
+        <h2>A junior developer asks "Why can't I just call the database from my controller? Adding a service layer and a repository layer is just boilerplate." How do you explain the value of closed layers without sounding dogmatic?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Explain isolation: if DB schema changes, only the persistence layer changes — controllers remain untouched</li>
+  <li>Explain testability: each layer can be tested with mocks of the layer below</li>
+  <li>Acknowledge the cost: yes, it's more code; the question is whether the protection is worth it for this system</li>
+  <li>For simple CRUD with no business logic, the layers may genuinely be over-engineering (sinkhole anti-pattern)</li>
+  <li>The architecture serves the system's needs, not the other way around — if layers add no value, question the style choice</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Dogmatically insisting on layers "because that's the architecture" without articulating the benefit</li>
+  <li>Not acknowledging that for simple systems, layers can be pure overhead</li>
+  <li>Failing to connect the abstraction cost to concrete scenarios (schema migration, testing, etc.)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The value of layers is insurance against change. Today, calling the DB from the controller seems simpler. But when the DBA renames a column, adds a table, or you switch from SQL Server to Postgres, every controller that touches the DB directly must change. With a persistence layer, that change is isolated — controllers never know. Same for testing: you can test business logic without a real database by mocking the persistence layer. The honest caveat: if this is a simple CRUD app with no real business logic, layers are overhead (that's the sinkhole anti-pattern). In that case, maybe a layered architecture is the wrong style. The layers aren't sacred — they're a tool with a cost and a benefit.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 9</span>
+        <h2>You've been asked to add a "shared services" layer (logging, caching, authentication utilities) to an existing 3-tier architecture. Should this layer be open or closed, and what are the implications?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Shared services should be an open layer — allowing any layer to access it without traversing intermediate layers</li>
+  <li>If closed, the business layer would have to proxy logging/caching calls from the presentation layer — absurd indirection</li>
+  <li>The implication of "open": any layer can depend on shared services, which increases coupling to that layer</li>
+  <li>Mitigation: shared services should be highly stable and abstract (interfaces) since many things depend on it</li>
+  <li>Document the open-layer decision explicitly — undocumented open layers lead to arbitrary bypassing</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Making it closed without recognizing the impracticality</li>
+  <li>Making it open without acknowledging the coupling implications</li>
+  <li>Not documenting the decision or setting boundaries on what qualifies for "shared services"</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Open. If the shared services layer were closed, the business layer would have to provide pass-through methods for every logging call, every cache read, every auth check from the presentation layer — adding code with zero value. Making it open allows any layer to access logging, caching, and auth directly. The trade-off: shared services becomes a high-Ca (afferent coupling) component — everyone depends on it, so it must be extremely stable. I'd mandate: (1) only pure infrastructure utilities belong here (no domain logic creeps in), (2) access via interfaces only (so implementations can change without ripple), (3) this is explicitly documented as the one open layer — not a precedent for bypassing other layers.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 9</span>
+        <h2>Your team is building a new internal tool for 20 users. Another architect argues for microservices "to future-proof it." Using the layered architecture's strengths, make the case for starting with a layered monolith.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Star ratings: 5-star cost and simplicity — exactly what an internal tool for 20 users needs</li>
+  <li>The system's likely characteristics: low scalability needs, fast delivery (tight budget/timeline), small team</li>
+  <li>Future-proofing is speculation — YAGNI (You Aren't Gonna Need It) for internal tools</li>
+  <li>If the tool grows, modular monolith is the intermediate step — not microservices</li>
+  <li>The operational cost of microservices (CI/CD per service, monitoring, distributed tracing) is disproportionate for 20 users</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing that "future-proofing" justifies microservices for an internal tool</li>
+  <li>Not quantifying the operational overhead of distributed systems for a small user base</li>
+  <li>Being unable to articulate when layered IS the right choice</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>For 20 internal users: layered monolith is the right architecture. It scores 5-star on cost and simplicity — the two things that matter most for an internal tool with a tight budget. Scalability needs are negligible (20 users). Deployment frequency is moderate (internal tools can tolerate weekly releases). The microservices "future-proofing" argument fails because: the operational tax (per-service pipelines, monitoring, distributed tracing, container orchestration) costs more than the tool itself provides in value. If by some miracle this tool grows to serve 2000 users, the migration path is: layered → modular monolith → service-based. But that's a problem for the version of us that actually faces it.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 9</span>
+        <h2>You discover that in your layered architecture, 85% of API endpoints are simple CRUD operations that pass through the business layer without any transformation. What does this tell you, and what do you do?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>This is the architecture sinkhole anti-pattern at scale (>80% threshold)</li>
+  <li>It signals the architecture is over-engineered for the domain's actual complexity</li>
+  <li>Options: (1) remove the unnecessary layer for CRUD paths, (2) switch to a different style entirely (API-first, modular monolith), (3) accept it if the 15% with business logic justifies the layer</li>
+  <li>The 80% threshold from the study material says: if most requests are sinkholes, reconsider the architecture</li>
+  <li>Don't conflate "the business layer adds no value for CRUD" with "we don't need a business layer for complex operations"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Ignoring the 85% and keeping the architecture unchanged</li>
+  <li>Removing all layers because most requests don't need them (losing protection for the 15% that do)</li>
+  <li>Not knowing the 80/20 heuristic for sinkhole evaluation</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>85% sinkhole rate exceeds the 80% threshold — the architecture is mismatched to the domain. This tells me either: the domain is simpler than the architecture assumes (it's primarily CRUD), or the business logic hasn't been implemented at the right layer. I'd investigate the 15% that uses real business logic — are they concentrated in specific domains? If so, consider a hybrid: simple CRUD endpoints go through a thin API layer (no unnecessary business layer), while the complex 15% gets full layered treatment. Or, refactor to a modular monolith where simple domains are thin and complex domains have internal layers. The key insight: not every endpoint in the system needs the same architectural depth.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 9</span>
+        <h2>Two teams share a layered monolith. Team A (Checkout) needs to deploy daily; Team B (Reporting) deploys monthly. The coupling of the shared deployment is causing friction. How do you resolve this within or beyond the layered style?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>This is the "different release cadences" anti-pattern that layered architecture can't solve (all layers deploy together)</li>
+  <li>This directly maps to the "When Not to Use" criteria for layered architecture</li>
+  <li>Options: (1) modular monolith with feature flags (can release checkout daily without touching reporting), (2) extract checkout as a separate service</li>
+  <li>The architecture quantum concept applies: if they have different deployment cadences, they want to be different quanta</li>
+  <li>Conway's Law: two teams contending on one deployment = organizational friction</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting "better coordination" without recognizing the structural problem</li>
+  <li>Keeping the single deployment and expecting process to solve an architectural limitation</li>
+  <li>Proposing full microservices when extracting one service would suffice</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is the exact scenario where layered architecture fails: different release cadences within one deployment. Layered scores 1-star on deployability precisely because everything ships together. The minimum viable solution: extract Checkout as a separate service with its own deployment pipeline, leaving Reporting in the monolith. This creates two quanta: Checkout deploys daily, Reporting deploys monthly, neither blocks the other. You don't need microservices — you need two deployable units aligned to team cadence. If extraction is too expensive short-term, intermediate fix: feature flags + branch-by-abstraction so Checkout changes can be toggled independently without requiring Reporting to co-deploy.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 9</span>
+        <h2>You're evaluating a modular monolith as an alternative to a traditional layered architecture. A skeptical tech lead asks "If it's still deployed as one unit, what do we actually gain?" Make the case.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Domain-partitioned means adding a feature touches one module, not three layers — faster development</li>
+  <li>Clean module boundaries mean future extraction to services is straightforward (boundaries already exist)</li>
+  <li>Teams can own modules independently (less merge conflict, clearer ownership) even with shared deployment</li>
+  <li>Each module contains its own layers internally — no cross-module layer coupling</li>
+  <li>You keep all monolith benefits (ACID, simple debugging, single deploy) while gaining modularity</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not being able to articulate concrete benefits beyond "better organization"</li>
+  <li>Conflating modular monolith with microservices (they're fundamentally different in deployment model)</li>
+  <li>Not acknowledging that modular monolith still has the deployment coupling limitation</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The gain is in two areas: development velocity today and options tomorrow. Today: a new feature (say, loyalty program) is one new module with its own internal layers — no coordination across existing modules. Each module has clear ownership, reducing merge conflicts and cognitive load. Team A can refactor their module without touching Team B's code. Tomorrow: when you need to extract a service, the boundary is already clean — the module becomes a service with minimal refactoring. What you keep from the monolith: ACID transactions, simple debugging, single deployment. What you gain over traditional layers: domain isolation, team independence, and a smooth migration path to services when (and if) you need them.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 9</span>
+        <h2>A system built on layered architecture is experiencing performance issues. The team blames "too many layers causing latency." Is this diagnosis likely correct? What else should they investigate?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Layered architecture scores 2-star on performance — but the layers themselves (in-process function calls) add negligible latency (nanoseconds)</li>
+  <li>The real performance issues in layered architectures are usually: inefficient database queries, N+1 problems, missing indexes, lack of caching</li>
+  <li>Layer traversal is in-memory method calls — the overhead is code complexity, not runtime latency</li>
+  <li>The 2-star rating is about inability to optimize independently, not about inherent layer overhead</li>
+  <li>Investigate: what's the actual bottleneck? Profile the request path — it's almost certainly not the layer transitions</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing that removing layers will solve performance problems</li>
+  <li>Not distinguishing between in-process layer overhead (nanoseconds) and actual bottlenecks (database, network)</li>
+  <li>Proposing architectural change for what's likely a code-level optimization issue</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The diagnosis is almost certainly wrong. In-process layer traversal (controller calls service calls repository) adds nanoseconds — invisible compared to a database query (milliseconds) or a network call (tens of milliseconds). The 2-star performance rating for layered architecture isn't about layer overhead — it's about inability to optimize individual components independently (can't cache one layer separately, can't scale the business tier without scaling everything). The real culprits are nearly always: unoptimized database queries, missing indexes, N+1 query patterns, lack of caching, or unnecessary data loading. Profile the request path, identify the actual bottleneck, and optimize there. Removing layers won't help; fixing the query that takes 800ms will.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

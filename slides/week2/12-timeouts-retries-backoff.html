@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>12 - Timeouts, Retries, Backoff &amp; Jitter</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>12 - Timeouts, Retries, Backoff &amp; Jitter</h1>
+        <p style="font-size:0.7em;color:#8b949e;">AWS Builders' Library — <em>Timeouts, retries, and backoff with jitter</em></p>
+        <aside class="notes">This lesson covers: 12 - Timeouts, Retries, Backoff &amp; Jitter. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> AWS Builders' Library — <em>Timeouts, retries, and backoff with jitter</em></blockquote>
+
+        <aside class="notes">Source: AWS Builders' Library — Timeouts, retries, and backoff with jitter</aside>
+      </section>
+
+      <section>
+        <h2>Why This Topic Is Foundational</h2>
+        <p>Almost every distributed-system outage involves at least one of:</p>
+<ul>
+  <li>A missing or wrong timeout.</li>
+  <li>A retry storm.</li>
+  <li>Synchronized retries causing thundering herds.</li>
+</ul>
+<p>These are <strong>defaults you must set explicitly</strong>. The library defaults are almost always wrong. HTTP clients default to infinite timeout, retry libraries default to no backoff, and job schedulers default to exact-minute execution. Each of these defaults is a latent outage waiting to happen.</p>
+
+        <aside class="notes">Almost every distributed-system outage involves at least one of: A missing or wrong timeout. A retry storm. Synchronized retries causing thundering herds. These are defaults you must set explicitly. The library defaults are almost always wrong. HTTP clients default to infinite timeout, retry libraries default to no backoff, and job schedulers default to exact-minute execution. Each of these defaults is a latent outage waiting to happen.</aside>
+      </section>
+
+      <section>
+        <h3>Why They Matter</h3>
+        <p>When a downstream call hangs, the caller holds resources — threads, connections, memory — until it gives up. With no timeout, <strong>one slow downstream takes out the upstream</strong>, then the next, etc. Cascade. This is how a single database experiencing high latency can progressively bring down an entire service fleet — each caller exhausts its thread pool waiting, then its callers do the same.</p>
+<div class="mermaid">
+sequenceDiagram
+    User->>API: request
+    API->>DB: query
+    Note over DB: stuck (network blip)
+    Note over API: thread held
+    User2->>API: request
+    User3->>API: request
+    Note over API: pool exhausted, all 503s
+</div>
+
+        <aside class="notes">When a downstream call hangs, the caller holds resources — threads, connections, memory — until it gives up. With no timeout, one slow downstream takes out the upstream, then the next, etc. Cascade. This is how a single database experiencing high latency can progressively bring down an entire service fleet — each caller exhausts its thread pool waiting, then its callers do the same.</aside>
+      </section>
+
+      <section>
+        <h3>Choosing Timeout Values</h3>
+        <blockquote>Aim a bit above downstream <strong>p99.9 latency</strong> + network buffer.</blockquote>
+<p>The idea: if 99.9% of calls complete within 200ms, set your timeout to ~250ms. The remaining 0.1% of calls that take longer are likely stuck and should be abandoned rather than waiting indefinitely.</p>
+<ul>
+  <li><strong>Too short:</strong> false-positive timeouts → retries → cascading load. You time out calls that would have succeeded 50ms later, generating unnecessary retries that add more load to the already-struggling downstream.</li>
+  <li><strong>Too long:</strong> real failures take forever to detect → resource exhaustion. A 30-second timeout means each failed call holds a thread/connection for 30 seconds — your pool capacity effectively shrinks.</li>
+  <li><strong>Static defaults:</strong> fragile under load variance — adapt them based on observed latency. What works at 1000 RPS may be too aggressive at 5000 RPS when everything is legitimately slower.</li>
+</ul>
+
+        <aside class="notes">Aim a bit above downstream p99.9 latency + network buffer. The idea: if 99.9% of calls complete within 200ms, set your timeout to ~250ms. The remaining 0.1% of calls that take longer are likely stuck and should be abandoned rather than waiting indefinitely. Too short: false-positive timeouts → retries → cascading load. You time out calls that would have succeeded 50ms later, generating unnecessary retries that add more load to the already-struggling downstream. Too long: real failures take forever to detect → resource exhaustion. A 30-second timeout means each failed call holds a thread/connection for 30 seconds — your pool capacity effectively shrinks. Static defaults: fragile under load variance — adapt them based on observed latency. What works at 1000 RPS may be too aggressive at 5000 ...</aside>
+      </section>
+
+      <section>
+        <h3>Common Pitfall: Phase-Specific Timeouts</h3>
+        <p>A single "request timeout" may not cover all phases:</p>
+<div class="mermaid">
+flowchart LR
+    DNS[DNS lookup] --> TLS[TLS handshake] --> Send[send request] --> Recv[receive response]
+</div>
+<p>The library cites a real example: a 20 ms socket timeout that <strong>didn't cover the TLS handshake</strong>, causing failures only after deployments (when caches were cold). The TLS handshake requires multiple round-trips and crypto operations — easily 100ms+ on a cold connection. <strong>Set timeouts at the right phase</strong> — connect timeout <em>and</em> read timeout, not just socket-receive.</p>
+
+        <aside class="notes">A single &quot;request timeout&quot; may not cover all phases: The library cites a real example: a 20 ms socket timeout that didn't cover the TLS handshake, causing failures only after deployments (when caches were cold). The TLS handshake requires multiple round-trips and crypto operations — easily 100ms+ on a cold connection. Set timeouts at the right phase — connect timeout and read timeout, not just socket-receive.</aside>
+      </section>
+
+      <section>
+        <h3>Recommended Practice</h3>
+        <ul>
+  <li>Pick timeout = downstream p99.9 + safety factor. Measure actual latency distributions, don't guess.</li>
+  <li>Track false-timeout rate (target < 0.1% intra-region). If more than 1 in 1000 calls timeout unnecessarily, your timeout is too aggressive.</li>
+  <li>Use <strong>adaptive timeouts</strong> — recalculated from rolling latency stats. As the system's behavior changes (load increases, GC pauses, etc.), the timeout adjusts automatically.</li>
+</ul>
+
+        <aside class="notes">Pick timeout = downstream p99.9 + safety factor. Measure actual latency distributions, don't guess. Track false-timeout rate (target &lt; 0.1% intra-region). If more than 1 in 1000 calls timeout unnecessarily, your timeout is too aggressive. Use adaptive timeouts — recalculated from rolling latency stats. As the system's behavior changes (load increases, GC pauses, etc.), the timeout adjusts automatically.</aside>
+      </section>
+
+      <section>
+        <h3>Retries Are Selfish</h3>
+        <blockquote><em>"Retries increase the load on a system that is already failing."</em></blockquote>
+<p>A failing service gets MORE traffic from clients trying to "help." This is counterintuitive — retries are designed to improve reliability, but during an overload they make things worse. The downstream is already struggling under normal load; retries multiply that load precisely when capacity is lowest.</p>
+
+        <aside class="notes">&quot;Retries increase the load on a system that is already failing.&quot; A failing service gets MORE traffic from clients trying to &quot;help.&quot; This is counterintuitive — retries are designed to improve reliability, but during an overload they make things worse. The downstream is already struggling under normal load; retries multiply that load precisely when capacity is lowest.</aside>
+      </section>
+
+      <section>
+        <h3>Retry Amplification</h3>
+        <div class="mermaid">
+flowchart LR
+    Client -- 1 retry --> S1
+    S1 -- 3 retries --> S2
+    S2 -- 3 retries --> S3
+    S3 -- 3 retries --> DB[(DB)]
+</div>
+<p>5 layers x 3 retries each = <strong>243x normal load on the DB</strong> during failure. Each layer doesn't know about the other layers' retries. The client retries once, generating 2 requests to S1. S1 retries each 3 times, generating 6 requests to S2. The multiplication continues down the stack.</p>
+<blockquote><strong>Rule:</strong> retry at <strong>one layer only</strong>, ideally the outermost (closest to user). Inner layers should fail fast. If Service A calls Service B which calls Service C, only Service A should retry. Services B and C should return errors immediately — let the outermost caller make the retry decision.</blockquote>
+
+        <aside class="notes">5 layers x 3 retries each = 243x normal load on the DB during failure. Each layer doesn't know about the other layers' retries. The client retries once, generating 2 requests to S1. S1 retries each 3 times, generating 6 requests to S2. The multiplication continues down the stack. Rule: retry at one layer only, ideally the outermost (closest to user). Inner layers should fail fast. If Service A calls Service B which calls Service C, only Service A should retry. Services B and C should return errors immediately — let the outermost caller make the retry decision.</aside>
+      </section>
+
+      <section>
+        <h3>Idempotency Is Not Optional</h3>
+        <p>A retried operation may have <em>partially</em> succeeded. The first call reached the server, the server processed it, but the response was lost on the way back. The caller thinks it failed and retries — now you have a duplicate. To safely retry, the operation must be <strong>idempotent</strong> — same effect regardless of how many times it runs.</p>
+<div class="mermaid">
+flowchart LR
+    Bad["UPDATE counter SET v = v+1"] -. retry .-> X[double-incremented]
+    Good["INSERT IF NOT EXISTS<br/>idempotency_key=42"] -. retry .-> Y[same result]
+</div>
+<p>Use idempotency keys for any non-trivial mutation. The receiver stores the key + result; on a duplicate request with the same key, it returns the stored result without re-executing.</p>
+
+        <aside class="notes">A retried operation may have partially succeeded. The first call reached the server, the server processed it, but the response was lost on the way back. The caller thinks it failed and retries — now you have a duplicate. To safely retry, the operation must be idempotent — same effect regardless of how many times it runs. Use idempotency keys for any non-trivial mutation. The receiver stores the key + result; on a duplicate request with the same key, it returns the stored result without re-executing.</aside>
+      </section>
+
+      <section>
+        <h2>Backoff</h2>
+        <p>Without backoff, retries hammer a struggling service immediately and synchronously. If 1000 clients all fail at the same moment and retry instantly, the service gets 1000 simultaneous retry requests — exactly when it's least able to handle them.</p>
+
+        <aside class="notes">Without backoff, retries hammer a struggling service immediately and synchronously. If 1000 clients all fail at the same moment and retry instantly, the service gets 1000 simultaneous retry requests — exactly when it's least able to handle them.</aside>
+      </section>
+
+      <section>
+        <h3>Exponential Backoff</h3>
+        <p>Wait <code>base * 2^n</code> seconds between retries. Each successive retry waits longer, giving the downstream more time to recover.</p>
+<pre><code class="">attempt 1: 100 ms
+attempt 2: 200 ms
+attempt 3: 400 ms
+attempt 4: 800 ms</code></pre>
+<p>Without <strong>jitter</strong>, all clients retry at exactly the same offsets — synchronized waves. If 1000 clients all start retrying at the same moment with exponential backoff, they all retry at +100ms, +200ms, +400ms — creating periodic load spikes. Defeats the point.</p>
+
+        <aside class="notes">Wait base * 2^n seconds between retries. Each successive retry waits longer, giving the downstream more time to recover. Without jitter, all clients retry at exactly the same offsets — synchronized waves. If 1000 clients all start retrying at the same moment with exponential backoff, they all retry at +100ms, +200ms, +400ms — creating periodic load spikes. Defeats the point.</aside>
+      </section>
+
+      <section>
+        <h2>Jitter Variants</h2>
+        <p>Jitter randomizes the retry timing so that many clients retrying simultaneously spread their requests across time rather than hitting in synchronized bursts.</p>
+<div class="mermaid">
+flowchart LR
+    Full[Full jitter<br/>sleep = random(0, base*2^n)]
+    Equal[Equal jitter<br/>sleep = base*2^n/2 + random(0, base*2^n/2)]
+    Decor[Decorrelated jitter<br/>sleep = random(base, prev_sleep*3)]
+</div>
+<table>
+<thead><tr><th>Variant</th><th>Description</th><th>When</th></tr></thead>
+<tbody>
+<tr><td><strong>Full jitter</strong></td><td>Random in <code>[0, cap]</code> — most spread. The retry can happen anywhere from immediately to the full backoff interval.</td><td>General default; AWS recommendation</td></tr>
+<tr><td><strong>Equal jitter</strong></td><td>Half fixed, half random. Guarantees you wait at least half the backoff time.</td><td>When you want bounded minimum wait</td></tr>
+<tr><td><strong>Decorrelated jitter</strong></td><td>Tied to previous sleep. Each retry's delay is random but correlated with the last one, producing smoother spread.</td><td>Better at desynchronizing many clients</td></tr>
+</tbody></table>
+<blockquote><strong>Default to full jitter unless you have a reason not to.</strong> AWS's analysis showed full jitter produces the fewest total requests and fastest recovery across all simulated scenarios.</blockquote>
+
+        <aside class="notes">Jitter randomizes the retry timing so that many clients retrying simultaneously spread their requests across time rather than hitting in synchronized bursts. Default to full jitter unless you have a reason not to. AWS's analysis showed full jitter produces the fewest total requests and fastest recovery across all simulated scenarios.</aside>
+      </section>
+
+      <section>
+        <h3>Pitfall: Synchronized Cron / Schedules</h3>
+        <p>Workers all running their "every minute" task at <code>:00</code> create periodic synchronized load. This is the same problem as retry storms but for scheduled tasks — if 100 workers all refresh their cache at exactly the top of every minute, the cache backend sees 100 simultaneous requests.</p>
+<div class="mermaid">
+flowchart LR
+    Cron1[Worker 1 runs at :00] --> Spike[Spike at :00]
+    Cron2[Worker 2 runs at :00] --> Spike
+    Cron3[Worker 3 runs at :00] --> Spike
+</div>
+<p><strong>Fix:</strong> assign each worker a stable random offset within the period. Worker 1 runs at :17, Worker 2 at :42, Worker 3 at :03. They still run at consistent times (good for debugging) but desynchronized. Use a hash of the worker ID to compute the offset deterministically.</p>
+
+        <aside class="notes">Workers all running their &quot;every minute&quot; task at :00 create periodic synchronized load. This is the same problem as retry storms but for scheduled tasks — if 100 workers all refresh their cache at exactly the top of every minute, the cache backend sees 100 simultaneous requests. Fix: assign each worker a stable random offset within the period. Worker 1 runs at :17, Worker 2 at :42, Worker 3 at :03. They still run at consistent times (good for debugging) but desynchronized. Use a hash of the worker ID to compute the offset deterministically.</aside>
+      </section>
+
+      <section>
+        <h2>Token Bucket — Bounding Retry Cost</h2>
+        <p>Even with backoff, infinite retries are dangerous. A system that retries forever (even with backoff) during a sustained outage generates continuous background load on the failing service. AWS SDKs use a <strong>token bucket</strong> to cap the total retry volume:</p>
+<div class="mermaid">
+flowchart LR
+    Pool[Token bucket<br/>refills at fixed rate]
+    Try[Retry attempt] -- consume 1 token --> Pool
+    Pool -- empty --> Throttle[stop retrying]
+</div>
+<ul>
+  <li>Each retry costs a token. You start with a bucket of, say, 500 tokens.</li>
+  <li>Tokens refill at a fixed rate. Perhaps 10 tokens per second.</li>
+  <li>When empty, retries stop until refill. If you've exhausted your retry budget, the client fails immediately rather than adding more load.</li>
+</ul>
+<p>This caps the <strong>total</strong> retry storm a client can produce, even under sustained failure. It also provides a natural "circuit breaker" behavior — once the bucket is empty, the client stops retrying, giving the downstream a chance to recover.</p>
+
+        <aside class="notes">Even with backoff, infinite retries are dangerous. A system that retries forever (even with backoff) during a sustained outage generates continuous background load on the failing service. AWS SDKs use a token bucket to cap the total retry volume: Each retry costs a token. You start with a bucket of, say, 500 tokens. Tokens refill at a fixed rate. Perhaps 10 tokens per second. When empty, retries stop until refill. If you've exhausted your retry budget, the client fails immediately rather than adding more load. This caps the total retry storm a client can produce, even under sustained failure. It also provides a natural &quot;circuit breaker&quot; behavior — once the bucket is empty, the client stops retrying, giving the downstream a chance to recover.</aside>
+      </section>
+
+      <section>
+        <h2>The Cheat Sheet</h2>
+        <div class="mermaid">
+flowchart TD
+    A[Set timeouts at every layer<br/>connect AND read]
+    B[Pick timeout = p99.9 + buffer]
+    C[Retry only at outermost layer]
+    D[Make all retried ops idempotent]
+    E[Exponential backoff with FULL jitter]
+    F[Cap total retries with token bucket]
+    G[Monitor retry rate as a key SLI]
+    A --> B --> C --> D --> E --> F --> G
+</div>
+
+        <aside class="notes">This slide covers: The Cheat Sheet</aside>
+      </section>
+
+      <section>
+        <h2>Key Numbers to Remember</h2>
+        <ul>
+  <li><strong>p99.9 + buffer</strong> = good timeout target.</li>
+  <li><strong>0.1%</strong> false-timeout rate = acceptable intra-region.</li>
+  <li><strong>Retry at one layer</strong>, fail fast at all others.</li>
+  <li><strong>Full jitter</strong>: <code>random(0, base * 2^attempt)</code>.</li>
+  <li><strong>Token bucket</strong> to cap total retry budget.</li>
+</ul>
+
+        <aside class="notes">p99.9 + buffer = good timeout target. 0.1% false-timeout rate = acceptable intra-region. Retry at one layer, fail fast at all others. Full jitter: random(0, base * 2^attempt). Token bucket to cap total retry budget.</aside>
+      </section>
+
+      <section>
+        <h2>Modernization Application</h2>
+        <p>When fronting mainframe services with cloud-native callers:</p>
+<ul>
+  <li>Set conservative timeouts (mainframe latency tails are long). Mainframe transactions can have high p99 latency due to batch interference, disk I/O, and shared resource contention. A timeout suitable for a cloud-native microservice (100ms) will frequently false-positive on mainframe calls.</li>
+  <li>Don't retry the mainframe blindly — backend often has stateful operations not safe to repeat. A CICS transaction may update a VSAM file, issue a MQ message, and update a DB2 row — retrying it without an idempotency key will duplicate all those side effects.</li>
+  <li>Use idempotency keys explicitly when retries are unavoidable. Build idempotency awareness into the mainframe adapter layer.</li>
+  <li>Monitor retry rate at the gateway as a leading indicator of mainframe distress. A rising retry rate often precedes a mainframe slowdown becoming a full outage.</li>
+</ul>
+
+        <aside class="notes">When fronting mainframe services with cloud-native callers: Set conservative timeouts (mainframe latency tails are long). Mainframe transactions can have high p99 latency due to batch interference, disk I/O, and shared resource contention. A timeout suitable for a cloud-native microservice (100ms) will frequently false-positive on mainframe calls. Don't retry the mainframe blindly — backend often has stateful operations not safe to repeat. A CICS transaction may update a VSAM file, issue a MQ message, and update a DB2 row — retrying it without an idempotency key will duplicate all those side effects. Use idempotency keys explicitly when retries are unavoidable. Build idempotency awareness into the mainframe adapter layer. Monitor retry rate at the gateway as a leading indicator of mainfram...</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/12-timeouts-retries-backoff-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

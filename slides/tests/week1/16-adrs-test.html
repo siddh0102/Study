@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Architecture Decision Records (ADRs)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Architecture Decision Records (ADRs)</h1>
+        <p style="color:#8b949e;">9 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 9</span>
+        <h2>A new architect joins your team and proposes reversing a 2-year-old decision to use Kafka for inter-service messaging, replacing it with RabbitMQ. There are no ADRs documenting why Kafka was chosen. How does this situation illustrate the value of ADRs, and how do you handle it?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Identifies this as the exact problem ADRs prevent: the new architect is about to "reverse blindly" without knowing the original constraints</li>
+  <li>Explains that the "why" behind Kafka was likely valid (throughput requirements, ordering guarantees, replay capability) but is now invisible</li>
+  <li>Proposes: investigate the original context before deciding, then write ADRs for both the original decision (retroactively) and any new decision</li>
+  <li>Notes that the original team has likely left, making archaeological investigation expensive</li>
+  <li>Uses this as a teaching moment to institute ADRs going forward</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing to reverse without investigating the original context</li>
+  <li>Refusing to reverse because "it's already done" without evaluating whether constraints changed</li>
+  <li>Not using this incident to establish ADR practice</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is the canonical ADR failure mode: without a record of why Kafka was chosen, the new architect must either accept it blindly or reverse it blindly — both are harmful. I'd first investigate: interview original team members (if available), check old design docs, look at system characteristics that might explain the choice (throughput needs, ordering requirements, event replay). Then I'd write a retroactive ADR documenting what we've learned about the original decision. If constraints have genuinely changed (e.g., we no longer need replay), we write a new ADR superseding the first one. This incident becomes the argument for institutionalizing ADRs — "this confusion cost us a week; a 30-minute document would have prevented it."</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 9</span>
+        <h2>Your team has started writing ADRs but they average 8 pages each and take days to produce. Nobody reads them. What's gone wrong and how do you fix it?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Identifies the problem: ADRs are too long, violating the 1-2 page guideline</li>
+  <li>Explains that ADRs should capture ONE decision in 30 minutes of writing, not describe entire systems</li>
+  <li>Distinguishes ADR from design doc: ADR is a single decision record, not a feature specification</li>
+  <li>Proposes enforcing Nygard's 5-section template (Status, Context, Decision, Consequences)</li>
+  <li>Suggests splitting large ADRs into multiple focused decisions</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting the team "just write shorter" without explaining what to cut</li>
+  <li>Not distinguishing between ADRs and design docs</li>
+  <li>Accepting 8-page ADRs as necessary for "complex decisions"</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The team is confusing ADRs with design documents. An ADR captures ONE decision in about one page using five short sections: Status, Context, Decision, Consequences. If it takes 8 pages, it's either covering multiple decisions (split it into separate ADRs) or describing the solution in implementation detail (that belongs in a design doc, not an ADR). I'd enforce Nygard's template with a hard constraint: the Context section describes the problem in 3-5 sentences, the Decision section is one declarative statement ("We will..."), and Consequences lists 3-5 bullet points. If an ADR takes more than 30 minutes to write, it's either too broad (split it) or overthought (it doesn't need to convince, just record).</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 9</span>
+        <h2>A developer submits a PR that changes the authentication mechanism from session cookies to JWT. They didn't write an ADR. How do you determine whether this change deserves one, and what do you say in the code review?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Applies the "architecturally significant" criteria: hard to reverse, constrains future design, has ripple effects</li>
+  <li>Session-to-JWT migration is clearly architecturally significant: affects all services, changes session management semantics, affects security properties</li>
+  <li>Explains that this fails multiple significance tests: hard to reverse (all services must change), ripple effects across teams, non-obvious trade-offs (stateless auth vs. revocation complexity)</li>
+  <li>Requests the ADR be written and reviewed before the code change is merged</li>
+  <li>Frames it constructively: "The code looks good, but we need to record why we're making this change for future team members"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying "it's just a code change, no ADR needed"</li>
+  <li>Blocking the PR indefinitely without explaining what's needed</li>
+  <li>Writing the ADR for them instead of coaching them to write it</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Changing from session cookies to JWT absolutely deserves an ADR — it hits multiple significance criteria: hard to reverse (every service must change auth validation), constrains future design (can't easily revoke individual tokens without a denylist), has ripple effects (all services need JWT validation, security team must review), and involves non-obvious trade-offs (statelessness benefits vs. revocation complexity). In the code review, I'd say: "This looks solid technically, but I'd like an ADR before we merge — specifically documenting why we're moving to JWT, what alternatives we considered (refresh tokens vs. short-lived tokens, opaque vs. self-contained), and the consequences (how we handle revocation, token size on every request). This decision will affect every engineer who touches auth for years."</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 9</span>
+        <h2>Your team has 47 ADRs in the repository. A new tech lead needs to understand the current architecture quickly. How should they navigate the ADR log efficiently?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Recommends filtering by Status: grep for "Accepted" to see currently-active decisions</li>
+  <li>Notes that Superseded and Deprecated ADRs are historical context, not current state</li>
+  <li>Suggests maintaining a lightweight index or table of contents grouped by domain/category</li>
+  <li>Explains that the sequential numbering makes it easy to reference specific ADRs</li>
+  <li>Points out that ADRs are meant to be read when relevant (triggered by a question), not read cover-to-cover</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting they read all 47 ADRs sequentially</li>
+  <li>Not knowing that Status filtering is the primary navigation mechanism</li>
+  <li>Treating ADRs as a documentation format meant to be read start-to-finish</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Don't read all 47 — filter by status. Run a quick grep for <code>Status: Accepted</code> to see the 25-30 currently-active decisions. That's your current architecture in decision form. Superseded and Deprecated ADRs are historical context — valuable when you need to understand why something changed, but not needed for initial orientation. I'd also recommend we maintain a lightweight index file (table of contents with one-line summaries grouped by domain: "Auth," "Data," "Communication," "Infrastructure") so new leads can scan topics and drill into relevant ADRs. The key insight: ADRs are a reference, not a narrative. You consult them when you have a specific question ("why do we use Kafka?" → ADR-012), not by reading them like a book.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 9</span>
+        <h2>A team decides to change their database from PostgreSQL to MongoDB for a service. They want to edit the original ADR (ADR-003: "Use PostgreSQL for Order Service") to say MongoDB instead. Why is this wrong?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Explains the immutability rule: ADRs are never edited after acceptance</li>
+  <li>Gives the reason: editing destroys the historical record of why PostgreSQL was originally chosen</li>
+  <li>Describes the correct process: write a new ADR (e.g., ADR-048), set ADR-003's status to "Superseded by ADR-048"</li>
+  <li>Notes that future engineers need to see the evolution: what changed between 2022 (Postgres) and 2024 (Mongo), and why</li>
+  <li>Compares to git history: you don't force-push to rewrite commit messages</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying "it's fine to edit, we just want current state"</li>
+  <li>Not understanding that the historical progression is itself valuable</li>
+  <li>Not knowing the Superseded status workflow</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>ADRs are immutable once accepted — this is the single most important rule. If they edit ADR-003, future engineers lose the context of why PostgreSQL was chosen originally and what changed that made MongoDB better. The correct process: write a new ADR-048 ("Migrate Order Service from PostgreSQL to MongoDB"), documenting the new context (e.g., "schema flexibility needed, document model fits better, original relational constraints no longer apply"), set its status to Accepted, then update ADR-003's status to "Superseded by ADR-048." Both remain in the repo. A new engineer can now see the full story: we chose Postgres for reason X, then two years later switched to Mongo because X no longer applied and Y became important.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 9</span>
+        <h2>Your organization is debating between ADRs, RFCs, and design documents. People are writing long RFCs for simple decisions and short ADRs for complex features. How do you clarify when to use each?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Clearly distinguishes: ADR = single decision (1-2 pages), RFC = proposal under discussion (exploratory), Design Doc = full feature/system description (multi-page)</li>
+  <li>Provides the workflow: RFC explores options → consensus reached → key decisions extracted into ADRs → design doc references ADRs</li>
+  <li>Simple, clear decision → ADR directly (no RFC needed)</li>
+  <li>Complex, debatable decision → RFC first, then ADR once resolved</li>
+  <li>Full feature implementation → design doc that cites ADRs for the architectural decisions within it</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Treating the three formats as interchangeable</li>
+  <li>Not providing a clear decision tree for when to use each</li>
+  <li>Making the process too heavyweight (requiring all three for every decision)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The three formats serve different purposes and aren't interchangeable. ADR: one decision, retrospective or prospective, 1-2 pages, lives forever. Use for clear, scoped decisions ("Use Kafka for inter-service events"). RFC: a proposal under discussion that may evolve, used when you want team input before deciding. Use when there's genuine debate and you need to explore options ("Should we use Kafka, RabbitMQ, or SQS?"). Design doc: describes a full feature or system, multi-page, cites ADRs for decisions within it. The workflow: for simple decisions, go directly to ADR. For complex decisions, write an RFC to explore options, then once consensus is reached, extract the key decisions into ADRs. For feature implementation, write a design doc that references the relevant ADRs.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 9</span>
+        <h2>A team member argues that writing ADRs is "overhead that slows us down" and they'd rather just code the solution. How do you make the case for ADRs without adding bureaucracy?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Reframes the cost: 30 minutes writing now saves hours/days of confusion later</li>
+  <li>Uses the specific scenario: "remember when we spent a week investigating whether to change the message broker because nobody knew why it was chosen?"</li>
+  <li>Emphasizes that only architecturally significant decisions get ADRs — not every code choice</li>
+  <li>Proposes lightweight practice: 5-section template, 30-minute time limit, conversational tone</li>
+  <li>Notes the audience: "written for the engineer who shows up 18 months from now" — that might be you after a context switch</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Making ADRs mandatory for every decision (creates the bureaucracy they fear)</li>
+  <li>Not acknowledging the legitimate concern about overhead</li>
+  <li>Arguing from authority ("just do it because I said so")</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I hear the concern — documentation that nobody reads is pure waste. But ADRs aren't general documentation; they're 30-minute records of decisions that are hard to reverse. The ROI: remember last month when the new engineer spent a week investigating why we use SOAP for the partner API? An ADR would have answered that in 2 minutes. The rules that keep it lightweight: only architecturally significant decisions (hard to reverse, cross-cutting, non-obvious trade-offs), maximum 1-2 pages, conversational tone, 30-minute time limit. If you can't write it in 30 minutes, the decision scope is too broad — split it. The audience isn't your current self; it's the engineer who inherits this system in 18 months when you've moved to a different project.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 9</span>
+        <h2>You're reviewing an ADR draft that has a great Decision section ("We will use event-driven saga for order processing") but the Context section is empty and the Consequences section just says "this will work well." What feedback do you give?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Explains that Context is the most important section — it captures the "why" that's invisible in code</li>
+  <li>Context should describe forces at play (technological, political, resource constraints) WITHOUT prescribing the solution</li>
+  <li>Consequences must list positives, negatives, AND neutral impacts honestly</li>
+  <li>The Decision without Context is useless — future readers won't know why this was the right call</li>
+  <li>Consequences without negatives is dishonest — every architecture decision has downsides</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Approving the ADR because the Decision section is clear</li>
+  <li>Not insisting on honest negative consequences</li>
+  <li>Treating Context as optional</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The Decision section is fine, but the ADR is incomplete without Context and honest Consequences. Context is arguably the most important section — it's the only place that captures WHY this decision was made. What forces drove us here? What alternatives did we consider and reject? What constraints narrowed our options? Without it, a future engineer sees "use sagas" but has no idea if that was chosen because of cloud DB limitations, latency requirements, or team expertise. For Consequences, "this will work well" is not acceptable — every decision has trade-offs. What's the downside? (Compensating actions complexity, eventual consistency visible to users, need for saga state persistence). Honest negative consequences demonstrate engineering maturity and help future engineers evaluate whether those trade-offs still apply.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 9</span>
+        <h2>Your company has been writing ADRs for 2 years. An ADR from 18 months ago (ADR-007: "Use synchronous REST for all inter-service communication") is causing performance problems as the system has grown. The original constraints (team unfamiliarity with async, no message broker expertise) no longer apply because the team has since built event-driven systems. Walk through how you'd handle this.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Writes a new ADR (not editing the old one) proposing the change</li>
+  <li>The new ADR's Context section explains what changed: team now has async expertise, performance requirements evolved</li>
+  <li>References ADR-007 explicitly and explains why its constraints no longer hold</li>
+  <li>Sets ADR-007's status to "Superseded by ADR-XXX"</li>
+  <li>Preserves the history: future engineers can see the progression from sync (team was learning) to async (team is now capable)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Editing ADR-007 to say "use async" instead</li>
+  <li>Not explaining what changed (just saying "sync is slow")</li>
+  <li>Not referencing the original ADR in the new one</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is the ADR lifecycle working as designed. I'd write a new ADR-042: "Migrate latency-sensitive inter-service communication from synchronous REST to async events." The Context section would document what changed: "ADR-007 chose synchronous REST because the team lacked async expertise and no message broker existed. Since then, we've built 3 event-driven systems, hired engineers with Kafka experience, and our p95 latency has grown from 200ms to 1.2s due to synchronous call chains." The Decision: "We will introduce async communication via Kafka for cross-service commands where the caller doesn't need an immediate response." Then I'd update ADR-007's status to "Superseded by ADR-042." Both records remain — showing the team's deliberate evolution from sync to async as capabilities matured.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

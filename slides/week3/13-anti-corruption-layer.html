@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>13 - Anti-Corruption Layer (ACL)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>13 - Anti-Corruption Layer (ACL)</h1>
+        <p style="font-size:0.7em;color:#8b949e;">Microsoft Azure Architecture Center, <em>Anti-Corruption Layer Pattern</em>; Eric Evans, <em>Domain-Driven Design</em></p>
+        <aside class="notes">This lesson covers: 13 - Anti-Corruption Layer (ACL). Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> Microsoft Azure Architecture Center, <em>Anti-Corruption Layer Pattern</em>; Eric Evans, <em>Domain-Driven Design</em></blockquote>
+
+        <aside class="notes">Source: Microsoft Azure Architecture Center, Anti-Corruption Layer Pattern; Eric Evans, Domain-Driven Design</aside>
+      </section>
+
+      <section>
+        <h2>The Problem</h2>
+        <p>Your new, cleanly-designed system must communicate with a legacy system that has convoluted data schemas, obsolete APIs, or fundamentally different semantics. Without protection, the legacy model <strong>corrupts</strong> your new domain model — forcing you to support outdated concepts in modern code.</p>
+<p>This corruption happens gradually and insidiously. It starts with one developer writing <code>// TODO: clean this up later</code> when mapping a legacy field into the new model. Over time, legacy concepts, naming conventions, and data structures infiltrate the new codebase until it mirrors the old system's mess — defeating the purpose of modernization.</p>
+<blockquote>"Maintaining access between new and legacy systems can force the new system to adhere to at least some of the legacy system's APIs or other semantics." — Microsoft Docs</blockquote>
+
+        <aside class="notes">Your new, cleanly-designed system must communicate with a legacy system that has convoluted data schemas, obsolete APIs, or fundamentally different semantics. Without protection, the legacy model corrupts your new domain model — forcing you to support outdated concepts in modern code. This corruption happens gradually and insidiously. It starts with one developer writing // TODO: clean this up later when mapping a legacy field into the new model. Over time, legacy concepts, naming conventions, and data structures infiltrate the new codebase until it mirrors the old system's mess — defeating the purpose of modernization. &quot;Maintaining access between new and legacy systems can force the new system to adhere to at least some of the legacy system's APIs or other semantics.&quot; — Microsoft Docs</aside>
+      </section>
+
+      <section>
+        <h2>ACL Defined</h2>
+        <p>An <strong>Anti-Corruption Layer</strong> is a translation layer that isolates your clean domain from external/legacy semantics. It translates requests and responses between two subsystems so neither must conform to the other's model. The ACL is the one place where the messy translation lives, keeping both sides clean.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Clean[Your Domain]
+        A[New Service]
+    end
+    subgraph ACL[Anti-Corruption Layer]
+        F[Facade]
+        T[Translator]
+        Ad[Adapter]
+    end
+    subgraph Legacy[Legacy System]
+        L[Old API / DB]
+    end
+    A --> F --> T --> Ad --> L
+    L --> Ad --> T --> F --> A
+</div>
+
+        <aside class="notes">An Anti-Corruption Layer is a translation layer that isolates your clean domain from external/legacy semantics. It translates requests and responses between two subsystems so neither must conform to the other's model. The ACL is the one place where the messy translation lives, keeping both sides clean.</aside>
+      </section>
+
+      <section>
+        <p>Communication between the new service and the ACL uses <strong>your domain's model</strong>. Your code speaks its own Ubiquitous Language — clean types, meaningful names, proper abstractions. Communication between the ACL and legacy uses the <strong>legacy model</strong> — packed fields, cryptic codes, EBCDIC strings, whatever the old system requires. All translation logic lives inside the ACL, which acts as a bilingual interpreter between two systems that speak different languages.</p>
+
+        <aside class="notes">Communication between the new service and the ACL uses your domain's model. Your code speaks its own Ubiquitous Language — clean types, meaningful names, proper abstractions. Communication between the ACL and legacy uses the legacy model — packed fields, cryptic codes, EBCDIC strings, whatever the old system requires. All translation logic lives inside the ACL, which acts as a bilingual interpreter between two systems that speak different languages.</aside>
+      </section>
+
+      <section>
+        <h2>Where It Sits</h2>
+        <p>The ACL is not a single-purpose tool — it applies wherever two systems with different models must communicate:</p>
+<table>
+<thead><tr><th>Placement</th><th>Use Case</th></tr></thead>
+<tbody>
+<tr><td><strong>Between bounded contexts</strong></td><td>Two contexts with different ubiquitous languages</td></tr>
+<tr><td><strong>At system boundary</strong></td><td>Integrating with third-party or legacy system</td></tr>
+<tr><td><strong>Inside a strangler fig migration</strong></td><td>The ACL is the interface between new services and the shrinking monolith</td></tr>
+<tr><td><strong>Around a shared database</strong></td><td>When you can't yet split the DB but want clean domain code</td></tr>
+</tbody></table>
+
+        <aside class="notes">The ACL is not a single-purpose tool — it applies wherever two systems with different models must communicate:</aside>
+      </section>
+
+      <section>
+        <h2>Implementation Patterns</h2>
+        <p>An ACL typically combines three internal patterns, each handling a different aspect of the translation:</p>
+
+        <aside class="notes">An ACL typically combines three internal patterns, each handling a different aspect of the translation:</aside>
+      </section>
+
+      <section>
+        <h3>1. Facade</h3>
+        <p>Simplified interface that hides legacy complexity. Exposes only what your domain needs. The legacy system might have 200 API operations, but your domain only needs 5 of them — the facade exposes those 5 with clean signatures.</p>
+<div class="mermaid">
+flowchart LR
+    Service[Domain Service] --> Facade[ACL Facade<br/>clean interface]
+    Facade --> Legacy[Legacy SOAP API<br/>100+ operations]
+</div>
+
+        <aside class="notes">Simplified interface that hides legacy complexity. Exposes only what your domain needs. The legacy system might have 200 API operations, but your domain only needs 5 of them — the facade exposes those 5 with clean signatures.</aside>
+      </section>
+
+      <section>
+        <h3>2. Adapter</h3>
+        <p>Converts between interface contracts. The legacy system speaks Protocol A; your system speaks Protocol B. The adapter handles wire-level protocol translation — serialization formats, transport protocols, authentication mechanisms.</p>
+<div class="mermaid">
+flowchart LR
+    Service[gRPC Client] --> Adapter[Protocol Adapter<br/>gRPC ↔ SOAP]
+    Adapter --> Legacy[SOAP Endpoint]
+</div>
+
+        <aside class="notes">Converts between interface contracts. The legacy system speaks Protocol A; your system speaks Protocol B. The adapter handles wire-level protocol translation — serialization formats, transport protocols, authentication mechanisms.</aside>
+      </section>
+
+      <section>
+        <h3>3. Translator</h3>
+        <p>Maps between domain models. Legacy uses <code>CUST_NUM</code> with embedded region codes; your domain uses a clean <code>CustomerId</code> UUID. The translator handles semantic mapping — converting between conceptually different representations of the same real-world thing.</p>
+<div class="mermaid">
+flowchart LR
+    Service["Customer (UUID)"] --> Translator["Map UUID ↔ CUST_NUM<br/>+ region decode"]
+    Translator --> Legacy["CUST_NUM (encoded)"]
+</div>
+<p>In practice, an ACL often combines all three: a facade for simplification (reduce surface area), an adapter for protocol conversion (gRPC to SOAP, REST to MQ), and a translator for model mapping (clean types to legacy encodings). Together they create a complete isolation boundary.</p>
+
+        <aside class="notes">Maps between domain models. Legacy uses CUST_NUM with embedded region codes; your domain uses a clean CustomerId UUID. The translator handles semantic mapping — converting between conceptually different representations of the same real-world thing. In practice, an ACL often combines all three: a facade for simplification (reduce surface area), an adapter for protocol conversion (gRPC to SOAP, REST to MQ), and a translator for model mapping (clean types to legacy encodings). Together they create a complete isolation boundary.</aside>
+      </section>
+
+      <section>
+        <h2>Bidirectional ACL</h2>
+        <p>Both systems may need protection. This is common during active migration when both the legacy system and the new system are evolving simultaneously:</p>
+<div class="mermaid">
+flowchart LR
+    A[System A] --> ACL_AB[ACL A→B] --> B[System B]
+    B --> ACL_BA[ACL B→A] --> A
+</div>
+<p>This is common when both systems are actively developed and neither should depend on the other's model. Each side maintains its own model purity by translating at the boundary. The two ACLs may be owned by different teams — each team protecting its own domain.</p>
+
+        <aside class="notes">Both systems may need protection. This is common during active migration when both the legacy system and the new system are evolving simultaneously: This is common when both systems are actively developed and neither should depend on the other's model. Each side maintains its own model purity by translating at the boundary. The two ACLs may be owned by different teams — each team protecting its own domain.</aside>
+      </section>
+
+      <section>
+        <h2>When to Use</h2>
+        <ul>
+  <li>A migration is happening over multiple stages and integration must be maintained. The ACL bridges the gap between migrated and not-yet-migrated components.</li>
+  <li>Two subsystems have <strong>different semantics</strong> but must communicate. The same real-world concept is modeled differently in each system, and you need a translator.</li>
+  <li>You're integrating with a legacy system you cannot modify. The legacy system's API is fixed — you must adapt, but you do not want that adaptation to corrupt your model.</li>
+  <li>The legacy model would force unacceptable technical debt in your new code. If accepting the legacy model means using packed-decimal arithmetic, region-encoded IDs, or COBOL copybook structures in your Java service, the ACL is essential.</li>
+  <li>During strangler fig migration — the ACL sits at the boundary between migrated and unmigrated code.</li>
+</ul>
+
+        <aside class="notes">A migration is happening over multiple stages and integration must be maintained. The ACL bridges the gap between migrated and not-yet-migrated components. Two subsystems have different semantics but must communicate. The same real-world concept is modeled differently in each system, and you need a translator. You're integrating with a legacy system you cannot modify. The legacy system's API is fixed — you must adapt, but you do not want that adaptation to corrupt your model. The legacy model would force unacceptable technical debt in your new code. If accepting the legacy model means using packed-decimal arithmetic, region-encoded IDs, or COBOL copybook structures in your Java service, the ACL is essential. During strangler fig migration — the ACL sits at the boundary between migrated and...</aside>
+      </section>
+
+      <section>
+        <h2>When NOT to Use</h2>
+        <ul>
+  <li>No significant semantic differences between systems (translation adds complexity without value). If both systems use the same model with the same terminology, the ACL is pure overhead.</li>
+  <li>Same team owns both systems and can align the models directly. If you can change both sides, align them and eliminate the need for translation.</li>
+  <li>The legacy system will be retired imminently (temporary coupling acceptable). If the mainframe shuts down in 3 months, the ACL may not be worth building.</li>
+  <li>The integration is trivial (one or two fields, same meaning). A simple field mapping does not justify a full architectural layer.</li>
+</ul>
+
+        <aside class="notes">No significant semantic differences between systems (translation adds complexity without value). If both systems use the same model with the same terminology, the ACL is pure overhead. Same team owns both systems and can align the models directly. If you can change both sides, align them and eliminate the need for translation. The legacy system will be retired imminently (temporary coupling acceptable). If the mainframe shuts down in 3 months, the ACL may not be worth building. The integration is trivial (one or two fields, same meaning). A simple field mapping does not justify a full architectural layer.</aside>
+      </section>
+
+      <section>
+        <h2>Relationship to Strangler Fig</h2>
+        <div class="mermaid">
+flowchart TD
+    Client[Client] --> Proxy[Routing Layer]
+    Proxy --> New[New Service]
+    Proxy --> Mono[Monolith]
+    New --> ACL[Anti-Corruption Layer]
+    ACL --> Mono
+</div>
+<p>During strangler fig migration, the routing layer and ACL serve different purposes:</p>
+<ul>
+  <li>The <strong>routing layer</strong> decides which system handles a request. It is concerned with traffic direction.</li>
+  <li>The <strong>ACL</strong> handles communication when the new service still needs data or operations from the monolith. It is concerned with model translation.</li>
+</ul>
+<p>A common scenario: the routing layer sends "create order" requests to the new Order Service, but the Order Service still needs customer data from the monolith. The ACL translates between the monolith's customer data format and the Order Service's clean customer model.</p>
+<p>As migration progresses, the ACL handles fewer calls until it can be removed entirely. This is the lifecycle: the ACL is born when the first new service needs legacy data, grows as more services depend on it, and dies when the legacy system is fully decommissioned.</p>
+
+        <aside class="notes">During strangler fig migration, the routing layer and ACL serve different purposes: The routing layer decides which system handles a request. It is concerned with traffic direction. The ACL handles communication when the new service still needs data or operations from the monolith. It is concerned with model translation. A common scenario: the routing layer sends &quot;create order&quot; requests to the new Order Service, but the Order Service still needs customer data from the monolith. The ACL translates between the monolith's customer data format and the Order Service's clean customer model. As migration progresses, the ACL handles fewer calls until it can be removed entirely. This is the lifecycle: the ACL is born when the first new service needs legacy data, grows as more services depend on it,...</aside>
+      </section>
+
+      <section>
+        <h2>Performance Considerations</h2>
+        <p>The ACL adds a layer to the call path, which has real performance implications that must be managed:</p>
+<table>
+<thead><tr><th>Concern</th><th>Mitigation</th></tr></thead>
+<tbody>
+<tr><td><strong>Additional network hop</strong></td><td>Co-locate ACL with the calling service; consider in-process ACL for latency-sensitive paths</td></tr>
+<tr><td><strong>Translation overhead</strong></td><td>Cache translated results where data doesn't change frequently</td></tr>
+<tr><td><strong>Scaling</strong></td><td>ACL must scale with the caller, not the legacy system</td></tr>
+<tr><td><strong>Monitoring blind spot</strong></td><td>Instrument the ACL — it's a critical path component</td></tr>
+<tr><td><strong>Data consistency</strong></td><td>If ACL caches, define TTLs and invalidation strategy</td></tr>
+</tbody></table>
+<p>For latency-sensitive paths, the ACL can be implemented as an in-process library rather than a separate service. This eliminates the network hop at the cost of coupling the ACL deployment to the calling service. For less latency-sensitive paths, a standalone ACL service provides cleaner separation and independent deployability.</p>
+
+        <aside class="notes">The ACL adds a layer to the call path, which has real performance implications that must be managed: For latency-sensitive paths, the ACL can be implemented as an in-process library rather than a separate service. This eliminates the network hop at the cost of coupling the ACL deployment to the calling service. For less latency-sensitive paths, a standalone ACL service provides cleaner separation and independent deployability.</aside>
+      </section>
+
+      <section>
+        <h2>Issues and Considerations</h2>
+        <ul>
+  <li>ACL adds a service that must be <strong>managed and maintained</strong>. It has its own codebase, tests, CI/CD pipeline, and on-call rotation. This is real operational cost.</li>
+  <li>Consider how it integrates into monitoring, release pipelines, and configuration.</li>
+  <li>Ensure <strong>transaction and data consistency</strong> are maintained across the layer. If the ACL caches or transforms data, stale data can cause subtle bugs.</li>
+  <li>Decide if the ACL handles all communication or only a subset of features.</li>
+  <li>If part of a migration strategy, plan for the ACL to be <strong>retired</strong> once legacy is decommissioned. Build it knowing it is temporary — avoid over-engineering what will be deleted.</li>
+  <li>Consider decomposing into multiple ACL services if different technologies or scaling needs exist. A single ACL handling both real-time API calls and batch data synchronization may have conflicting scaling requirements.</li>
+</ul>
+
+        <aside class="notes">ACL adds a service that must be managed and maintained. It has its own codebase, tests, CI/CD pipeline, and on-call rotation. This is real operational cost. Consider how it integrates into monitoring, release pipelines, and configuration. Ensure transaction and data consistency are maintained across the layer. If the ACL caches or transforms data, stale data can cause subtle bugs. Decide if the ACL handles all communication or only a subset of features. If part of a migration strategy, plan for the ACL to be retired once legacy is decommissioned. Build it knowing it is temporary — avoid over-engineering what will be deleted. Consider decomposing into multiple ACL services if different technologies or scaling needs exist. A single ACL handling both real-time API calls and batch data synchro...</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>The ACL isolates your clean domain model from legacy semantics — it's a <strong>translation layer</strong>, not a pass-through</li>
+  <li>Implementation combines facade (simplify), adapter (protocol convert), and translator (model map)</li>
+  <li>Critical during strangler fig migration — it's the interface between new services and the shrinking monolith</li>
+  <li>Adds latency and operational overhead; only use when semantic differences justify the cost</li>
+  <li>Plan for the ACL to be temporary — it should disappear when the legacy system is fully retired</li>
+  <li>Both sides of an integration may need their own ACL (bidirectional protection)</li>
+</ul>
+
+        <aside class="notes">The ACL isolates your clean domain model from legacy semantics — it's a translation layer, not a pass-through Implementation combines facade (simplify), adapter (protocol convert), and translator (model map) Critical during strangler fig migration — it's the interface between new services and the shrinking monolith Adds latency and operational overhead; only use when semantic differences justify the cost Plan for the ACL to be temporary — it should disappear when the legacy system is fully retired Both sides of an integration may need their own ACL (bidirectional protection)</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/13-anti-corruption-layer-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

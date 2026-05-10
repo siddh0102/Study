@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Backends for Frontends (BFF)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Backends for Frontends (BFF)</h1>
+        <p style="color:#8b949e;">8 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 8</span>
+        <h2>Your insurance platform has an agent portal (dense desktop UI), a customer mobile app (simple, bandwidth-constrained), and a reinsurer partner API (strict contract, quarterly releases). Currently all share one API gateway. The mobile team is frustrated that every change requires coordinating with the agent team. Design the BFF architecture and explain the ownership model.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Three BFFs: Agent BFF (owned by agent portal team), Customer BFF (owned by mobile team), Partner BFF (owned by API/partner team)</li>
+  <li>Each BFF is shaped exactly for its client: agent BFF returns dense data, customer BFF returns minimal payloads, partner BFF follows strict OpenAPI contract</li>
+  <li>Ownership is the key: the team building the client owns the BFF — aligns incentives and removes cross-team coordination</li>
+  <li>Each BFF deploys independently — mobile team can ship weekly without waiting for partner API's quarterly cycle</li>
+  <li>Core business logic remains in the backend services — BFFs only do per-client adaptation</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Keeping a single shared gateway with per-client conditional logic</li>
+  <li>Putting business logic in the BFFs instead of keeping it in the services</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd split into three BFFs aligned with client ownership: (1) Agent BFF — owned by the agent portal team. Returns full policy details, document workflows, and complex editing capabilities. Deployed on their CI/CD cadence. (2) Customer BFF — owned by the mobile team. Returns trimmed JSON (summary data, claim status, payment due dates), handles push notifications, optimizes for cellular bandwidth. Deploys weekly without agent team coordination. (3) Partner BFF — owned by the API/integrations team. Exposes a strict OpenAPI contract, versioned slowly (quarterly), with formal change notification. The key is ownership: each team controls their own BFF and can iterate on their API shape as fast as they iterate on their UI. Backend services (Policy, Billing, Claims) remain shared and contain all business logic. A thin edge gateway in front of all BFFs handles TLS and WAF.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 8</span>
+        <h2>After implementing BFFs, you notice that all three BFFs contain nearly identical code for: JWT validation, error formatting, retry logic, and circuit breaking. This duplication is causing bugs when one team fixes an issue but the others don't. How do you address this?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Extract common cross-cutting logic into a shared library — but be careful not to create a "distributed monolith"</li>
+  <li>Alternative: use a sidecar for cross-cutting concerns (mTLS, retries, circuit breaking) — language-agnostic, independently deployable</li>
+  <li>The shared library must have clear ownership, versioning, and explicit upgrade paths</li>
+  <li>Do NOT force all BFFs to use the same version simultaneously — allow independent upgrades</li>
+  <li>Some duplication is acceptable to preserve independence — perfect DRY across BFFs defeats the purpose of BFFs</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Letting cross-cutting duplication persist without any standardization strategy</li>
+  <li>Creating a "shared BFF library" so large it effectively couples all BFFs into one deployment unit</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is the classic BFF tension: independence vs duplication. I'd address it in layers: (1) For infrastructure concerns (mTLS, retries, circuit breaking, observability): use a sidecar proxy (Envoy/Linkerd). These are identical across all BFFs, change infrequently, and are language-agnostic — perfect sidecar territory. Upgrade the sidecar independently without touching any BFF code. (2) For application-level concerns (JWT validation, error formatting): create a small shared library with clear ownership (platform team), semantic versioning, and a changelog. BFF teams upgrade on their own schedule — never forced to take the latest version simultaneously. (3) Accept that some duplication is the cost of independence. If the shared library becomes a coupling point (all BFFs must upgrade simultaneously), it's too large. The goal is "standardized where safety-critical, independent where client-specific."</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 8</span>
+        <h2>A new BFF developer puts a "calculate insurance premium" function directly in the Customer BFF because "it's faster than calling the Pricing Service." Why is this wrong, and where do you draw the line between BFF logic and service logic?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Business logic (premium calculation) belongs in the Pricing Service — it's the same for all clients</li>
+  <li>If this logic is in the BFF, other BFFs must duplicate it (and will diverge, producing different prices for the same policy)</li>
+  <li>Rule: if logic is the same for all clients, it lives in a service. If it's only useful for one client's UX, it lives in the BFF.</li>
+  <li>BFF responsibilities: payload shaping, client-specific formatting, composition, caching for that client's access patterns</li>
+  <li>Service responsibilities: business rules, domain logic, persistence, validation</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting business logic in BFFs for "performance" reasons</li>
+  <li>Not having a clear principle for what belongs in a BFF vs a service</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a boundary violation. The BFF is a translation/adaptation layer — it shapes data for a specific client but never makes business decisions. Premium calculation is core business logic that must produce identical results regardless of which client requests it. If it lives in the Customer BFF: (1) the Agent BFF must implement it too (duplication); (2) if they diverge (bug in one version), different clients show different prices for the same policy — a compliance violation in insurance. The rule: "if it's the same for all clients, it lives in a service." BFF-appropriate logic: "format the premium as a compact mobile card widget" (presentation), "cache the last 3 viewed quotes for offline access" (client-specific optimization), "batch 5 pricing lookups into one round-trip" (client-specific composition). Never: "calculate whether the premium is $X or $Y" (domain logic).</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 8</span>
+        <h2>Your Partner BFF serves 50 reinsurer integrations with different data needs. Some partners want XML, some want JSON; some need real-time webhooks, others poll daily. The Partner BFF is becoming complex. Should you split it further?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Evaluate whether the partner needs are genuinely different enough to warrant multiple BFFs</li>
+  <li>If the core data model is the same and only format/delivery differs: keep one BFF with configurable outputs (content negotiation, webhook vs poll settings per partner)</li>
+  <li>If partners need fundamentally different data shapes or business workflows: consider tiered BFFs (real-time partners vs batch partners)</li>
+  <li>At 50 integrations, a configuration-driven approach (partner profile defining format, fields, delivery) is more maintainable than 50 BFFs</li>
+  <li>The BFF-per-client pattern was designed for 2-4 fundamentally different client types, not dozens of similar partners</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Creating a separate BFF for each partner (unmanageable at 50)</li>
+  <li>Not distinguishing between "different format" (configuration) and "different data model" (new BFF)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>At 50 partners, you don't want 50 BFFs — that's unmanageable. Evaluate the axis of variation: if partners differ primarily in format (JSON vs XML), delivery mechanism (webhook vs poll), and field selection (subset of the same data), this is configuration, not architecture. Build one Partner BFF with a partner profile system: each partner's profile specifies their preferred format, delivery method, field whitelist, and version. The BFF renders each partner's response from a common data model based on their profile. However, if some partners need fundamentally different data (real-time streaming of claims events vs monthly batch summaries), split into two BFFs: "Partner-Realtime BFF" and "Partner-Batch BFF" — genuinely different client types with different architectural patterns. The principle: BFFs separate along lines of architectural difference, not individual customer preference.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 8</span>
+        <h2>You're joining a company that has 6 BFFs but only 3 client types (web, mobile, partner). The web team has 3 BFFs: one for the marketing site, one for the customer portal, and one for the admin dashboard. Is this over-engineered?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Evaluate whether the 3 web BFFs serve genuinely different purposes or could be consolidated</li>
+  <li>Marketing site (public, cacheable, SEO) vs Customer portal (authenticated, personalized) vs Admin (internal, full-access) — these ARE different enough</li>
+  <li>The BFF boundary should align with: team ownership, security boundary, and deployment cadence</li>
+  <li>If one web team maintains all three, the operational overhead may outweigh the benefit — consolidate</li>
+  <li>If separate teams own each (marketing team, product team, ops team), keeping them separate aligns with Conway's Law</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Reflexively calling it over-engineered without evaluating the actual requirements and team structure</li>
+  <li>Not considering security boundaries (public vs authenticated vs admin) as a valid reason for separation</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Not necessarily over-engineered — it depends on the team structure and requirements. These three "web" clients have genuinely different characteristics: (1) Marketing site: public, heavily cached, SEO-critical, served by CDN, rarely changes. (2) Customer portal: authenticated, personalized, real-time data, deploys frequently. (3) Admin dashboard: internal only, full data access, different auth model (RBAC), possibly different security network zone. If separate teams own each (marketing, product, internal tools), three BFFs align with Conway's Law and each team deploys independently. If ONE web team owns all three, consolidation into one BFF with route-based separation (public vs authenticated vs admin routes) reduces operational overhead while maintaining logical separation. The question to ask: "are these maintained by different teams with different release cadences?" If yes, separate BFFs are justified. If one team is maintaining three deployments for convenience, consolidate.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 8</span>
+        <h2>During a performance review of your BFF architecture, you discover that the Mobile BFF calls the Policy Service, which calls the Customer Service internally. But the Mobile BFF also calls the Customer Service directly for a different view. The Mobile BFF is now coupled to two services that are coupled to each other. Is this a problem?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>The BFF is making two calls where the data might overlap or be inconsistent (Policy Service's view of customer vs direct Customer Service call)</li>
+  <li>If Policy Service and Customer Service are eventually consistent, the BFF might assemble contradictory data from the two sources</li>
+  <li>Evaluate: can the BFF get everything it needs from one service call? (reduce coupling)</li>
+  <li>Consider: should the BFF call only the Policy Service (which orchestrates the customer data it needs)?</li>
+  <li>Deeper issue: if the BFF understands the internal topology of services, it's coupled to backend structure changes</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not seeing any problem with the BFF being aware of internal service dependencies</li>
+  <li>Not considering data consistency when assembling responses from multiple services that share data</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a coupling problem with consistency implications. The Mobile BFF assembles a response from Policy Service (which internally calls Customer Service) AND directly from Customer Service. Two risks: (1) Consistency — the customer data from the direct call might differ from what Policy Service sees (eventual consistency lag). The mobile app could display contradictory information. (2) Coupling — the BFF knows about the internal structure (Policy depends on Customer). If Customer Service is restructured, both the Policy Service AND the BFF need updating. Fix: determine what customer data the mobile app actually needs. If it's customer data in the context of a policy, get it through the Policy Service (single source of truth for that view). If it's standalone customer data (profile editing), call Customer Service directly. Avoid getting the same data from two paths — pick one authoritative source per use case and stick to it.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 8</span>
+        <h2>Your team is implementing a BFF for a new React Native mobile app. The backend services already exist and expose REST APIs. The BFF team wants to make it "future-proof" by implementing GraphQL at the BFF layer. Evaluate this choice.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>GraphQL at the BFF level lets the mobile app request exactly the fields it needs — no over/under-fetching</li>
+  <li>This is particularly valuable for mobile: reduces payload size (bandwidth), reduces round trips (nested queries in one call)</li>
+  <li>Risk: GraphQL adds complexity (schema management, query optimization, N+1 problem with resolvers)</li>
+  <li>If only one client (mobile) uses the BFF, GraphQL's flexibility is overkill — a REST endpoint shaped for the app's exact needs is simpler</li>
+  <li>GraphQL is most valuable when multiple views need different subsets of the same data — but a BFF already customizes per-client</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Choosing GraphQL purely for "future-proofing" without a concrete current need for its flexibility</li>
+  <li>Not acknowledging GraphQL's operational complexity (performance, caching, authorization per field)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>GraphQL at the BFF layer is interesting but potentially redundant. A BFF already exists to serve ONE client's exact data needs — you shape the REST responses to exactly what the mobile app requires. GraphQL's power is letting MANY different consumers self-serve different data shapes from one endpoint. If only the React Native app uses this BFF, a well-designed REST API gives you the same payload efficiency with less complexity. Where GraphQL at the BFF makes sense: if the mobile app has many different screens with varied data needs and the team wants to avoid creating dozens of specific endpoints — GraphQL lets the app compose its own queries. The trade-off: you gain flexibility for the mobile team (they can change data needs without BFF deploys) but add operational complexity (query cost analysis, depth limiting, authorization per field, caching challenges). I'd recommend starting with REST and switching to GraphQL only if the endpoint proliferation becomes a pain point.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 8</span>
+        <h2>Your organization is migrating from a monolith to microservices. During the transition, some features are still in the monolith and some are in new services. How do BFFs help manage this transition, and what's the routing strategy?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>The BFF acts as a facade that hides the monolith-vs-microservice boundary from the client</li>
+  <li>Routing strategy: the BFF routes some requests to the monolith and others to new microservices based on which features have been extracted</li>
+  <li>As features migrate from monolith to microservices, only the BFF routing changes — the client is unaware</li>
+  <li>The BFF can translate between the monolith's API format and the new services' API format</li>
+  <li>This is essentially the strangler fig pattern at the API layer — gradually redirecting traffic</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Exposing both the monolith API and new service APIs directly to clients (forces clients to know the migration state)</li>
+  <li>Not recognizing this as a strangler-fig application at the BFF layer</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>BFFs are ideal for managing the monolith-to-microservices transition because they hide the backend's evolutionary state from clients. The mobile app calls the Mobile BFF; the BFF internally routes: (1) Customer profile → new Customer Service (already extracted), (2) Policy details → still in the monolith's /api/policies endpoint, (3) Claims → new Claims Service. As features are extracted from the monolith, the BFF's routing changes — redirect from monolith endpoint to new service. The client never knows which backend served the response. The BFF also handles format translation: the monolith might return XML or a legacy JSON structure; the new services return modern formats. The BFF normalizes everything into the client's expected shape. This is strangler-fig at the API layer: gradually divert traffic from monolith to microservices, feature by feature, with zero client changes. When the monolith serves no more traffic, it's retired.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

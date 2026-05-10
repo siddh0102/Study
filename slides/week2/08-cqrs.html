@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>08 - CQRS (Command Query Responsibility Segregation)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>08 - CQRS (Command Query Responsibility Segregation)</h1>
+        <p style="font-size:0.7em;color:#8b949e;">microservices.io/patterns/data/cqrs.html</p>
+        <aside class="notes">This lesson covers: 08 - CQRS (Command Query Responsibility Segregation). Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> microservices.io/patterns/data/cqrs.html</blockquote>
+
+        <aside class="notes">Source: microservices.io/patterns/data/cqrs.html</aside>
+      </section>
+
+      <section>
+        <h2>The Idea</h2>
+        <p>Reads and writes have <strong>different requirements</strong>. Writes need strong consistency, validation, and normalization. Reads need speed, denormalization, and flexible query patterns. CQRS says: stop forcing them to use the same model. Have a <strong>command side</strong> (mutating) and a <strong>query side</strong> (reading) — possibly with different schemas, different stores, different scaling.</p>
+<div class="mermaid">
+flowchart LR
+    Client -- commands --> Cmd[Command Side<br/>writes go here]
+    Client -- queries --> Q[Query Side<br/>reads come from here]
+    Cmd -- events --> Q
+</div>
+<p>The query side is updated by <strong>subscribing to events</strong> from the command side — typically eventually consistent. The command side emits domain events every time state changes; the query side consumes those events to build and maintain its optimized read models.</p>
+
+        <aside class="notes">Reads and writes have different requirements. Writes need strong consistency, validation, and normalization. Reads need speed, denormalization, and flexible query patterns. CQRS says: stop forcing them to use the same model. Have a command side (mutating) and a query side (reading) — possibly with different schemas, different stores, different scaling. The query side is updated by subscribing to events from the command side — typically eventually consistent. The command side emits domain events every time state changes; the query side consumes those events to build and maintain its optimized read models.</aside>
+      </section>
+
+      <section>
+        <h2>Why It's Needed in Microservices</h2>
+        <p>In a database-per-service world, joining data across services is hard. There is no shared database to run a JOIN against — each service's data is private. So how do you build a dashboard that shows data from four different services?</p>
+<div class="mermaid">
+flowchart LR
+    UI[Customer dashboard] -. needs data from .-> CustomerS[Customer]
+    UI -. needs data from .-> OrderS[Order]
+    UI -. needs data from .-> ShipS[Shipping]
+    UI -. needs data from .-> SupportS[Support]
+</div>
+<p>You can compose at the gateway (API composition) or build a <strong>dedicated read model</strong> that pre-joins the data. CQRS is the latter. The read model subscribes to events from all four services and maintains a denormalized view that contains exactly the data the dashboard needs — pre-joined and ready to serve in a single query.</p>
+
+        <aside class="notes">In a database-per-service world, joining data across services is hard. There is no shared database to run a JOIN against — each service's data is private. So how do you build a dashboard that shows data from four different services? You can compose at the gateway (API composition) or build a dedicated read model that pre-joins the data. CQRS is the latter. The read model subscribes to events from all four services and maintains a denormalized view that contains exactly the data the dashboard needs — pre-joined and ready to serve in a single query.</aside>
+      </section>
+
+      <section>
+        <h2>Anatomy</h2>
+        <div class="mermaid">
+flowchart LR
+    Cmd1[OrderService] -- writes --> CmdDB[(Order DB)]
+    CmdDB -- domain events --> Bus[(Event Bus)]
+    Bus --> Proj[Projector]
+    Proj --> View[(Read DB / materialized view)]
+    UI[UI] -- queries --> View
+</div>
+<ul>
+  <li><strong>Command side</strong>: small, normalized, transactional, optimized for writes. This is your source of truth — it enforces business rules and maintains data integrity.</li>
+  <li><strong>Event bus</strong>: ferries domain events. Kafka, RabbitMQ, or any reliable messaging system that delivers events from writers to readers.</li>
+  <li><strong>Projector</strong>: subscribes to events; updates materialized view. This is a stream processor that transforms domain events into the shape the query side needs.</li>
+  <li><strong>Query side</strong>: denormalized; designed exactly for the queries the UI needs. No JOINs at query time — the data is already in the shape you need.</li>
+</ul>
+<blockquote>The query side often uses a <em>different</em> store: ElasticSearch, Mongo, Redis, columnar warehouses — whatever fits the query pattern. A full-text search view goes in Elasticsearch. A dashboard of aggregated metrics goes in a time-series DB. A simple key-value lookup goes in Redis.</blockquote>
+
+        <aside class="notes">Command side: small, normalized, transactional, optimized for writes. This is your source of truth — it enforces business rules and maintains data integrity. Event bus: ferries domain events. Kafka, RabbitMQ, or any reliable messaging system that delivers events from writers to readers. Projector: subscribes to events; updates materialized view. This is a stream processor that transforms domain events into the shape the query side needs. Query side: denormalized; designed exactly for the queries the UI needs. No JOINs at query time — the data is already in the shape you need. The query side often uses a different store: ElasticSearch, Mongo, Redis, columnar warehouses — whatever fits the query pattern. A full-text search view goes in Elasticsearch. A dashboard of aggregated metrics goes in...</aside>
+      </section>
+
+      <section>
+        <h2>When CQRS Pairs Well with Event Sourcing</h2>
+        <p>CQRS is <strong>independent</strong> of event sourcing — but together they're powerful. Event sourcing gives you a complete history of all changes; CQRS gives you multiple views derived from that history. You write events once and read them many ways.</p>
+<div class="mermaid">
+flowchart LR
+    EventLog[(Event Log<br/>system of record)] --> Proj1[Projector A]
+    EventLog --> Proj2[Projector B]
+    EventLog --> Proj3[Projector C]
+    Proj1 --> View1[(Search-optimized)]
+    Proj2 --> View2[(Reporting-optimized)]
+    Proj3 --> View3[(API-optimized)]
+</div>
+<p>A new view is just a new projector + a replay of the event log. Need a new reporting dimension? Write a new projector, replay all historical events, and you have a complete view without modifying the write side or touching any existing read models.</p>
+
+        <aside class="notes">CQRS is independent of event sourcing — but together they're powerful. Event sourcing gives you a complete history of all changes; CQRS gives you multiple views derived from that history. You write events once and read them many ways. A new view is just a new projector + a replay of the event log. Need a new reporting dimension? Write a new projector, replay all historical events, and you have a complete view without modifying the write side or touching any existing read models.</aside>
+      </section>
+
+      <section>
+        <h2>Eventual Consistency Reality</h2>
+        <p>Read side lags write side by <strong>replication lag</strong>. This lag is usually sub-second but can spike during high load or projector failures. UI must handle this gracefully — users will sometimes perform an action and not immediately see the result.</p>
+<div class="mermaid">
+sequenceDiagram
+    UI->>Cmd: update profile
+    Cmd-->>UI: 200 OK
+    UI->>Query: GET /profile
+    Query-->>UI: old profile (lag!)
+</div>
+<p><strong>Mitigations:</strong></p>
+<ul>
+  <li>"Updating..." UI state until echo received. Show a spinner or "saving" indicator until the read model catches up.</li>
+  <li>Optimistic UI — show local change while waiting. Immediately display the change client-side, assuming it will succeed. Correct later if it doesn't.</li>
+  <li>"Read your writes" routing — for short window, read from command side. After a write, the next few reads bypass the query side and go directly to the command DB.</li>
+  <li>Push updates to UI via websocket / SSE. The server pushes the updated state to the client as soon as the projector processes the event.</li>
+</ul>
+
+        <aside class="notes">Read side lags write side by replication lag. This lag is usually sub-second but can spike during high load or projector failures. UI must handle this gracefully — users will sometimes perform an action and not immediately see the result. Mitigations: &quot;Updating...&quot; UI state until echo received. Show a spinner or &quot;saving&quot; indicator until the read model catches up. Optimistic UI — show local change while waiting. Immediately display the change client-side, assuming it will succeed. Correct later if it doesn't. &quot;Read your writes&quot; routing — for short window, read from command side. After a write, the next few reads bypass the query side and go directly to the command DB. Push updates to UI via websocket / SSE. The server pushes the updated state to the client as soon as the projector processes...</aside>
+      </section>
+
+      <section>
+        <h2>Forces / Trade-offs</h2>
+        <table>
+<thead><tr><th>Force</th><th>How CQRS handles it</th></tr></thead>
+<tbody>
+<tr><td>Different perf for reads vs writes</td><td>Yes — separate stores optimized independently</td></tr>
+<tr><td>Complex cross-service queries</td><td>Yes — pre-joined materialized views eliminate runtime JOINs</td></tr>
+<tr><td>Adding new query patterns</td><td>Yes — new projector, no impact on writers</td></tr>
+<tr><td>Strong consistency between read & write</td><td>❌ no — eventual. The read side always lags slightly.</td></tr>
+<tr><td>Simplicity</td><td>❌ degraded. More moving parts, more things that can break.</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Forces / Trade-offs</aside>
+      </section>
+
+      <section>
+        <h2>Benefits</h2>
+        <ul>
+  <li><strong>Scalable, performant</strong> denormalized read views. You can scale reads independently of writes — add read replicas without touching the command side.</li>
+  <li><strong>Clean separation</strong> between command logic and query logic. Write-side code focuses purely on business rules and validation; read-side code focuses purely on efficient querying.</li>
+  <li><strong>Easier to evolve</strong> — add new views without touching write code. The write side doesn't know or care how many read models exist.</li>
+  <li><strong>Pairs with event sourcing</strong> for full audit + projection rebuilds. If a read model gets corrupted, drop it and replay from the event log.</li>
+</ul>
+
+        <aside class="notes">Scalable, performant denormalized read views. You can scale reads independently of writes — add read replicas without touching the command side. Clean separation between command logic and query logic. Write-side code focuses purely on business rules and validation; read-side code focuses purely on efficient querying. Easier to evolve — add new views without touching write code. The write side doesn't know or care how many read models exist. Pairs with event sourcing for full audit + projection rebuilds. If a read model gets corrupted, drop it and replay from the event log.</aside>
+      </section>
+
+      <section>
+        <h2>Drawbacks</h2>
+        <ul>
+  <li>Added <strong>complexity</strong> — two stores, projector, eventual consistency UI. This is a significant operational burden: more infrastructure, more monitoring, more potential failure points.</li>
+  <li><strong>Code duplication</strong> between command and query paths. The same domain concepts appear in both models, potentially with different representations.</li>
+  <li><strong>Replication lag</strong> is now visible to users. You must design your UX to handle the delay between writing and seeing the result.</li>
+  <li><strong>Operational burden</strong> — both stores plus the bus. If the projector falls behind, the read model goes stale. If it crashes, you need a replay strategy.</li>
+</ul>
+
+        <aside class="notes">Added complexity — two stores, projector, eventual consistency UI. This is a significant operational burden: more infrastructure, more monitoring, more potential failure points. Code duplication between command and query paths. The same domain concepts appear in both models, potentially with different representations. Replication lag is now visible to users. You must design your UX to handle the delay between writing and seeing the result. Operational burden — both stores plus the bus. If the projector falls behind, the read model goes stale. If it crashes, you need a replay strategy.</aside>
+      </section>
+
+      <section>
+        <h2>When to Use</h2>
+        <p>✅ Read patterns substantially different from write patterns. If your writes are normalized but your reads need complex denormalized shapes. ✅ Cross-service queries that would otherwise need expensive composition. Calling 4 services per request at 50ms each adds 200ms of latency. ✅ Different scalability needs for reads vs writes (e.g. 100x more reads). Most applications are read-heavy — CQRS lets you scale the read side independently. ✅ Event-sourced systems. CQRS is almost required with event sourcing, because you need materialized views to query current state efficiently.</p>
+
+        <aside class="notes">✅ Read patterns substantially different from write patterns. If your writes are normalized but your reads need complex denormalized shapes. ✅ Cross-service queries that would otherwise need expensive composition. Calling 4 services per request at 50ms each adds 200ms of latency. ✅ Different scalability needs for reads vs writes (e.g. 100x more reads). Most applications are read-heavy — CQRS lets you scale the read side independently. ✅ Event-sourced systems. CQRS is almost required with event sourcing, because you need materialized views to query current state efficiently.</aside>
+      </section>
+
+      <section>
+        <h2>When **Not** to Use</h2>
+        <p>❌ CRUD-style services where reads and writes are the same shape. If your API returns exactly what's in your database, CQRS adds no value. ❌ Strong-consistency requirements. If users cannot tolerate seeing stale data even briefly. ❌ Small team — operational cost will outweigh the benefits. Running two data stores, a message bus, and projectors requires operational maturity.</p>
+
+        <aside class="notes">❌ CRUD-style services where reads and writes are the same shape. If your API returns exactly what's in your database, CQRS adds no value. ❌ Strong-consistency requirements. If users cannot tolerate seeing stale data even briefly. ❌ Small team — operational cost will outweigh the benefits. Running two data stores, a message bus, and projectors requires operational maturity.</aside>
+      </section>
+
+      <section>
+        <h2>Lighter Alternatives Before Reaching for CQRS</h2>
+        <ol>
+  <li><strong>API composition</strong> at the gateway. Fan out reads to multiple services and aggregate the responses. Simpler but slower at runtime.</li>
+  <li><strong>Read replicas</strong> of the same DB. A read replica gives you read scalability without a separate schema.</li>
+  <li><strong>Materialized views</strong> within the same DB (e.g., Postgres MATERIALIZED VIEW). Same database, just a pre-computed query result.</li>
+</ol>
+<p>If those are insufficient, then CQRS. Each alternative has limits: API composition adds latency, read replicas don't help with cross-service joins, and materialized views don't work across database boundaries.</p>
+
+        <aside class="notes">API composition at the gateway. Fan out reads to multiple services and aggregate the responses. Simpler but slower at runtime. Read replicas of the same DB. A read replica gives you read scalability without a separate schema. Materialized views within the same DB (e.g., Postgres MATERIALIZED VIEW). Same database, just a pre-computed query result. If those are insufficient, then CQRS. Each alternative has limits: API composition adds latency, read replicas don't help with cross-service joins, and materialized views don't work across database boundaries.</aside>
+      </section>
+
+      <section>
+        <h2>Modernization Application</h2>
+        <p>CQRS is a natural fit for "expose modern read APIs without rewriting the mainframe":</p>
+<div class="mermaid">
+flowchart LR
+    Mainframe[(Mainframe DB)] -- CDC --> Bus[(Kafka)]
+    Bus --> Proj[Projector]
+    Proj --> Read[(Modern read store<br/>ES / DynamoDB)]
+    UI[New web/mobile UI] --> Read
+    UI -. writes still go to .-> MainframeAPI[Mainframe API]
+</div>
+<p>Reads come from the modern, fast, denormalized store; writes still flow to the legacy system until that's modernized too. This is a common transitional state during multi-year programs — you get immediate value (fast modern UIs) without the risk of rewriting the write path. The mainframe remains the system of record for writes while the modern read store provides the performance and flexibility that new UIs need.</p>
+
+        <aside class="notes">CQRS is a natural fit for &quot;expose modern read APIs without rewriting the mainframe&quot;: Reads come from the modern, fast, denormalized store; writes still flow to the legacy system until that's modernized too. This is a common transitional state during multi-year programs — you get immediate value (fast modern UIs) without the risk of rewriting the write path. The mainframe remains the system of record for writes while the modern read store provides the performance and flexibility that new UIs need.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/08-cqrs-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Growing Pains</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Growing Pains</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>Your organization has grown from 5 microservices to 35 over 18 months. Incident count has tripled, but nobody can determine which team should respond to alerts for about a dozen services. Diagnose the problem and propose a solution.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Identifies orphaned services as the core problem — services without clear ownership</li>
+  <li>Recommends a service registry with mandatory metadata: owner team, repo, runbook, health checks</li>
+  <li>Proposes a deployment gate: no service can deploy without a valid owner in the registry</li>
+  <li>Mentions the System Operability Score (Financial Times model) as a health measure</li>
+  <li>Notes this typically surfaces when original authors leave and collective memory fades</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting a "shared on-call rotation" without fixing ownership</li>
+  <li>Blaming the services rather than the organizational gap</li>
+  <li>Not addressing prevention (only fixing current orphans)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is the orphaned services problem — services that nobody owns, nobody understands, and alerts go unacknowledged. The immediate fix: audit all 35 services, assign explicit ownership for each (no exceptions), and populate a service registry with owner team, repository, runbook, and health check endpoints. Prevention: require a registered owner as a deployment gate — services cannot deploy without valid ownership metadata. Longer-term, adopt a System Operability Score: calculate health per service (team assigned, docs current, alerts configured, SLA defined). Services below threshold get flagged for remediation. This must be enforced continuously or orphans will re-accumulate.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>Team A deploys a "minor" change to their User Service — renaming a response field from <code>userName</code> to <code>username</code>. Three other services break in production. How did this happen, and what systemic changes prevent it?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Identifies this as a breaking change that crossed team boundaries without detection</li>
+  <li>References Newman's rules: eliminate accidental breaks (explicit schemas), think twice (prefer additive changes), give consumers time</li>
+  <li>Proposes consumer-driven contract tests (Pact) to catch breaking changes before deployment</li>
+  <li>Recommends the expand-and-contract pattern: add <code>username</code>, keep <code>userName</code>, migrate consumers, then remove old field</li>
+  <li>Notes that the more widely consumed an API, the more careful you must be</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Blaming Team A without addressing the systemic gap (no contract tests, no schema validation)</li>
+  <li>Suggesting lock-step deployments as the permanent solution</li>
+  <li>Not distinguishing between within-team and cross-team API changes</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a systemic failure, not just Team A's mistake. They had no mechanism to detect that renaming a field would break consumers. Systemic fixes: First, adopt explicit schemas (OpenAPI/Protobuf) for all cross-team APIs so contracts are machine-readable. Second, implement consumer-driven contract tests — each consumer defines what it expects, and the provider's CI pipeline verifies those contracts before deployment. Third, establish the expand-and-contract pattern as policy: add <code>username</code> alongside <code>userName</code>, notify consumers, wait for migration, then remove old field only after all consumers have updated. The broader principle: treat service APIs that cross team boundaries with the same care as public APIs.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>Your team has 45 microservices. A production incident occurs where users experience 30-second response times. The root cause turns out to be a degraded database in Service F (three hops away from the user-facing service). Your current monitoring only shows that Service A (the gateway) is slow. What observability improvements do you recommend?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Identifies the need for distributed tracing to follow requests across service boundaries</li>
+  <li>Recommends correlation IDs assigned at the edge and propagated through all downstream calls</li>
+  <li>Proposes the three pillars: log aggregation, distributed tracing (Jaeger/Zipkin/OpenTelemetry), and metrics/alerting</li>
+  <li>Mentions that without correlation IDs, debugging means searching 45 services' logs manually</li>
+  <li>Suggests synthetic transactions to proactively detect issues before users report them</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting more dashboards without addressing tracing</li>
+  <li>Not mentioning correlation IDs</li>
+  <li>Proposing per-service monitoring without cross-service visibility</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The fundamental gap is cross-service traceability. I would implement three things: First, correlation IDs — assign a unique ID at the gateway for every request and propagate it through all downstream calls. All logs tagged with the same ID let you trace the complete journey. Second, distributed tracing (OpenTelemetry + Jaeger) to visualize the request path and identify where latency accumulated. In this incident, the trace would immediately show Service F's database call taking 29 seconds. Third, per-service latency metrics with alerting — if Service F's P99 crosses a threshold, we are alerted before it cascades. Implement log aggregation first (it is the foundation), then add tracing and metrics incrementally.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>Your development team (30 engineers, 6 services) is experiencing severe slowdowns in local development. Running all 6 services locally requires 32GB RAM and takes 10 minutes to boot. Engineers are requesting more powerful machines. What do you do?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Identifies this as a developer experience growing pain proportional to service count</li>
+  <li>Proposes tiered solutions: stub/mock downstream services for unit testing, selective local + remote for integration testing</li>
+  <li>Mentions Docker Compose / Tilt as intermediate solutions (but acknowledges machine capacity limits)</li>
+  <li>Emphasizes investing in developer platform tooling as the long-term answer</li>
+  <li>Notes this will only get worse as services proliferate — must be addressed proactively</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Simply buying bigger machines (treats symptom, not cause)</li>
+  <li>Suggesting developers only work on one service at a time without integration testing</li>
+  <li>Not recognizing this will worsen as service count grows</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Bigger machines are a temporary patch — at 12 services this problem doubles again. I would implement a tiered development strategy: For unit testing, stub downstream services (fast, high-isolation). For integration testing, run your service locally but point at shared lightweight instances of dependencies (selective local + remote). Invest in developer platform tooling: one-command local setup that spins up only the services your feature touches plus mocks for everything else. Docker Compose with resource-limited containers works as an intermediate step. The long-term answer is a dedicated developer experience team that maintains the tooling, pre-built service images, and realistic lightweight mocks that boot in seconds.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>Three teams independently choose different database technologies: Team A picks PostgreSQL, Team B picks MongoDB, Team C picks DynamoDB. Each choice is locally rational. Your platform/ops team is overwhelmed. How do you introduce governance without killing team autonomy?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Identifies this as a global vs. local optimization problem</li>
+  <li>Proposes a "golden path" / paved road: a default choice (e.g., PostgreSQL) with full platform support</li>
+  <li>Allows deviations but with a cost: team owns operations for non-standard choices</li>
+  <li>Recommends lightweight governance: architecture guild, ADRs, tech leads forum</li>
+  <li>Distinguishes reversible decisions (framework choice) from irreversible ones (data store) — apply proportionate governance</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Mandating a single database for all teams (destroys autonomy)</li>
+  <li>Allowing unrestricted choice without any coordination (the current situation)</li>
+  <li>Not addressing the operational burden on the platform team</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is classic global vs. local optimization. I would not mandate one database (that kills autonomy), but I would establish a golden path: "PostgreSQL is our supported default. If you choose it, you get managed provisioning, automated backups, monitoring dashboards, and on-call support from the platform team. If you choose something else, you own all of that yourself." This creates a strong incentive for the default while preserving freedom for teams with genuine specialized needs. Additionally, I would require an ADR (Architecture Decision Record) for non-standard choices — not to block them, but to ensure the team has thought through operational implications. Cross-cutting decisions get discussed in a tech leads forum, creating awareness without creating bottlenecks.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>You are seeing cascading failures: when your recommendation service slows down, the product listing page also degrades, which causes the homepage to time out. Users see blank pages. Design the resilience strategy.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Identifies the cascading failure pattern: slow downstream fills thread pools upstream, propagating failure</li>
+  <li>Proposes timeouts (fail fast rather than accumulating blocked threads)</li>
+  <li>Proposes circuit breakers (stop calling a failing service after N failures)</li>
+  <li>Proposes bulkheads (separate thread pools per downstream dependency)</li>
+  <li>Proposes fallbacks (degrade gracefully — show products without recommendations rather than a blank page)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Only suggesting "make the recommendation service faster"</li>
+  <li>Not addressing the propagation mechanism (thread pool exhaustion)</li>
+  <li>Proposing only one resilience pattern when multiple are needed in combination</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a cascading failure. The recommendation service slows, product listing waits for it (consuming threads), product listing's thread pool fills, homepage waits for product listing and also fills. Fix with layered resilience: (1) Aggressive timeouts — product listing gives recommendation service 200ms, then moves on without recommendations. (2) Circuit breaker — after 5 consecutive timeouts, stop calling recommendations entirely for 30 seconds, returning a fallback (cached popular items). (3) Bulkheads — separate thread pools for the recommendation call so it cannot exhaust the pool used for core product data. (4) Fallback design — the page always renders with core data; recommendations are progressive enhancement. Users see products (slightly less personalized) rather than blank pages.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>Your organization just went through rapid growth — from 20 to 80 engineers in 12 months. Several teams have adopted "collective ownership" of services. You are noticing that people "punch holes" in service boundaries without understanding contracts. What ownership model do you recommend transitioning to?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Recommends transitioning from collective to strong ownership as developer count grows past ~20</li>
+  <li>Explains strong ownership: one team owns a service, others contribute via PRs reviewed by the owning team</li>
+  <li>Notes that collective ownership breaks down because new hires lack context about why contracts are shaped as they are</li>
+  <li>Proposes the internal open-source model: contribute anywhere, but changes go through the owning team's review process</li>
+  <li>Mentions that this preserves flexibility while maintaining quality gates</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Keeping collective ownership for 80 engineers</li>
+  <li>Proposing ownership so strict that cross-team contribution is impossible</li>
+  <li>Not addressing the knowledge transfer problem for new hires</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>At 80 engineers, collective ownership is actively harmful — people modify service contracts without understanding the downstream implications because they lack the historical context. I recommend transitioning to strong ownership: each service has one assigned team that understands its contracts, invariants, and consumers. Other teams can contribute changes via pull requests that the owning team reviews. This is the internal open-source model — it preserves the ability for anyone to contribute (important for velocity) while ensuring changes go through people who understand the implications. Every service gets an explicit owner in the service registry. No exceptions, no orphans.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>Your QA team maintains a suite of 200 end-to-end tests that take 4 hours to run. They catch about 5 bugs per month but break from flakiness about 30 times per month. The team wants to add more end-to-end tests as you add services. Advise them.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Explains that broad-scope tests become exponentially harder in microservices (slow, flaky, unclear ownership)</li>
+  <li>Recommends shifting investment toward consumer-driven contract tests (Pact, Spring Cloud Contract)</li>
+  <li>Proposes reducing end-to-end tests to a small critical-path suite</li>
+  <li>Mentions progressive delivery (canary, feature flags) as a complement to testing</li>
+  <li>References the testing pyramid: more unit tests, more contract tests, fewer end-to-end tests</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing to add more end-to-end tests</li>
+  <li>Suggesting the fix is "make tests less flaky" without addressing the architectural mismatch</li>
+  <li>Not offering contract tests as an alternative</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Adding more end-to-end tests will make the problem exponentially worse. With N services, you need all services running correct versions simultaneously — this is expensive, slow, and inherently flaky. The signal-to-noise ratio is terrible (30 false breaks vs. 5 real catches per month). My recommendation: reduce end-to-end tests to a small critical-path suite (top 10 user journeys). Replace the rest with consumer-driven contract tests — each consumer defines its expectations, each provider verifies it meets them, without requiring both to run simultaneously. This gives you faster feedback, clearer ownership (consumer owns the test), and no flakiness from network or timing issues. Complement with progressive delivery in production (canary releases + observability).</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>You are implementing monitoring for a new microservices platform. The CTO asks: "What is the single most important thing to set up first?" What do you recommend and why?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Recommends log aggregation as the first investment (Newman's top recommendation)</li>
+  <li>Explains it is simple, immediately useful, and a litmus test for operational maturity</li>
+  <li>Notes that without centralized logs, debugging any issue requires SSH-ing into multiple services</li>
+  <li>Argues that if you cannot aggregate logs from a monolith, you are not ready for microservices</li>
+  <li>Mentions this is the foundation that tracing and metrics build upon</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Recommending a complex distributed tracing setup first</li>
+  <li>Suggesting per-service dashboards without centralization</li>
+  <li>Not connecting the choice to practical debugging scenarios</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Log aggregation — hands down. Newman recommends implementing it before deploying your first microservice. Reasoning: when something goes wrong (and it will), the first thing you need is to understand what happened across multiple services. Without centralized logs, that means SSH-ing into N containers and searching independently. With centralized logs (ELK, Loki, Humio), you search once. It is also a litmus test: if your organization cannot centralize logs from one monolith, it is not operationally ready for the complexity of microservices. Log aggregation is the foundation — distributed tracing and metrics are built on top of it. Start here, add correlation IDs, then layer in tracing and dashboards.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>A principal engineer proposes running "game days" where the team intentionally kills services in production to test resilience. Your VP of engineering is nervous. How do you frame this to get buy-in and what safeguards do you put in place?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>Frames it as proactive risk management: find weaknesses before customers do</li>
+  <li>Proposes starting in non-production environments then graduating to production with controls</li>
+  <li>Defines safeguards: limited blast radius (one service at a time), monitoring in place, immediate rollback capability, scheduled during business hours with team on standby</li>
+  <li>References the principle that rare failures become common at scale — you need to practice recovery</li>
+  <li>Connects to building a culture that treats failure as normal and invests in recovery</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Proposing chaos engineering without any safeguards</li>
+  <li>Dismissing the VP's concerns as irrational</li>
+  <li>Suggesting this in place of basic resilience patterns (timeouts, circuit breakers)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I would frame this to the VP as: "We have two choices — discover our weaknesses when customers find them at 2 AM, or discover them on Tuesday at 10 AM when the team is ready." Safeguards to propose: (1) Start in staging — kill services there first and observe. (2) Graduate to production with limited blast radius: one service, one region, during business hours with full team monitoring. (3) Have automated rollback ready before starting. (4) Document findings and fix before the next game day. (5) Start with failures you already handle (service restart) before testing exotic failures (network partitions). This is not recklessness — it is deliberate practice. Netflix, Google, and Amazon all do this because at scale, rare failures are not rare. You want your team's muscle memory tested before the real incident.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

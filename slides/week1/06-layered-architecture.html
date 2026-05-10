@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>06 - Layered (n-Tier) Architecture</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>06 - Layered (n-Tier) Architecture</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 10</p>
+        <aside class="notes">This lesson covers: 06 - Layered (n-Tier) Architecture. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 10</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 10</aside>
+      </section>
+
+      <section>
+        <h2>Topology</h2>
+        <p>The default starting point for most enterprise apps. <strong>Technically partitioned.</strong></p>
+<div class="mermaid">
+flowchart TD
+    P[Presentation Layer]
+    B[Business Layer]
+    S[Persistence / Service Layer]
+    D[(Database Layer)]
+    P --> B --> S --> D
+</div>
+<p>Common 3- or 4-tier variants. Each layer has a single technical responsibility. This is the architecture you get if you don't consciously choose one — most frameworks (Spring MVC, ASP.NET, Rails) naturally guide you into layers. The presentation layer handles user interaction, the business layer contains domain logic, the persistence layer manages data access, and the database layer stores data. The simplicity is the appeal: everyone understands what goes where.</p>
+
+        <aside class="notes">The default starting point for most enterprise apps. Technically partitioned. Common 3- or 4-tier variants. Each layer has a single technical responsibility. This is the architecture you get if you don't consciously choose one — most frameworks (Spring MVC, ASP.NET, Rails) naturally guide you into layers. The presentation layer handles user interaction, the business layer contains domain logic, the persistence layer manages data access, and the database layer stores data. The simplicity is the appeal: everyone understands what goes where.</aside>
+      </section>
+
+      <section>
+        <h2>Key Concept: Layers of Isolation</h2>
+        <p>The big idea is <strong>closed layers</strong>. Each layer is "closed" — a request must traverse the layer immediately below; it cannot skip levels.</p>
+<div class="mermaid">
+flowchart TD
+    P[Presentation] --> B[Business]
+    B --> S[Service]
+    S --> D[(DB)]
+    P -. ❌ direct DB call .-> D
+</div>
+<blockquote><strong>Why closed?</strong> Changes inside a layer don't ripple up. The layer above sees only the public contract.</blockquote>
+<p>This is the fundamental value proposition of layered architecture: isolation through indirection. If the presentation layer calls the database directly, then changing the database schema requires changing both the persistence layer AND the presentation layer. With closed layers, the presentation only talks to the business layer, so database changes are contained. Each layer acts as a firewall against ripple effects — the price is the extra code required to pass data through intermediate layers.</p>
+
+        <aside class="notes">The big idea is closed layers. Each layer is &quot;closed&quot; — a request must traverse the layer immediately below; it cannot skip levels. Why closed? Changes inside a layer don't ripple up. The layer above sees only the public contract. This is the fundamental value proposition of layered architecture: isolation through indirection. If the presentation layer calls the database directly, then changing the database schema requires changing both the persistence layer AND the presentation layer. With closed layers, the presentation only talks to the business layer, so database changes are contained. Each layer acts as a firewall against ripple effects — the price is the extra code required to pass data through intermediate layers.</aside>
+      </section>
+
+      <section>
+        <h3>Open Layers (escape hatch)</h3>
+        <p>You can declare a layer <strong>open</strong> to allow bypassing — usually for shared services (logging, caching, auth helpers). An open layer is one that the layer above may skip. For example, a "shared services" layer containing utility code can be declared open so that the business layer can access it directly without routing through the persistence layer. Use this sparingly — every open layer weakens the isolation guarantee.</p>
+
+        <aside class="notes">You can declare a layer open to allow bypassing — usually for shared services (logging, caching, auth helpers). An open layer is one that the layer above may skip. For example, a &quot;shared services&quot; layer containing utility code can be declared open so that the business layer can access it directly without routing through the persistence layer. Use this sparingly — every open layer weakens the isolation guarantee.</aside>
+      </section>
+
+      <section>
+        <h2>Variant: Modular Monolith</h2>
+        <p>Same physical deployment, but <strong>partitioned by domain</strong> instead of technical layer:</p>
+<div class="mermaid">
+flowchart LR
+    subgraph App
+        Cat[Catalog Module]
+        Ord[Order Module]
+        Ship[Shipping Module]
+    end
+    Cat --- Ord --- Ship
+</div>
+<p>Modular monolith is a <strong>better default</strong> than layered for most new systems — same deployability, far easier to extract microservices later. The key difference: in a modular monolith, each module contains its own presentation, business, and persistence code for its domain. This means adding a new feature typically touches only one module instead of slicing through three layers. When you eventually need to extract a module into a separate service, the boundaries are already clean.</p>
+
+        <aside class="notes">Same physical deployment, but partitioned by domain instead of technical layer: Modular monolith is a better default than layered for most new systems — same deployability, far easier to extract microservices later. The key difference: in a modular monolith, each module contains its own presentation, business, and persistence code for its domain. This means adding a new feature typically touches only one module instead of slicing through three layers. When you eventually need to extract a module into a separate service, the boundaries are already clean.</aside>
+      </section>
+
+      <section>
+        <h2>When to Use</h2>
+        <p>✅ Small to medium applications. The overhead of more sophisticated architectures isn't justified when the system is simple. ✅ Teams new to the domain — layered gives clear seams. New developers can quickly understand "where does this type of code go?" because the answer is always "the layer matching its technical concern." ✅ Tight budget / minimal architectural skill on hand. Layered requires no special infrastructure, no message brokers, no container orchestration. ✅ MVPs, prototypes, internal tools. Systems that need to ship fast and may be thrown away. The simplicity accelerates initial delivery.</p>
+
+        <aside class="notes">✅ Small to medium applications. The overhead of more sophisticated architectures isn't justified when the system is simple. ✅ Teams new to the domain — layered gives clear seams. New developers can quickly understand &quot;where does this type of code go?&quot; because the answer is always &quot;the layer matching its technical concern.&quot; ✅ Tight budget / minimal architectural skill on hand. Layered requires no special infrastructure, no message brokers, no container orchestration. ✅ MVPs, prototypes, internal tools. Systems that need to ship fast and may be thrown away. The simplicity accelerates initial delivery.</aside>
+      </section>
+
+      <section>
+        <h2>When **Not** to Use</h2>
+        <p>❌ When the system is large, growing fast, or business-critical with strict scalability/availability needs. A single deployment unit cannot scale individual components independently. ❌ When release cadence per domain differs (e.g. catalog needs daily releases; billing needs monthly). All layers deploy together, so the slowest-changing domain gates the fastest. ❌ When teams are organized around domains, not layers. Conway's Law means domain-oriented teams fighting a technically-partitioned architecture will produce a mess — the code won't match the organizational structure.</p>
+
+        <aside class="notes">❌ When the system is large, growing fast, or business-critical with strict scalability/availability needs. A single deployment unit cannot scale individual components independently. ❌ When release cadence per domain differs (e.g. catalog needs daily releases; billing needs monthly). All layers deploy together, so the slowest-changing domain gates the fastest. ❌ When teams are organized around domains, not layers. Conway's Law means domain-oriented teams fighting a technically-partitioned architecture will produce a mess — the code won't match the organizational structure.</aside>
+      </section>
+
+      <section>
+        <h2>Anti-Pattern: &quot;Architecture Sinkhole&quot;</h2>
+        <p>A request enters the top layer and just passes through every layer with no real logic at intermediate levels. This is the most common pathology of layered architectures.</p>
+<div class="mermaid">
+flowchart LR
+    UI[GET /policy/123] --> BL[passthrough]
+    BL --> SL[passthrough]
+    SL --> DB[(SELECT * FROM policy)]
+</div>
+<p>What's happening: the request enters the presentation layer, which calls the business layer, which calls the persistence layer, which calls the database — but the business and persistence layers add no value. They just receive an object and pass it along. You've paid the cost of indirection (extra code, extra latency) without the benefit (isolation from change).</p>
+<p><strong>Rule of thumb:</strong> if 80%+ of requests are sinkhole-style, you've over-architected. Either drop a layer or move to a different style. Some sinkhole requests are inevitable and acceptable (simple CRUD operations don't need business logic). The problem is when the architecture exists only to serve the 20% of requests that actually need all layers.</p>
+
+        <aside class="notes">A request enters the top layer and just passes through every layer with no real logic at intermediate levels. This is the most common pathology of layered architectures. What's happening: the request enters the presentation layer, which calls the business layer, which calls the persistence layer, which calls the database — but the business and persistence layers add no value. They just receive an object and pass it along. You've paid the cost of indirection (extra code, extra latency) without the benefit (isolation from change). Rule of thumb: if 80%+ of requests are sinkhole-style, you've over-architected. Either drop a layer or move to a different style. Some sinkhole requests are inevitable and acceptable (simple CRUD operations don't need business logic). The problem is when the archit...</aside>
+      </section>
+
+      <section>
+        <h2>Star Ratings (FSA)</h2>
+        <table>
+<thead><tr><th>Characteristic</th><th>Rating</th></tr></thead>
+<tbody>
+<tr><td>Cost</td><td>⭐⭐⭐⭐⭐ (low)</td></tr>
+<tr><td>Simplicity</td><td>⭐⭐⭐⭐⭐</td></tr>
+<tr><td>Deployability</td><td>⭐</td></tr>
+<tr><td>Elasticity</td><td>⭐</td></tr>
+<tr><td>Evolutionary</td><td>⭐</td></tr>
+<tr><td>Fault tolerance</td><td>⭐</td></tr>
+<tr><td>Modularity</td><td>⭐</td></tr>
+<tr><td>Reliability</td><td>⭐⭐⭐</td></tr>
+<tr><td>Performance</td><td>⭐⭐</td></tr>
+<tr><td>Scalability</td><td>⭐</td></tr>
+<tr><td>Testability</td><td>⭐⭐</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Star Ratings (FSA)</aside>
+      </section>
+
+      <section>
+        <p><strong>Reads as:</strong> cheap and simple; bad at almost every modern operational characteristic. Perfect first style; eventually outgrown.</p>
+<p>The pattern is clear: layered architecture trades operational sophistication for simplicity and low cost. It scores 1-star on deployability because the entire application redeploys as one unit. It scores 1-star on elasticity because you can't scale individual layers independently (you scale the whole stack or nothing). It scores 1-star on evolutionary because the tight coupling between layers makes structural change expensive. These aren't fixable within the style — they're inherent to the monolithic, technically-partitioned approach.</p>
+
+        <aside class="notes">Reads as: cheap and simple; bad at almost every modern operational characteristic. Perfect first style; eventually outgrown. The pattern is clear: layered architecture trades operational sophistication for simplicity and low cost. It scores 1-star on deployability because the entire application redeploys as one unit. It scores 1-star on elasticity because you can't scale individual layers independently (you scale the whole stack or nothing). It scores 1-star on evolutionary because the tight coupling between layers makes structural change expensive. These aren't fixable within the style — they're inherent to the monolithic, technically-partitioned approach.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/06-layered-architecture-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

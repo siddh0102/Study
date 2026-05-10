@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Components</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Components</h1>
+        <p style="color:#8b949e;">9 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 9</span>
+        <h2>You're leading the architecture for a new e-commerce platform. A developer asks "Should we organize our top-level packages by technical layer (controllers/, services/, repositories/) or by domain (catalog/, checkout/, shipping/)?" What's your recommendation and why?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>This is the fundamental technical vs. domain partitioning decision</li>
+  <li>Domain partitioning is generally preferred for modern systems — business features change more often than technical approaches</li>
+  <li>Technical partitioning makes adding a new feature hard (touches every layer); domain partitioning makes adding a new domain easy (one new module)</li>
+  <li>Reference Conway's Law: if teams are organized by domain, technical partitioning creates friction</li>
+  <li>Acknowledge the trade-off: cross-cutting technical changes are harder in domain partitioning</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Defaulting to technical layers without considering the team structure and change patterns</li>
+  <li>Not recognizing this as a trade-off (one partitioning makes some changes easy and others hard)</li>
+  <li>Not connecting the decision to future extraction possibilities (domain modules are easier to extract as services)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd recommend domain partitioning (catalog/, checkout/, shipping/). In e-commerce, new business capabilities (loyalty program, marketplace) are added far more frequently than new technical layers. Domain partitioning means adding a feature typically touches one module. It also aligns with likely team structure (a checkout team, a catalog team) per Conway's Law. And critically for future evolution: if you later need to extract checkout as an independent service, the boundary is already clean. The trade-off is that cross-cutting technical changes (switching ORMs, updating logging) require touching every domain module — but that's rarer and more mechanical work.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 9</span>
+        <h2>Your team identified components using Actor/Actions analysis, and they ended up with 45 fine-grained components for a 6-person team. What's wrong, and how do you right-size?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>45 components for 6 people = too fine-grained. Each developer owns 7+ components, creating high coordination overhead</li>
+  <li>Apply granularity heuristics: too-small components create chatty inter-component coupling and operational cost</li>
+  <li>Look for components that always change together — merge them (they lack independent change cadence)</li>
+  <li>Look for components that share data access — likely same bounded context, should merge</li>
+  <li>Target: a small team can fully understand each component; total count should reflect team capacity</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not recognizing 45 components as problematic for a small team</li>
+  <li>Defaulting to "smaller is always better" without considering coordination cost</li>
+  <li>Not having heuristics for right-sizing (change cadence, data ownership, team understanding)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>45 components is far too granular for a 6-person team. You'll spend more time coordinating cross-component changes than building features. I'd apply consolidation heuristics: (1) merge components that always change together — they lack independent cadence, meaning the boundary is artificial; (2) merge components that share data access — they're likely the same bounded context; (3) merge components where understanding one requires understanding the other. For 6 people, I'd target 8-12 components, each owned by 1-2 developers, each with a clear domain purpose and independent change cadence. The 45-component design probably confused "actions" with "components" — multiple actions by the same actor within the same domain often belong in one component.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 9</span>
+        <h2>You're decomposing a legacy monolith. The "Order" module handles order creation, order validation, order pricing, order fulfillment tracking, and order history reporting. Should these be separate components?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Apply the change-cadence heuristic: do they change at the same rate for the same reasons?</li>
+  <li>Apply the scalability heuristic: do they need different scaling profiles?</li>
+  <li>Apply the team-ownership heuristic: are different teams responsible for different parts?</li>
+  <li>Likely split: creation/validation/pricing change together (core order) vs. fulfillment (logistics domain) vs. reporting (analytics domain)</li>
+  <li>The pull-toward-service table applies: different release cadence and team ownership → split; shared transactions → stay together</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Splitting all five without analyzing their relationships</li>
+  <li>Keeping all five together without examining different change cadences</li>
+  <li>Not applying the Component-to-Service analysis framework from the study material</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd analyze along three axes: change cadence, scaling needs, and domain ownership. Order creation, validation, and pricing likely change together (business rule changes affect all three simultaneously) and share transactional data — keep them as one "Order Core" component. Fulfillment tracking is a logistics domain concern with different owners and possibly different SLAs — separate component. History reporting has different scaling needs (batch queries vs. real-time) and a different change cadence (driven by analytics needs, not order flow changes) — separate component. So three components, not five and not one. Each has functional cohesion, independent change cadence, and could potentially become a separate service if needed.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 9</span>
+        <h2>Two teams are arguing. Team A wants the "Payment" component to include fraud detection logic. Team B wants fraud detection as its own component. How do you decide?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Apply cohesion analysis: is fraud detection functionally cohesive with payment processing, or is it a separate concern?</li>
+  <li>Check change cadence: fraud rules change frequently (daily ML model updates); payment flow changes rarely</li>
+  <li>Check team expertise: fraud detection may require data science skills that payment engineers don't have</li>
+  <li>Check scaling: fraud detection may need different compute (ML inference) vs. payment (I/O-bound API calls)</li>
+  <li>The different change cadence and different expertise strongly suggest separation</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Deciding based on organizational politics rather than architectural principles</li>
+  <li>Not considering change cadence as a primary factor</li>
+  <li>Conflating "related in the workflow" with "should be in the same component"</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd separate them. Though fraud detection happens during the payment workflow, it has fundamentally different characteristics: fraud rules change daily (ML model retraining, new fraud patterns) while payment flow is stable; fraud requires data science expertise while payment requires financial API integration; fraud detection may need GPU/ML inference infrastructure while payment is I/O-bound. These indicate separate change cadences, separate team ownership, and separate scaling needs — the three signals that demand separate components. The payment component invokes the fraud detection component via a clear interface. If they were truly inseparable (same team, same change cadence, same scaling), I'd keep them together — but the evidence points to separation.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 9</span>
+        <h2>You're doing an Event Storming workshop and the team has identified 30 domain events on the wall. How do you go from events to component boundaries?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Group events by aggregate — events emitted by the same aggregate belong to the same component</li>
+  <li>Identify bounded contexts: clusters of events that share a common language and data model</li>
+  <li>Look for "pivotal events" that mark handoffs between contexts (OrderPlaced is where Order context hands off to Fulfillment context)</li>
+  <li>The commands that trigger events reveal which actors/components are responsible</li>
+  <li>Bounded contexts map directly to components; the seams between them are component boundaries</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Treating every event as a separate component</li>
+  <li>Not understanding the aggregate → bounded context → component mapping</li>
+  <li>Ignoring the relationships between events (which ones always occur together)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>From events to components: First, cluster events by aggregate (events about the same entity: OrderCreated, OrderUpdated, OrderShipped all relate to the Order aggregate). Second, identify bounded contexts by looking for language boundaries — when the same word means different things to different groups ("account" in billing vs. "account" in authentication), you've found a context boundary. Third, find pivotal events that mark handoffs between contexts (PaymentConfirmed is where Payment ends and Fulfillment begins). Each bounded context becomes a candidate component. The commands triggering events reveal the component's responsibilities, and the events themselves define the component's outputs to the rest of the system.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 9</span>
+        <h2>A developer wants to extract a component into its own microservice. The component currently makes 50+ synchronous calls per request to the parent monolith's database. What concerns do you raise?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>50+ synchronous DB calls per request means this component is tightly coupled to shared data — it's not truly independent</li>
+  <li>Reference the quantum litmus test: can it be deployed, scaled, and fail independently? Not with 50 DB calls to the monolith</li>
+  <li>Extracting it creates a "distributed monolith" — the costs of distribution without the benefits</li>
+  <li>The component needs data ownership first (own its data) before it can be a true service</li>
+  <li>Apply the "pull toward staying together" column: tightly coupled data, heavy synchronous chatter, shared transaction</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Approving the extraction without examining data coupling</li>
+  <li>Not recognizing that a service dependent on 50 synchronous calls to another system is not independently deployable</li>
+  <li>Treating extraction as purely a deployment decision without considering data architecture</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd block this extraction. A component making 50+ synchronous calls per request to the monolith's database fails the quantum litmus test — it can't deploy independently (DB schema changes break it), can't scale independently (it's bottlenecked on the monolith's DB), and can't fail independently (DB outage kills it). Extracting it creates a distributed monolith: all the operational costs of a network boundary with none of the benefits of independence. Before this component can be a service, it needs to own its data — either by duplicating needed data locally (with eventual consistency) or by reducing its data dependency to a narrow API contract. First refactor the data coupling, then extract.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 9</span>
+        <h2>You're choosing between Actor/Actions, Event Storming, and the Workflow approach for identifying components in a new system. The domain is complex, no one person understands it fully, and you have access to both domain experts and developers. Which technique do you choose and why?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Event Storming is ideal for complex domains where no one person has full understanding</li>
+  <li>It's bottom-up (starts from events/facts) rather than top-down, which avoids premature assumptions</li>
+  <li>It brings domain experts and developers together to build shared understanding</li>
+  <li>The workshop format surfaces implicit knowledge that interviews miss</li>
+  <li>The resulting bounded contexts map directly to components</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Choosing Actor/Actions for a complex domain without justification</li>
+  <li>Not considering the team dynamics and knowledge distribution in the choice</li>
+  <li>Not explaining why the chosen technique fits the specific constraints</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Event Storming is the clear choice here. It's designed exactly for this situation: complex domains where understanding is distributed across many people. The workshop format puts domain experts and developers in the same room, using domain events (concrete facts about what happens) as the shared language. It's bottom-up — you start with "what happens in this system?" rather than assumptions about structure, which prevents premature decomposition based on incomplete understanding. The output (aggregates, bounded contexts, pivotal events) maps directly to component boundaries. Actor/Actions works for well-understood domains. Workflow approach works for clear end-to-end processes. Event Storming works for complexity and distributed knowledge.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 9</span>
+        <h2>Your architecture has a "Notification" component that sends emails, SMS, and push notifications. Three domain teams (Orders, Marketing, Support) each want to add their own notification templates and logic. How do you handle the competing demands on this shared component?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>This is a component granularity and ownership question — a shared component serving multiple domains creates contention</li>
+  <li>Options: (1) Keep shared but make it a pure infrastructure service with no domain logic, (2) Split into per-domain notification components, (3) Microkernel approach — notification core with domain-specific plug-ins</li>
+  <li>The key question: does notification logic vary by domain (templates, rules, channels) or is it truly generic?</li>
+  <li>If domain-specific logic is leaking in, the component has lost functional cohesion — it's becoming "everything notification-related"</li>
+  <li>Consider Conway's Law: three teams contending on one component = coordination bottleneck</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Keeping the shared component and hoping coordination will work (it won't with three competing teams)</li>
+  <li>Splitting into three copies with no shared infrastructure (duplicating delivery logic)</li>
+  <li>Not recognizing this as a cohesion problem</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The contention signals a cohesion problem: domain-specific notification logic (templates, rules, channel preferences) is mixing with generic delivery infrastructure (SMTP, SMS gateway, push service integration). I'd split along this seam: a shared Notification Infrastructure component that handles delivery mechanics (send via channel X with retry Y), and per-domain notification logic that lives within each domain's component (the Order component decides when and what to notify, then calls the infrastructure). This gives each domain team autonomy over their notification rules while sharing the expensive delivery integration. It's essentially the microkernel pattern applied at the component level.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 9</span>
+        <h2>You've identified your candidate components and are ready to choose an architectural style. But you realize your "User Profile" component has three conflicting architecture characteristics: it needs high read performance (millions of profile views), high write consistency (profile updates must be immediately visible), and high availability. How does this tension inform your component design?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>These three characteristics tension directly with CAP theorem — you likely can't fully satisfy all three</li>
+  <li>Consider CQRS (Command Query Responsibility Segregation): split the component into read-optimized and write-optimized sides</li>
+  <li>The read side can be eventually consistent (cached, replicated) for high performance and availability</li>
+  <li>The write side can prioritize consistency (single authoritative store, synchronous confirmation)</li>
+  <li>This might mean the "User Profile" component is actually two components (or two quanta) with different characteristics</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Treating a single component as the only option without considering internal decomposition</li>
+  <li>Not recognizing the CAP theorem tension</li>
+  <li>Proposing "just add caching" without acknowledging the consistency trade-off</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This characteristic conflict suggests the component needs internal decomposition. I'd apply CQRS: split User Profile into a read model (optimized for millions of profile views — heavily cached, replicated across regions, eventually consistent) and a write model (optimized for consistency — single authoritative store, synchronous writes, immediate confirmation to the writer). The read model gets high performance and availability. The write model gets consistency. The trade-off is a brief window where readers see stale data after a write — which for profile views is usually acceptable ("your update will be visible within a few seconds"). This approach turns one impossible component into two tractable ones, each optimized for its primary characteristic.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

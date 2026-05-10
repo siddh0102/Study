@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02 - Transactions</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>02 - Transactions</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Designing Data-Intensive Applications</em>, Ch. 7</p>
+        <aside class="notes">This lesson covers: 02 - Transactions. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Designing Data-Intensive Applications</em>, Ch. 7</blockquote>
+
+        <aside class="notes">Source: Designing Data-Intensive Applications, Ch. 7</aside>
+      </section>
+
+      <section>
+        <h2>Why Transactions Exist</h2>
+        <p>A transaction is a contract: <em>"a set of operations either all succeeds or none does."</em> Without transactions, the application would have to handle every partial-failure permutation manually.</p>
+<p>Think of transferring money between two accounts: debit one, credit the other. If the process crashes between those two steps, you've lost money into the void. Transactions let you wrap both operations so that either both happen or neither does — the database handles the cleanup if something goes wrong mid-way.</p>
+
+        <aside class="notes">A transaction is a contract: &quot;a set of operations either all succeeds or none does.&quot; Without transactions, the application would have to handle every partial-failure permutation manually. Think of transferring money between two accounts: debit one, credit the other. If the process crashes between those two steps, you've lost money into the void. Transactions let you wrap both operations so that either both happen or neither does — the database handles the cleanup if something goes wrong mid-way.</aside>
+      </section>
+
+      <section>
+        <h2>ACID — But Read Critically</h2>
+        <div class="mermaid">
+flowchart LR
+    A[Atomicity] --- C[Consistency]
+    C --- I[Isolation]
+    I --- D[Durability]
+</div>
+<p>ACID is the classic acronym for transaction guarantees, but its letters mean different things to different people and databases. The table below contrasts common assumptions with the precise technical meaning.</p>
+<table>
+<thead><tr><th>Letter</th><th>What people <em>think</em> it means</th><th>What it really means</th></tr></thead>
+<tbody>
+<tr><td><strong>A</strong> Atomicity</td><td>"Multi-stage transaction"</td><td>All-or-nothing on <strong>abort</strong> — if any part fails, all changes are rolled back as if nothing happened</td></tr>
+<tr><td><strong>C</strong> Consistency</td><td>DB consistency</td><td>Application-level invariants — <strong>app's responsibility, not DB's</strong>. The DB can't know that "account balance must be >= 0" unless you tell it</td></tr>
+<tr><td><strong>I</strong> Isolation</td><td>Strong serializable</td><td>Most DBs default to weaker levels that allow some anomalies. The word "isolated" is misleadingly absolute</td></tr>
+<tr><td><strong>D</strong> Durability</td><td>Survives crashes</td><td>Only on machines you control; replicas have caveats. Writing to disk doesn't help if the disk fails and you have no replica</td></tr>
+</tbody></table>
+
+        <aside class="notes">ACID is the classic acronym for transaction guarantees, but its letters mean different things to different people and databases. The table below contrasts common assumptions with the precise technical meaning.</aside>
+      </section>
+
+      <section>
+        <blockquote>Kleppmann's point: ACID is a <strong>vague marketing term</strong>. Look at exactly what your DB provides. Two databases both claiming "ACID compliance" may offer very different isolation guarantees.</blockquote>
+
+        <aside class="notes">Kleppmann's point: ACID is a vague marketing term. Look at exactly what your DB provides. Two databases both claiming &quot;ACID compliance&quot; may offer very different isolation guarantees.</aside>
+      </section>
+
+      <section>
+        <h2>Single vs Multi-Object Transactions</h2>
+        <ul>
+  <li><strong>Single-object:</strong> atomic update of one row. Most DBs guarantee this via hardware-level compare-and-swap or write-ahead logging.</li>
+  <li><strong>Multi-object:</strong> atomic across multiple rows / tables / collections. The hard case, because the DB must coordinate multiple independent storage locations.</li>
+</ul>
+<p>NoSQL DBs that "don't have transactions" usually mean <em>no multi-object</em>. They still guarantee atomicity for a single document/row — what they lack is the ability to atomically update two documents together.</p>
+
+        <aside class="notes">Single-object: atomic update of one row. Most DBs guarantee this via hardware-level compare-and-swap or write-ahead logging. Multi-object: atomic across multiple rows / tables / collections. The hard case, because the DB must coordinate multiple independent storage locations. NoSQL DBs that &quot;don't have transactions&quot; usually mean no multi-object. They still guarantee atomicity for a single document/row — what they lack is the ability to atomically update two documents together.</aside>
+      </section>
+
+      <section>
+        <h2>Concurrency Phenomena (and the Isolation Levels That Prevent Them)</h2>
+        <p>When multiple transactions run at the same time, they can interfere with each other in subtle ways. These interference patterns are formally categorized as "concurrency phenomena." Understanding them is critical because most bugs from concurrent database access fall into one of these categories.</p>
+<div class="mermaid">
+flowchart TD
+    P1[Dirty reads]
+    P2[Dirty writes]
+    P3[Read skew<br/>non-repeatable read]
+    P4[Lost updates]
+    P5[Write skew]
+    P6[Phantoms]
+</div>
+<table>
+<thead><tr><th>Phenomenon</th><th>What goes wrong</th></tr></thead>
+<tbody>
+<tr><td><strong>Dirty read</strong></td><td>Read uncommitted data from another tx. You see a half-finished update that might be rolled back — your decision is based on data that never officially existed.</td></tr>
+<tr><td><strong>Dirty write</strong></td><td>Overwrite uncommitted data from another tx. Two transactions interleave their writes to different fields of the same object, producing an inconsistent chimera.</td></tr>
+<tr><td><strong>Read skew</strong></td><td>Same query in same tx returns different results. You read account A, then account B, but between those two reads another tx moved money from A to B — your snapshot is internally inconsistent.</td></tr>
+<tr><td><strong>Lost update</strong></td><td>Two tx read same value, both write — one lost. Classic "counter increment" bug: both read 5, both write 6, instead of 7.</td></tr>
+<tr><td><strong>Write skew</strong></td><td>Read X, write Y based on X; another tx invalidates X. You make a decision based on a condition that another transaction is simultaneously changing — your decision is logically stale.</td></tr>
+<tr><td><strong>Phantom</strong></td><td>New row matches your earlier query during your tx. You checked "no conflicting booking exists," but another tx inserts one between your check and your insert.</td></tr>
+</tbody></table>
+
+        <aside class="notes">When multiple transactions run at the same time, they can interfere with each other in subtle ways. These interference patterns are formally categorized as &quot;concurrency phenomena.&quot; Understanding them is critical because most bugs from concurrent database access fall into one of these categories.</aside>
+      </section>
+
+      <section>
+        <h3>Isolation Levels and What They Prevent</h3>
+        <p>This table is the most important reference in the chapter. It tells you exactly which anomalies your chosen isolation level protects against. Read it from left to right for each row to understand what guarantees you actually have.</p>
+<table>
+<thead><tr><th>Level</th><th>Dirty read</th><th>Dirty write</th><th>Read skew</th><th>Lost update</th><th>Write skew</th><th>Phantom</th></tr></thead>
+<tbody>
+<tr><td><strong>Read uncommitted</strong></td><td>❌ allowed</td><td>✅ prevented</td><td>❌</td><td>❌</td><td>❌</td><td>❌</td></tr>
+<tr><td><strong>Read committed</strong></td><td>✅</td><td>✅</td><td>❌</td><td>❌</td><td>❌</td><td>❌</td></tr>
+<tr><td><strong>Snapshot isolation</strong></td><td>✅</td><td>✅</td><td>✅</td><td>(varies)</td><td>❌</td><td>✅ for reads</td></tr>
+<tr><td><strong>Serializable</strong></td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+</tbody></table>
+<blockquote><strong>Most DBs default to "Read Committed."</strong> That is <em>much weaker</em> than most developers assume. It means your application is vulnerable to read skew, lost updates, write skew, and phantoms unless you explicitly handle them.</blockquote>
+
+        <aside class="notes">This table is the most important reference in the chapter. It tells you exactly which anomalies your chosen isolation level protects against. Read it from left to right for each row to understand what guarantees you actually have. Most DBs default to &quot;Read Committed.&quot; That is much weaker than most developers assume. It means your application is vulnerable to read skew, lost updates, write skew, and phantoms unless you explicitly handle them.</aside>
+      </section>
+
+      <section>
+        <h2>Snapshot Isolation (MVCC)</h2>
+        <p>The most common "strong-ish" isolation level. The key trick: every transaction sees a <strong>consistent snapshot</strong> of the database as of its start time. No matter how long your transaction runs, it sees a frozen-in-time view of all data.</p>
+<div class="mermaid">
+flowchart LR
+    T1[T1 start] -- sees snapshot S1 --> Read1[reads]
+    T2[T2 start] -- sees snapshot S2 --> Read2[reads]
+    T3[T3 start] -- sees snapshot S3 --> Read3[reads]
+</div>
+<p><strong>How:</strong> the DB keeps multiple versions of each row (MVCC = Multi-Version Concurrency Control). Tx reads the version visible to its snapshot. Each row has a "created by" and "deleted by" transaction ID — a transaction only sees versions created by transactions that committed before it started.</p>
+<p>Snapshot isolation <strong>doesn't</strong> prevent lost updates or write skew. This is the crucial limitation: it protects reads (you always see consistent data) but does not prevent two concurrent writers from making conflicting decisions based on their respective snapshots.</p>
+
+        <aside class="notes">The most common &quot;strong-ish&quot; isolation level. The key trick: every transaction sees a consistent snapshot of the database as of its start time. No matter how long your transaction runs, it sees a frozen-in-time view of all data. How: the DB keeps multiple versions of each row (MVCC = Multi-Version Concurrency Control). Tx reads the version visible to its snapshot. Each row has a &quot;created by&quot; and &quot;deleted by&quot; transaction ID — a transaction only sees versions created by transactions that committed before it started. Snapshot isolation doesn't prevent lost updates or write skew. This is the crucial limitation: it protects reads (you always see consistent data) but does not prevent two concurrent writers from making conflicting decisions based on their respective snapshots.</aside>
+      </section>
+
+      <section>
+        <h2>Preventing Lost Updates</h2>
+        <p>The lost update problem occurs whenever two transactions perform a read-modify-write cycle on the same data. Both read the same old value, compute a new value, and write it — the second write blindly overwrites the first.</p>
+<div class="mermaid">
+sequenceDiagram
+    T1->>DB: read x = 5
+    T2->>DB: read x = 5
+    T1->>DB: write x = 6
+    T2->>DB: write x = 6
+    Note over DB: T1's update is lost
+</div>
+<p><strong>Solutions:</strong></p>
+<ol>
+  <li><strong>Atomic update</strong> — <code>UPDATE counter SET val = val + 1</code> (DB does it atomically). The read and write happen as one indivisible step, so there's no window for another transaction to sneak in.</li>
+  <li><strong>Explicit locking</strong> — <code>SELECT ... FOR UPDATE</code>. You tell the DB "I'm going to modify this row, so lock it until I'm done." Other transactions wanting the same row will block.</li>
+  <li><strong>Compare-and-set</strong> — <code>UPDATE x = 6 WHERE x = 5</code>. This only succeeds if no one changed the value since you read it. If it fails (0 rows affected), you retry.</li>
+  <li><strong>Conflict detection</strong> (snapshot isolation can detect at commit time). The DB notices that another committed transaction modified the same row and aborts yours.</li>
+</ol>
+
+        <aside class="notes">The lost update problem occurs whenever two transactions perform a read-modify-write cycle on the same data. Both read the same old value, compute a new value, and write it — the second write blindly overwrites the first. Solutions: Atomic update — UPDATE counter SET val = val + 1 (DB does it atomically). The read and write happen as one indivisible step, so there's no window for another transaction to sneak in. Explicit locking — SELECT ... FOR UPDATE. You tell the DB &quot;I'm going to modify this row, so lock it until I'm done.&quot; Other transactions wanting the same row will block. Compare-and-set — UPDATE x = 6 WHERE x = 5. This only succeeds if no one changed the value since you read it. If it fails (0 rows affected), you retry. Conflict detection (snapshot isolation can detect at commit tim...</aside>
+      </section>
+
+      <section>
+        <h2>Write Skew</h2>
+        <p>The trickiest. Two tx read overlapping data, then make decisions that <em>together</em> violate an invariant. Unlike lost updates (which involve the same row), write skew involves reading one set of rows and writing to a different set — the conflict is at the <em>logical</em> level, not the row level.</p>
+<blockquote>Classic example: hospital on-call. Two doctors reading "≥1 doctor on call" both decide to go off duty.</blockquote>
+<div class="mermaid">
+sequenceDiagram
+    Doc1->>DB: count on-call → 2
+    Doc2->>DB: count on-call → 2
+    Doc1->>DB: set my-on-call=false
+    Doc2->>DB: set my-on-call=false
+    Note over DB: Now 0 on call — invariant violated
+</div>
+<p>Each doctor's action is individually valid (there are still 2 on-call), but combined they violate the constraint. The DB can't catch this with row-level locking because neither doctor writes to the <em>same</em> row — they each update their own record.</p>
+<p><strong>Solutions:</strong></p>
+<ul>
+  <li>Materialize the conflict (insert a row representing the constraint). Create a "lock row" that represents "the on-call schedule" and <code>SELECT ... FOR UPDATE</code> on it before making changes. Now both transactions compete for the same row.</li>
+  <li>Serializable isolation. The only complete solution — the DB detects that the two transactions' reads and writes form a cycle.</li>
+  <li>Application-level lock on the abstract "decision." Use a distributed lock (e.g., Redis) to serialize access to the business operation.</li>
+</ul>
+
+        <aside class="notes">The trickiest. Two tx read overlapping data, then make decisions that together violate an invariant. Unlike lost updates (which involve the same row), write skew involves reading one set of rows and writing to a different set — the conflict is at the logical level, not the row level. Classic example: hospital on-call. Two doctors reading &quot;≥1 doctor on call&quot; both decide to go off duty. Each doctor's action is individually valid (there are still 2 on-call), but combined they violate the constraint. The DB can't catch this with row-level locking because neither doctor writes to the same row — they each update their own record. Solutions: Materialize the conflict (insert a row representing the constraint). Create a &quot;lock row&quot; that represents &quot;the on-call schedule&quot; and SELECT ... FOR UPDATE on ...</aside>
+      </section>
+
+      <section>
+        <h2>Serializable Isolation — Three Implementations</h2>
+        <p>Serializable isolation guarantees that the result of concurrent transactions is equivalent to running them in <em>some</em> serial order. It prevents all anomalies but comes at a performance cost. There are three fundamentally different ways to achieve it.</p>
+
+        <aside class="notes">Serializable isolation guarantees that the result of concurrent transactions is equivalent to running them in some serial order. It prevents all anomalies but comes at a performance cost. There are three fundamentally different ways to achieve it.</aside>
+      </section>
+
+      <section>
+        <h3>1. Actual Serial Execution</h3>
+        <p>Run transactions one at a time on a single thread (Redis, VoltDB, H-Store). No concurrency means no concurrency bugs — the simplest possible solution.</p>
+<p>✅ Easy to reason about. ❌ One CPU max. Suitable for in-memory, short transactions. If transactions are long or require disk I/O, the entire system blocks.</p>
+
+        <aside class="notes">Run transactions one at a time on a single thread (Redis, VoltDB, H-Store). No concurrency means no concurrency bugs — the simplest possible solution. ✅ Easy to reason about. ❌ One CPU max. Suitable for in-memory, short transactions. If transactions are long or require disk I/O, the entire system blocks.</aside>
+      </section>
+
+      <section>
+        <h3>2. Two-Phase Locking (2PL)</h3>
+        <p>Strict locks on all read/written rows; release at commit. "Two-phase" means locks are acquired during the transaction (growing phase) and all released at commit/abort (shrinking phase).</p>
+<p>✅ Strong correctness. ❌ Locks → contention → low throughput, deadlocks. Readers block writers and writers block readers. Under high load, transactions spend more time waiting for locks than doing work.</p>
+
+        <aside class="notes">Strict locks on all read/written rows; release at commit. &quot;Two-phase&quot; means locks are acquired during the transaction (growing phase) and all released at commit/abort (shrinking phase). ✅ Strong correctness. ❌ Locks → contention → low throughput, deadlocks. Readers block writers and writers block readers. Under high load, transactions spend more time waiting for locks than doing work.</aside>
+      </section>
+
+      <section>
+        <h3>3. Serializable Snapshot Isolation (SSI)</h3>
+        <p>Optimistic — proceed under snapshot isolation, abort transactions whose decisions are <em>invalidated</em> by concurrent commits. Used in PostgreSQL (since 9.1).</p>
+<p>✅ Concurrency-friendly. Readers never block writers and vice versa. ❌ Aborts under contention → application must retry. If many transactions touch the same data, abort rates rise, making this less efficient than 2PL for high-contention workloads.</p>
+
+        <aside class="notes">Optimistic — proceed under snapshot isolation, abort transactions whose decisions are invalidated by concurrent commits. Used in PostgreSQL (since 9.1). ✅ Concurrency-friendly. Readers never block writers and vice versa. ❌ Aborts under contention → application must retry. If many transactions touch the same data, abort rates rise, making this less efficient than 2PL for high-contention workloads.</aside>
+      </section>
+
+      <section>
+        <h2>Practical Defaults</h2>
+        <p>This table gives you a starting point for choosing isolation levels based on your workload. Start with the weakest level that meets your correctness requirements — stronger isolation is never free.</p>
+<table>
+<thead><tr><th>Need</th><th>Suggested isolation</th></tr></thead>
+<tbody>
+<tr><td>Web app reads + writes single rows</td><td>Read Committed (default)</td></tr>
+<tr><td>Reports / analytics across many rows</td><td>Snapshot Isolation</td></tr>
+<tr><td>Financial / safety-critical</td><td>Serializable</td></tr>
+<tr><td>In-memory, low contention</td><td>Serial Execution (Redis pattern)</td></tr>
+</tbody></table>
+
+        <aside class="notes">This table gives you a starting point for choosing isolation levels based on your workload. Start with the weakest level that meets your correctness requirements — stronger isolation is never free.</aside>
+      </section>
+
+      <section>
+        <h2>What Transactions Don't Solve</h2>
+        <ul>
+  <li>Idempotency for retried operations (the <em>client</em> might retry on a network blip). The transaction committed successfully, but the client never received the ack. It retries — now you have a duplicate. Transactions don't prevent this; idempotency keys do.</li>
+  <li>Cross-service transactions (covered by saga, Week 2 → Saga). A transaction only works within a single database. When your operation spans multiple services with independent databases, you need a different coordination mechanism.</li>
+  <li>Consistency of <em>application invariants</em> (still your code's job). The "C" in ACID is not free — you must define and enforce your business rules in application logic or database constraints.</li>
+</ul>
+
+        <aside class="notes">Idempotency for retried operations (the client might retry on a network blip). The transaction committed successfully, but the client never received the ack. It retries — now you have a duplicate. Transactions don't prevent this; idempotency keys do. Cross-service transactions (covered by saga, Week 2 → Saga). A transaction only works within a single database. When your operation spans multiple services with independent databases, you need a different coordination mechanism. Consistency of application invariants (still your code's job). The &quot;C&quot; in ACID is not free — you must define and enforce your business rules in application logic or database constraints.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/02-transactions-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

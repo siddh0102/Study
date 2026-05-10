@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>08 - DDD: Context Mapping</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>08 - DDD: Context Mapping</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Domain-Driven Design Distilled</em> — Vaughn Vernon, Ch. 4</p>
+        <aside class="notes">This lesson covers: 08 - DDD: Context Mapping. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Domain-Driven Design Distilled</em> — Vaughn Vernon, Ch. 4</blockquote>
+
+        <aside class="notes">Source: Domain-Driven Design Distilled — Vaughn Vernon, Ch. 4</aside>
+      </section>
+
+      <section>
+        <h2>What Context Mapping Is</h2>
+        <p>A context map defines the <strong>relationships between bounded contexts</strong> — how they integrate, who depends on whom, and what the power dynamics are. It is a strategic design tool, not a UML diagram.</p>
+<p>Context maps answer: <em>When Context A needs something from Context B, what is the nature of that relationship?</em> This matters because the nature of the relationship determines how much control you have, how much translation you need, and how coupled your evolution will be. Two teams integrating as "partners" have a very different working dynamic than a team "conforming" to an external API they cannot influence.</p>
+
+        <aside class="notes">A context map defines the relationships between bounded contexts — how they integrate, who depends on whom, and what the power dynamics are. It is a strategic design tool, not a UML diagram. Context maps answer: When Context A needs something from Context B, what is the nature of that relationship? This matters because the nature of the relationship determines how much control you have, how much translation you need, and how coupled your evolution will be. Two teams integrating as &quot;partners&quot; have a very different working dynamic than a team &quot;conforming&quot; to an external API they cannot influence.</aside>
+      </section>
+
+      <section>
+        <h3>Partnership</h3>
+        <p>Two teams in two contexts <strong>succeed or fail together</strong>. They coordinate closely, align roadmaps, and evolve their interfaces jointly.</p>
+<ul>
+  <li>Mutual dependency, mutual scheduling. Neither team can release without considering the other.</li>
+  <li>Works only with high trust and communication. Both teams must be invested in each other's success.</li>
+  <li>Rare in practice at scale. As organizations grow, the coordination cost of true partnerships becomes prohibitive.</li>
+</ul>
+<p>Think of partnership like two people carrying a couch through a doorway — both must move in sync or they both fail. It works for closely-collaborating teams but does not scale.</p>
+
+        <aside class="notes">Two teams in two contexts succeed or fail together. They coordinate closely, align roadmaps, and evolve their interfaces jointly. Mutual dependency, mutual scheduling. Neither team can release without considering the other. Works only with high trust and communication. Both teams must be invested in each other's success. Rare in practice at scale. As organizations grow, the coordination cost of true partnerships becomes prohibitive. Think of partnership like two people carrying a couch through a doorway — both must move in sync or they both fail. It works for closely-collaborating teams but does not scale.</aside>
+      </section>
+
+      <section>
+        <h3>Shared Kernel</h3>
+        <p>Two contexts share a <strong>small, explicitly defined subset</strong> of the model. Both teams own it. Changes require agreement from both.</p>
+<ul>
+  <li>Minimizes duplication of a truly shared concept. For example, a Money value object used identically by both Billing and Payments — better to share one well-tested implementation than maintain two.</li>
+  <li>Dangerous if the kernel grows — becomes tight coupling. The shared subset must be small, stable, and change-resistant. If it grows to 20 classes, you have accidentally merged the contexts.</li>
+  <li>Must be small, versioned, and tested by both teams. Treat it like a shared library with strict semver and both teams in the CI pipeline.</li>
+</ul>
+
+        <aside class="notes">Two contexts share a small, explicitly defined subset of the model. Both teams own it. Changes require agreement from both. Minimizes duplication of a truly shared concept. For example, a Money value object used identically by both Billing and Payments — better to share one well-tested implementation than maintain two. Dangerous if the kernel grows — becomes tight coupling. The shared subset must be small, stable, and change-resistant. If it grows to 20 classes, you have accidentally merged the contexts. Must be small, versioned, and tested by both teams. Treat it like a shared library with strict semver and both teams in the CI pipeline.</aside>
+      </section>
+
+      <section>
+        <h3>Customer-Supplier (Upstream/Downstream)</h3>
+        <p>The <strong>upstream</strong> context provides a service; the <strong>downstream</strong> context consumes it. The upstream team can (and does) set the terms.</p>
+<ul>
+  <li>Downstream has some influence (as a "customer") but ultimately depends on upstream's timeline. If the upstream team says "we will add that field in Q3," the downstream team waits.</li>
+  <li>Healthy when the upstream team plans for downstream needs. A good upstream team treats its downstream consumers as customers whose requirements matter — just not as equals who share decision-making.</li>
+</ul>
+<p>This is the most common integration pattern in practice. Most inter-team dependencies look like this: one team provides a service, others consume it.</p>
+
+        <aside class="notes">The upstream context provides a service; the downstream context consumes it. The upstream team can (and does) set the terms. Downstream has some influence (as a &quot;customer&quot;) but ultimately depends on upstream's timeline. If the upstream team says &quot;we will add that field in Q3,&quot; the downstream team waits. Healthy when the upstream team plans for downstream needs. A good upstream team treats its downstream consumers as customers whose requirements matter — just not as equals who share decision-making. This is the most common integration pattern in practice. Most inter-team dependencies look like this: one team provides a service, others consume it.</aside>
+      </section>
+
+      <section>
+        <h3>Conformist</h3>
+        <p>The downstream context <strong>has no influence</strong> on the upstream. It conforms to whatever the upstream provides — take it or leave it. There is no negotiation, no feature requests, no accommodation.</p>
+<ul>
+  <li>Common with external APIs, legacy systems, or dominant platform teams. If you integrate with Stripe's API, you conform to their model — they will not redesign it for you.</li>
+  <li>Downstream adapts its model to match upstream's, even if it's not ideal. This means upstream's terminology and structure leak into your code, which is the price of conformity.</li>
+</ul>
+
+        <aside class="notes">The downstream context has no influence on the upstream. It conforms to whatever the upstream provides — take it or leave it. There is no negotiation, no feature requests, no accommodation. Common with external APIs, legacy systems, or dominant platform teams. If you integrate with Stripe's API, you conform to their model — they will not redesign it for you. Downstream adapts its model to match upstream's, even if it's not ideal. This means upstream's terminology and structure leak into your code, which is the price of conformity.</aside>
+      </section>
+
+      <section>
+        <h3>Anti-Corruption Layer (ACL)</h3>
+        <p>The downstream context builds a <strong>translation layer</strong> that protects its model from the upstream's model. The ACL converts between models at the boundary. This is the antidote to conformity — instead of accepting the upstream model into your code, you translate at the boundary and keep your internal model clean.</p>
+<ul>
+  <li>Essential when the upstream model is messy, legacy, or misaligned with downstream needs. If the mainframe returns <code>CUST_NUM</code> with embedded region codes and your domain uses clean UUIDs, the ACL handles that translation.</li>
+  <li>Prevents upstream concepts from leaking into and corrupting the downstream model. Without the ACL, legacy terminology and structure gradually infect your clean code until it mirrors the old system.</li>
+  <li>The cost is the translation code; the benefit is model purity. You pay upfront to maintain a translation layer; you save continuously by keeping your domain model clean and aligned with your Ubiquitous Language.</li>
+</ul>
+
+        <aside class="notes">The downstream context builds a translation layer that protects its model from the upstream's model. The ACL converts between models at the boundary. This is the antidote to conformity — instead of accepting the upstream model into your code, you translate at the boundary and keep your internal model clean. Essential when the upstream model is messy, legacy, or misaligned with downstream needs. If the mainframe returns CUST_NUM with embedded region codes and your domain uses clean UUIDs, the ACL handles that translation. Prevents upstream concepts from leaking into and corrupting the downstream model. Without the ACL, legacy terminology and structure gradually infect your clean code until it mirrors the old system. The cost is the translation code; the benefit is model purity. You pay upfr...</aside>
+      </section>
+
+      <section>
+        <h3>Open Host Service (OHS) / Published Language</h3>
+        <p>The upstream context provides a <strong>well-defined protocol</strong> (API, schema, events) designed for multiple consumers. Often paired with a Published Language (standard format like JSON Schema, Protobuf, Avro).</p>
+<ul>
+  <li>One-to-many: serves multiple downstream contexts. The API is designed as a product, not as a favor to one particular consumer.</li>
+  <li>Versioned, documented, treated as a product. It has its own lifecycle, backward-compatibility guarantees, and documentation.</li>
+</ul>
+<p>This is how platform teams should expose their capabilities. Instead of point-to-point integrations with each consumer, they publish a well-designed, general-purpose interface.</p>
+
+        <aside class="notes">The upstream context provides a well-defined protocol (API, schema, events) designed for multiple consumers. Often paired with a Published Language (standard format like JSON Schema, Protobuf, Avro). One-to-many: serves multiple downstream contexts. The API is designed as a product, not as a favor to one particular consumer. Versioned, documented, treated as a product. It has its own lifecycle, backward-compatibility guarantees, and documentation. This is how platform teams should expose their capabilities. Instead of point-to-point integrations with each consumer, they publish a well-designed, general-purpose interface.</aside>
+      </section>
+
+      <section>
+        <h3>Separate Ways</h3>
+        <p>Two contexts <strong>do not integrate at all</strong>. They solve overlapping problems independently.</p>
+<ul>
+  <li>Chosen when integration cost exceeds duplication cost. If the effort to keep two systems in sync is greater than the cost of each maintaining its own copy of a concept, separate ways is the rational choice.</li>
+  <li>Legitimate choice — not every context needs to talk. Choosing not to integrate is a deliberate architectural decision that should be documented, not a sign of failure.</li>
+</ul>
+
+        <aside class="notes">Two contexts do not integrate at all. They solve overlapping problems independently. Chosen when integration cost exceeds duplication cost. If the effort to keep two systems in sync is greater than the cost of each maintaining its own copy of a concept, separate ways is the rational choice. Legitimate choice — not every context needs to talk. Choosing not to integrate is a deliberate architectural decision that should be documented, not a sign of failure.</aside>
+      </section>
+
+      <section>
+        <h3>Big Ball of Mud</h3>
+        <p>A context (usually legacy) with <strong>no discernible structure</strong>. You can't map clean relationships into or out of it because boundaries don't exist inside it.</p>
+<ul>
+  <li>The honest label for many mainframe systems. After 30 years of accumulated changes by dozens of teams, internal boundaries have eroded into undifferentiated code.</li>
+  <li>You work around it with ACLs; you don't pretend it has clean interfaces. The pragmatic approach is to acknowledge the mess and protect new code from it rather than trying to retrofit clean boundaries inside.</li>
+</ul>
+
+        <aside class="notes">A context (usually legacy) with no discernible structure. You can't map clean relationships into or out of it because boundaries don't exist inside it. The honest label for many mainframe systems. After 30 years of accumulated changes by dozens of teams, internal boundaries have eroded into undifferentiated code. You work around it with ACLs; you don't pretend it has clean interfaces. The pragmatic approach is to acknowledge the mess and protect new code from it rather than trying to retrofit clean boundaries inside.</aside>
+      </section>
+
+      <section>
+        <h2>Relationship Summary Table</h2>
+        <p>This table is a quick-reference decision aid. When you identify an integration between two contexts, use the "When to use" column to determine which relationship type applies.</p>
+<table>
+<thead><tr><th>Relationship</th><th>Power dynamic</th><th>Integration style</th><th>When to use</th></tr></thead>
+<tbody>
+<tr><td><strong>Partnership</strong></td><td>Equal</td><td>Co-evolve</td><td>Two teams, one goal, high trust</td></tr>
+<tr><td><strong>Shared Kernel</strong></td><td>Equal</td><td>Shared code/model subset</td><td>Small, stable, truly shared concept</td></tr>
+<tr><td><strong>Customer-Supplier</strong></td><td>Upstream leads</td><td>API with downstream input</td><td>Normal inter-team dependency</td></tr>
+<tr><td><strong>Conformist</strong></td><td>Upstream dominates</td><td>Take what's given</td><td>External/legacy API, no leverage</td></tr>
+<tr><td><strong>ACL</strong></td><td>Downstream protects itself</td><td>Translation layer</td><td>Upstream model is toxic to yours</td></tr>
+<tr><td><strong>OHS / Published Language</strong></td><td>Upstream serves many</td><td>Versioned public API</td><td>Platform team serving N consumers</td></tr>
+<tr><td><strong>Separate Ways</strong></td><td>None</td><td>No integration</td><td>Integration cost > duplication cost</td></tr>
+<tr><td><strong>Big Ball of Mud</strong></td><td>Chaos</td><td>Undefined</td><td>Legacy without internal boundaries</td></tr>
+</tbody></table>
+
+        <aside class="notes">This table is a quick-reference decision aid. When you identify an integration between two contexts, use the &quot;When to use&quot; column to determine which relationship type applies.</aside>
+      </section>
+
+      <section>
+        <h2>Upstream/Downstream Diagram</h2>
+        <div class="mermaid">
+flowchart LR
+    subgraph Upstream
+        OHS[Policy Admin<br/>Open Host Service]
+    end
+    subgraph Downstream1[Downstream: Billing]
+        ACL1[ACL] --> BM[Billing Model]
+    end
+    subgraph Downstream2[Downstream: Claims]
+        ACL2[ACL] --> CM[Claims Model]
+    end
+    subgraph Downstream3[Downstream: Reporting]
+        CONF[Conformist] --> RM[Reporting Model]
+    end
+
+    OHS --> ACL1
+    OHS --> ACL2
+    OHS --> CONF
+</div>
+
+        <aside class="notes">This slide covers: Upstream/Downstream Diagram</aside>
+      </section>
+
+      <section>
+        <p>This diagram shows a common real-world scenario: an upstream Policy Admin context (published as an Open Host Service) being consumed by three downstream contexts with different strategies:</p>
+<ul>
+  <li>Billing and Claims protect themselves with ACLs — they translate upstream concepts into their own language. They do this because their domain models are complex and they cannot afford to have upstream's model leak in and compromise their internal consistency.</li>
+  <li>Reporting conforms — it accepts the upstream model as-is because it's just displaying data. Reporting has no complex domain logic that could be corrupted, so the translation cost of an ACL is not justified.</li>
+</ul>
+
+        <aside class="notes">This diagram shows a common real-world scenario: an upstream Policy Admin context (published as an Open Host Service) being consumed by three downstream contexts with different strategies: Billing and Claims protect themselves with ACLs — they translate upstream concepts into their own language. They do this because their domain models are complex and they cannot afford to have upstream's model leak in and compromise their internal consistency. Reporting conforms — it accepts the upstream model as-is because it's just displaying data. Reporting has no complex domain logic that could be corrupted, so the translation cost of an ACL is not justified.</aside>
+      </section>
+
+      <section>
+        <h2>How to Draw a Context Map</h2>
+        <ol>
+  <li><strong>List all bounded contexts</strong> (including legacy systems and external services). Do not forget third-party APIs (Stripe, Salesforce) and the mainframe — they are contexts too.</li>
+  <li><strong>Draw connections</strong> — where does data/commands flow between contexts?</li>
+  <li><strong>Label each connection</strong> with a relationship type from the table above.</li>
+  <li><strong>Identify upstream vs downstream</strong> for each connection. Follow the data: the context that produces data is upstream; the context that consumes it is downstream.</li>
+  <li><strong>Mark where ACLs exist or are needed</strong> — especially around legacy. Any integration with a Big Ball of Mud should have an ACL protecting the clean context.</li>
+</ol>
+<blockquote>The map is a living artifact. Update it as the system evolves. It belongs on a wall or wiki, visible to all teams.</blockquote>
+
+        <aside class="notes">List all bounded contexts (including legacy systems and external services). Do not forget third-party APIs (Stripe, Salesforce) and the mainframe — they are contexts too. Draw connections — where does data/commands flow between contexts? Label each connection with a relationship type from the table above. Identify upstream vs downstream for each connection. Follow the data: the context that produces data is upstream; the context that consumes it is downstream. Mark where ACLs exist or are needed — especially around legacy. Any integration with a Big Ball of Mud should have an ACL protecting the clean context. The map is a living artifact. Update it as the system evolves. It belongs on a wall or wiki, visible to all teams.</aside>
+      </section>
+
+      <section>
+        <h2>Modernization Relevance</h2>
+        <p>In legacy modernization, the mainframe is typically:</p>
+<ul>
+  <li><strong>Upstream</strong> (it has the data and the rules). It is the source of truth for decades of accumulated business state.</li>
+  <li>A <strong>Big Ball of Mud</strong> (no internal boundaries). Logic, data access, and presentation are intertwined without clear separation.</li>
+  <li>Serving multiple downstream systems as a <strong>Conformist</strong> relationship (everyone bends to the mainframe's model). Every system that integrates with the mainframe adopts its field names, encodings, and assumptions.</li>
+</ul>
+<p>The modernization pattern breaks this dynamic by introducing ACLs:</p>
+<div class="mermaid">
+flowchart LR
+    MF[Mainframe<br/>Big Ball of Mud<br/>Upstream] --> ACL[Anti-Corruption Layer]
+    ACL --> NS[New Service<br/>Clean Bounded Context]
+</div>
+<ol>
+  <li>Place an <strong>ACL</strong> between the new service and the mainframe. This is the single most important architectural decision in the modernization.</li>
+  <li>The ACL translates mainframe data structures into the new context's model. <code>CUST_NUM</code> with embedded region codes becomes a clean <code>CustomerId</code> UUID. Packed-decimal amounts become proper Money value objects.</li>
+  <li>Over time, the new service takes over. The ACL shrinks or disappears as traffic migrates away from the mainframe.</li>
+  <li>The mainframe goes from source-of-truth to read-only archive to decommissioned.</li>
+</ol>
+
+        <aside class="notes">In legacy modernization, the mainframe is typically: Upstream (it has the data and the rules). It is the source of truth for decades of accumulated business state. A Big Ball of Mud (no internal boundaries). Logic, data access, and presentation are intertwined without clear separation. Serving multiple downstream systems as a Conformist relationship (everyone bends to the mainframe's model). Every system that integrates with the mainframe adopts its field names, encodings, and assumptions. The modernization pattern breaks this dynamic by introducing ACLs: Place an ACL between the new service and the mainframe. This is the single most important architectural decision in the modernization. The ACL translates mainframe data structures into the new context's model. CUST_NUM with embedded regio...</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Context maps make <strong>inter-team/inter-system power dynamics</strong> explicit.</li>
+  <li>Every integration has a direction (upstream/downstream) and a relationship type.</li>
+  <li>ACLs are your primary defense against model corruption from legacy or messy upstream systems.</li>
+  <li>OHS + Published Language is how you build a context that serves many consumers cleanly.</li>
+  <li>The mainframe is almost always upstream Big Ball of Mud; wrap it in ACLs during modernization.</li>
+  <li>"Separate Ways" is a valid choice — not everything must integrate.</li>
+  <li>Draw the map, put it on the wall, update it. It's the most valuable strategic artifact a team can have.</li>
+</ul>
+
+        <aside class="notes">Context maps make inter-team/inter-system power dynamics explicit. Every integration has a direction (upstream/downstream) and a relationship type. ACLs are your primary defense against model corruption from legacy or messy upstream systems. OHS + Published Language is how you build a context that serves many consumers cleanly. The mainframe is almost always upstream Big Ball of Mud; wrap it in ACLs during modernization. &quot;Separate Ways&quot; is a valid choice — not everything must integrate. Draw the map, put it on the wall, update it. It's the most valuable strategic artifact a team can have.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week3/08-ddd-context-mapping-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>11 - Sidecar Pattern</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>11 - Sidecar Pattern</h1>
+        <p style="font-size:0.7em;color:#8b949e;">microservices.io/patterns/deployment/sidecar.html + Microsoft cloud design patterns</p>
+        <aside class="notes">This lesson covers: 11 - Sidecar Pattern. Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> microservices.io/patterns/deployment/sidecar.html + Microsoft cloud design patterns</blockquote>
+
+        <aside class="notes">Source: microservices.io/patterns/deployment/sidecar.html + Microsoft cloud design patterns</aside>
+      </section>
+
+      <section>
+        <h2>The Idea</h2>
+        <p>Pair every service with a <strong>separate process / container</strong> that handles cross-cutting infrastructure concerns. The two run on the same host (in K8s: same Pod) and share lifecycle. The name comes from a motorcycle sidecar — attached to the main vehicle, sharing its journey, but separate and removable.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Pod
+        App[Application<br/>business logic only]
+        Side[Sidecar<br/>logging, mTLS, retries, metrics]
+        App -- localhost --> Side
+    end
+    Side -- mesh / outside --> Network
+</div>
+<p>The application code stays clean of infra concerns. The sidecar evolves and is upgraded independently. Your Go service doesn't need to import an mTLS library, a metrics SDK, and a retry framework — the sidecar handles all of that as a separate process, communicating with the app over localhost (essentially zero network latency).</p>
+
+        <aside class="notes">Pair every service with a separate process / container that handles cross-cutting infrastructure concerns. The two run on the same host (in K8s: same Pod) and share lifecycle. The name comes from a motorcycle sidecar — attached to the main vehicle, sharing its journey, but separate and removable. The application code stays clean of infra concerns. The sidecar evolves and is upgraded independently. Your Go service doesn't need to import an mTLS library, a metrics SDK, and a retry framework — the sidecar handles all of that as a separate process, communicating with the app over localhost (essentially zero network latency).</aside>
+      </section>
+
+      <section>
+        <h2>Why Not a Library?</h2>
+        <p>Three reasons sidecars beat shared libraries for cross-cutting concerns:</p>
+<ol>
+  <li><strong>Polyglot.</strong> A sidecar serves any language — your library can't. If you have services in Java, Go, Python, and Node.js, you'd need four implementations of the same retry/mTLS/metrics logic. A sidecar works identically regardless of what language the main app uses.</li>
+  <li><strong>Independent upgrade.</strong> Library upgrades require rebuilding every service. If you ship a critical security fix in your mTLS library, every team must rebuild, retest, and redeploy. A sidecar upgrade = restart the sidecar container — no code changes in any service.</li>
+  <li><strong>Process isolation.</strong> A bug in the sidecar can't crash your app. A memory leak in the metrics collection code won't bring down your order-processing service — the sidecar crashes independently and gets restarted.</li>
+</ol>
+<div class="mermaid">
+flowchart LR
+    Lib[Shared Library] -. "must rebuild N services" .-> Pain
+    SC[Sidecar] -. "deploy once, all benefit" .-> Wins
+</div>
+<blockquote>Trade-off: extra process per service = more memory and a bit of localhost call overhead. Each sidecar container typically consumes 50-128MB of RAM. With thousands of pods, this adds up.</blockquote>
+
+        <aside class="notes">Three reasons sidecars beat shared libraries for cross-cutting concerns: Polyglot. A sidecar serves any language — your library can't. If you have services in Java, Go, Python, and Node.js, you'd need four implementations of the same retry/mTLS/metrics logic. A sidecar works identically regardless of what language the main app uses. Independent upgrade. Library upgrades require rebuilding every service. If you ship a critical security fix in your mTLS library, every team must rebuild, retest, and redeploy. A sidecar upgrade = restart the sidecar container — no code changes in any service. Process isolation. A bug in the sidecar can't crash your app. A memory leak in the metrics collection code won't bring down your order-processing service — the sidecar crashes independently and gets resta...</aside>
+      </section>
+
+      <section>
+        <h2>Common Sidecar Use Cases</h2>
+        <table>
+<thead><tr><th>Concern</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><strong>Service mesh proxy</strong></td><td>Envoy (Istio, Linkerd, Consul Connect) — handles all service-to-service communication</td></tr>
+<tr><td><strong>Logging shipping</strong></td><td>Fluent Bit, Filebeat — tails log files and ships them to a central system</td></tr>
+<tr><td><strong>Metrics scraping / pushing</strong></td><td>Prometheus exporters — exposes app metrics in a standard format</td></tr>
+<tr><td><strong>Distributed tracing</strong></td><td>OTel collector sidecar — collects trace spans and forwards to a backend</td></tr>
+<tr><td><strong>mTLS termination</strong></td><td>Mesh proxy issuing/verifying certs — automates certificate rotation</td></tr>
+<tr><td><strong>Retry / circuit breaking / timeouts</strong></td><td>Mesh proxy — applies resilience policies without app code changes</td></tr>
+<tr><td><strong>Config sync</strong></td><td>Consul Template, Vault Agent — watches for config changes and updates local files</td></tr>
+<tr><td><strong>Secret rotation</strong></td><td>Vault Agent injecting tokens — rotates secrets without app restarts</td></tr>
+<tr><td><strong>Feature flag fetching</strong></td><td>LaunchDarkly Relay — caches flag values locally for fast lookups</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Common Sidecar Use Cases</aside>
+      </section>
+
+      <section>
+        <h2>Service Mesh: Sidecars at Scale</h2>
+        <p>When <em>every</em> service has a proxy sidecar managed centrally, you have a <strong>service mesh</strong>. The mesh is a dedicated infrastructure layer for service-to-service communication — all traffic flows through the sidecar proxies, which are configured by a central control plane.</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Pod1
+        A[App A]
+        E1[Envoy]
+    end
+    subgraph Pod2
+        B[App B]
+        E2[Envoy]
+    end
+    A -- localhost --> E1
+    E1 -. mTLS .-> E2
+    E2 -- localhost --> B
+
+    CP[Mesh Control Plane<br/>Istio / Linkerd] -. config push .-> E1
+    CP -. config push .-> E2
+</div>
+
+        <aside class="notes">When every service has a proxy sidecar managed centrally, you have a service mesh. The mesh is a dedicated infrastructure layer for service-to-service communication — all traffic flows through the sidecar proxies, which are configured by a central control plane.</aside>
+      </section>
+
+      <section>
+        <p>The mesh provides:</p>
+<ul>
+  <li>mTLS between services automatically. Every service-to-service call is encrypted and authenticated without any code changes. The proxies handle certificate issuance, rotation, and verification.</li>
+  <li>Standardized retries, timeouts, circuit breakers. Define retry policies once in the mesh config; they apply uniformly to all services.</li>
+  <li>Traffic shaping (canary, A/B). Route 5% of traffic to the new version, observe metrics, then gradually increase — all without touching application code.</li>
+  <li>Service-to-service authorization policies. Define "Service A can call Service B but not Service C" as mesh policy, enforced by the proxies.</li>
+  <li>Uniform telemetry. Every request between services generates metrics, traces, and access logs — automatically, consistently, across all languages.</li>
+</ul>
+<blockquote>The mesh is <em>invisible</em> to application code — that's the point. Your service makes a plain HTTP call to <code>http://other-service:8080</code>. The sidecar intercepts it, adds mTLS, applies retry policies, records metrics, and routes it appropriately.</blockquote>
+
+        <aside class="notes">The mesh provides: mTLS between services automatically. Every service-to-service call is encrypted and authenticated without any code changes. The proxies handle certificate issuance, rotation, and verification. Standardized retries, timeouts, circuit breakers. Define retry policies once in the mesh config; they apply uniformly to all services. Traffic shaping (canary, A/B). Route 5% of traffic to the new version, observe metrics, then gradually increase — all without touching application code. Service-to-service authorization policies. Define &quot;Service A can call Service B but not Service C&quot; as mesh policy, enforced by the proxies. Uniform telemetry. Every request between services generates metrics, traces, and access logs — automatically, consistently, across all languages. The mesh is in...</aside>
+      </section>
+
+      <section>
+        <h2>Sidecar vs Ambassador (Subtle Distinction)</h2>
+        <p>Both run alongside the app. The Microsoft taxonomy makes this distinction:</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Sidecar
+        SAp[App] --- SS[Sidecar<br/>cross-cutting<br/>e.g. logging]
+    end
+    subgraph Ambassador
+        AAp[App] --- Amb[Ambassador<br/>specific egress<br/>e.g. legacy system adapter]
+    end
+</div>
+<ul>
+  <li><strong>Sidecar</strong> = generic cross-cutting (logging, metrics, mesh). It does the same thing for all services.</li>
+  <li><strong>Ambassador</strong> = specifically a <em>proxy for outgoing connections</em> (e.g., wrapping a legacy SOAP system as a clean REST endpoint for the app). It adapts a specific external dependency.</li>
+</ul>
+<p>In practice the terms overlap; many teams use "sidecar" for both. The important concept is that both patterns keep adaptation/infrastructure logic in a separate process from your business code.</p>
+
+        <aside class="notes">Both run alongside the app. The Microsoft taxonomy makes this distinction: Sidecar = generic cross-cutting (logging, metrics, mesh). It does the same thing for all services. Ambassador = specifically a proxy for outgoing connections (e.g., wrapping a legacy SOAP system as a clean REST endpoint for the app). It adapts a specific external dependency. In practice the terms overlap; many teams use &quot;sidecar&quot; for both. The important concept is that both patterns keep adaptation/infrastructure logic in a separate process from your business code.</aside>
+      </section>
+
+      <section>
+        <h2>Sidecar vs Shared Library — Decision Cheat Sheet</h2>
+        <table>
+<thead><tr><th>Concern</th><th>Library</th><th>Sidecar</th></tr></thead>
+<tbody>
+<tr><td>Polyglot environment</td><td>❌ Must implement per language</td><td>✅ Works for any language</td></tr>
+<tr><td>Upgrade cost</td><td>High — rebuild all services</td><td>Low — restart the sidecar</td></tr>
+<tr><td>Latency-critical</td><td>Slightly faster (in-process)</td><td>Slightly slower (localhost hop)</td></tr>
+<tr><td>In-process state needed</td><td>Easy — same memory space</td><td>Harder — must communicate via IPC</td></tr>
+<tr><td>Startup time-sensitive</td><td>Faster — no extra process</td><td>A few seconds to start sidecar</td></tr>
+<tr><td>Memory budget tight</td><td>Lower — no extra process</td><td>Each pod has the sidecar overhead</td></tr>
+</tbody></table>
+
+        <aside class="notes">This slide covers: Sidecar vs Shared Library — Decision Cheat Sheet</aside>
+      </section>
+
+      <section>
+        <h2>Common Pitfalls</h2>
+        <ol>
+  <li><strong>Tight coupling between app and sidecar lifecycle.</strong> If the sidecar crashes, app can't communicate. Make readiness checks include the sidecar — the pod should be marked "not ready" if the sidecar is down.</li>
+  <li><strong>Sidecar resource creep.</strong> Per-pod overhead x thousands of pods = real money. An Envoy sidecar using 128MB across 2000 pods is 256GB of RAM just for proxies. Watch sidecar CPU/RAM budgets.</li>
+  <li><strong>Operational complexity.</strong> Mesh control planes (Istio especially) are non-trivial. Don't adopt unless you need it — a mesh introduces its own failure modes, version compatibility concerns, and debugging complexity.</li>
+  <li><strong>Localhost coupling.</strong> Sidecar talks to app on localhost — easy to miss in unit tests. Your integration tests must account for the sidecar's presence; locally-run tests without the sidecar may behave differently from production.</li>
+</ol>
+
+        <aside class="notes">Tight coupling between app and sidecar lifecycle. If the sidecar crashes, app can't communicate. Make readiness checks include the sidecar — the pod should be marked &quot;not ready&quot; if the sidecar is down. Sidecar resource creep. Per-pod overhead x thousands of pods = real money. An Envoy sidecar using 128MB across 2000 pods is 256GB of RAM just for proxies. Watch sidecar CPU/RAM budgets. Operational complexity. Mesh control planes (Istio especially) are non-trivial. Don't adopt unless you need it — a mesh introduces its own failure modes, version compatibility concerns, and debugging complexity. Localhost coupling. Sidecar talks to app on localhost — easy to miss in unit tests. Your integration tests must account for the sidecar's presence; locally-run tests without the sidecar may behave dif...</aside>
+      </section>
+
+      <section>
+        <h2>When to Adopt</h2>
+        <p>✅ Polyglot service fleet. The moment you have services in 2+ languages, a sidecar eliminates the need for parallel library implementations. ✅ Need consistent mTLS / retries / observability without per-service code. You want uniform security and resilience guarantees without trusting every team to implement them correctly. ✅ Feature flag, secret rotation, config injection at scale. These operational concerns change frequently and affect all services — a sidecar lets you update them without service redeployment. ✅ Modernization: insulate legacy services with a sidecar offering a clean modern API. A legacy service that speaks SOAP can get a sidecar that exposes REST/gRPC to the rest of the system.</p>
+
+        <aside class="notes">✅ Polyglot service fleet. The moment you have services in 2+ languages, a sidecar eliminates the need for parallel library implementations. ✅ Need consistent mTLS / retries / observability without per-service code. You want uniform security and resilience guarantees without trusting every team to implement them correctly. ✅ Feature flag, secret rotation, config injection at scale. These operational concerns change frequently and affect all services — a sidecar lets you update them without service redeployment. ✅ Modernization: insulate legacy services with a sidecar offering a clean modern API. A legacy service that speaks SOAP can get a sidecar that exposes REST/gRPC to the rest of the system.</aside>
+      </section>
+
+      <section>
+        <h2>When **Not** to Adopt</h2>
+        <p>❌ Few services, single language → shared library is simpler. If you have 5 Go services, a Go library is less operational overhead than a mesh. ❌ Tight latency budgets where every microsecond matters. The localhost hop adds ~0.5-1ms — for ultra-low-latency trading systems, this matters. ❌ Small team without mesh operational experience. A mesh is powerful but complex — if your team can't debug Envoy misconfigurations, it will hurt more than help.</p>
+
+        <aside class="notes">❌ Few services, single language → shared library is simpler. If you have 5 Go services, a Go library is less operational overhead than a mesh. ❌ Tight latency budgets where every microsecond matters. The localhost hop adds ~0.5-1ms — for ultra-low-latency trading systems, this matters. ❌ Small team without mesh operational experience. A mesh is powerful but complex — if your team can't debug Envoy misconfigurations, it will hurt more than help.</aside>
+      </section>
+
+      <section>
+        <h2>Modernization Application</h2>
+        <p>A common pattern when wrapping a mainframe-fronted service with modern observability:</p>
+<div class="mermaid">
+flowchart LR
+    subgraph Pod
+        Legacy[Legacy adapter<br/>calls CICS via MQ]
+        SC[Sidecar<br/>OTel + mTLS + retry]
+    end
+    Modern[Modern services] -- mTLS+OTel --> SC
+    SC -- localhost --> Legacy
+    Legacy --> CICS[(CICS / Mainframe)]
+</div>
+<p>The legacy adapter doesn't need to know modern observability or mTLS. The sidecar handles it. This means you can wrap an existing mainframe adapter (that speaks MQ to CICS) with modern infrastructure capabilities without modifying its code — the sidecar adds tracing, encryption, and retry logic transparently.</p>
+
+        <aside class="notes">A common pattern when wrapping a mainframe-fronted service with modern observability: The legacy adapter doesn't need to know modern observability or mTLS. The sidecar handles it. This means you can wrap an existing mainframe adapter (that speaks MQ to CICS) with modern infrastructure capabilities without modifying its code — the sidecar adds tracing, encryption, and retry logic transparently.</aside>
+      </section>
+
+      <section>
+        <h2>Key Takeaways</h2>
+        <ul>
+  <li>Sidecar = process per service for cross-cutting concerns. It's the "extract infrastructure to a separate process" pattern.</li>
+  <li>Service mesh = sidecars + a control plane orchestrating them. Individual sidecars are simple; the mesh makes them work as a coordinated system.</li>
+  <li>Wins on polyglot, independent upgrades, isolation. These three properties make sidecars superior to libraries in most microservice environments.</li>
+  <li>Costs: per-pod overhead, operational complexity. These are real — don't adopt a mesh "because everyone else is."</li>
+  <li>Use selectively — not every service needs a sidecar. Start with the services that benefit most (legacy adapters, polyglot boundaries) and expand as the team gains experience.</li>
+</ul>
+
+        <aside class="notes">Sidecar = process per service for cross-cutting concerns. It's the &quot;extract infrastructure to a separate process&quot; pattern. Service mesh = sidecars + a control plane orchestrating them. Individual sidecars are simple; the mesh makes them work as a coordinated system. Wins on polyglot, independent upgrades, isolation. These three properties make sidecars superior to libraries in most microservice environments. Costs: per-pod overhead, operational complexity. These are real — don't adopt a mesh &quot;because everyone else is.&quot; Use selectively — not every service needs a sidecar. Start with the services that benefit most (legacy adapters, polyglot boundaries) and expand as the team gains experience.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week2/11-sidecar-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

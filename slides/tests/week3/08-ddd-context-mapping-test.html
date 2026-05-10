@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — DDD: Context Mapping</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>DDD: Context Mapping</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>Your new Order Service needs customer data from a 20-year-old mainframe. The mainframe returns EBCDIC-encoded strings with packed-decimal amounts and region-encoded customer IDs (e.g., "NE-00042387"). How should the Order Service consume this data without corrupting its clean domain model?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Recommends an Anti-Corruption Layer (ACL) between the Order Service and the mainframe</li>
+  <li>The ACL translates mainframe data (EBCDIC, packed decimals, region-encoded IDs) into clean domain objects (UUIDs, Money value objects)</li>
+  <li>The Order Service speaks only its Ubiquitous Language — it never sees mainframe encoding</li>
+  <li>Identifies the mainframe as upstream Big Ball of Mud</li>
+  <li>Notes that without the ACL, legacy terminology and structure gradually infect the clean codebase</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Putting translation logic directly in the Order Service</li>
+  <li>Accepting mainframe data formats in the domain model "for now"</li>
+  <li>Not identifying the need for a translation boundary</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The Order Service must NEVER see EBCDIC strings or region-encoded IDs. I would place an Anti-Corruption Layer between them. The ACL translates: <code>NE-00042387</code> becomes a clean <code>CustomerId</code> UUID, packed-decimal amounts become <code>Money</code> value objects, EBCDIC strings become UTF-8. The Order Service communicates with the ACL using its own Ubiquitous Language — clean types, meaningful names. The mainframe is an upstream Big Ball of Mud; without the ACL, its encoding conventions and legacy naming gradually leak into the new codebase until the Order Service mirrors the mainframe's mess. The ACL is the one place where messy translation lives, keeping both sides clean.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>Your company integrates with Stripe for payment processing and with an internal Policy Admin system for insurance data. For Stripe, you accept their API model directly in your code. For Policy Admin, you build a translation layer. Explain why the strategy differs using context mapping terminology.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Stripe integration is a Conformist relationship — Stripe is upstream, you have no influence, and their model is well-designed</li>
+  <li>Policy Admin integration uses an ACL — the internal system's model is messy/misaligned with your needs</li>
+  <li>The decision depends on whether the upstream model would corrupt your domain if accepted directly</li>
+  <li>Conformist is acceptable when the upstream model is clean and well-documented (Stripe's API is excellent)</li>
+  <li>ACL is necessary when upstream model is legacy, convoluted, or semantically different from your domain</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Treating all integrations identically</li>
+  <li>Not articulating when Conformist is acceptable vs. when ACL is needed</li>
+  <li>Building ACLs for clean external APIs (over-engineering)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>These are different context mapping relationships that warrant different strategies. Stripe is a Conformist relationship: they are upstream, we have zero influence over their API design, but their model is clean, well-documented, and semantically reasonable. Conforming to it does not corrupt our domain model — a Stripe <code>PaymentIntent</code> maps cleanly to our concept of a payment. Policy Admin uses an ACL: it is an internal upstream system with legacy data structures, convoluted field encodings, and semantics that do not match our Ubiquitous Language. Accepting its model directly would force legacy concepts into our clean code. The decision rule: if the upstream model would corrupt your domain understanding, build an ACL. If it is well-designed and alignable, conforming is pragmatic and avoids translation overhead.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>Two internal teams (Claims and Underwriting) need to evolve their shared integration rapidly. They are tightly coupled in roadmap and success — a failure in either blocks the other. What context mapping relationship is this, and what are the risks as the organization scales?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Identifies this as a Partnership relationship — mutual dependency, mutual scheduling, succeed or fail together</li>
+  <li>Notes it requires high trust and constant communication between teams</li>
+  <li>Warns that Partnership becomes expensive at scale (coordination overhead grows)</li>
+  <li>Suggests this may need to evolve into Customer-Supplier or OHS as the organization grows</li>
+  <li>Notes that if trust or communication breaks down, the partnership becomes a bottleneck</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting Partnership scales well</li>
+  <li>Not identifying the coordination cost</li>
+  <li>Recommending they merge into one team without considering other options</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a Partnership — the two teams are mutually dependent, co-evolve their interface, and succeed or fail together. It works when both teams are small, colocated, and highly communicative. The risk: Partnership is rare in practice at scale because the coordination cost grows linearly with team size and inversely with communication bandwidth. As the organization adds more people or becomes distributed, the tight coupling creates a scheduling bottleneck — neither team can release without the other's agreement. At that point, consider evolving toward Customer-Supplier (one team's needs lead, the other accommodates) or Open Host Service (one team publishes a stable API that the other consumes without coordination). Partnership is powerful for co-creating, but expensive to sustain.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>Your platform team provides authentication, authorization, rate limiting, and logging capabilities consumed by 15 other teams. Currently each consumer negotiates individual integrations. What relationship type should the platform team adopt, and how?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Recommends Open Host Service (OHS) with a Published Language — a well-defined, versioned API serving multiple consumers</li>
+  <li>Notes that point-to-point negotiations with 15 teams do not scale</li>
+  <li>The API should be designed as a product — versioned, documented, backward-compatible</li>
+  <li>Paired with a Published Language (JSON Schema, Protobuf, OpenAPI spec) for formal contracts</li>
+  <li>Consumers should not need to negotiate; the OHS serves general-purpose needs</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Suggesting the platform team maintain 15 different integration contracts</li>
+  <li>Not recognizing the one-to-many pattern as OHS</li>
+  <li>Proposing that consumers conform without the platform team investing in good API design</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The platform team should adopt Open Host Service with a Published Language. Instead of 15 bilateral negotiations, they design their API as a product: versioned (v1, v2), documented (OpenAPI spec), backward-compatible (expansion over breaking changes), and general-purpose (serving common patterns, not individual consumer quirks). The Published Language (Protobuf schemas, JSON Schema, or event formats) makes the contract machine-readable and enforceable. Consumers integrate against the published interface without needing to talk to the platform team for each integration. This is the scalable model: one well-designed API serving N consumers vs. N point-to-point negotiations that consume the platform team's bandwidth.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>During a context mapping exercise, you identify that a Reporting context simply accepts whatever data format the upstream services provide — no translation, no model of its own. An architect asks: "Is that wrong?" What is your assessment?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>Identifies this as a Conformist relationship — downstream accepts upstream model as-is</li>
+  <li>Notes this is VALID for Reporting because it has no complex domain logic to corrupt</li>
+  <li>Reporting just displays data — the upstream model leaking in does not damage domain integrity</li>
+  <li>Contrasts with contexts that HAVE complex domain logic (where conformity would be harmful)</li>
+  <li>Acknowledges that the Conformist choice should be deliberate and documented, not accidental</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying Conformist is always wrong</li>
+  <li>Recommending an ACL for Reporting without justification</li>
+  <li>Not recognizing that the "is this harmful?" test is what matters</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a Conformist relationship, and it is perfectly valid for Reporting. The ACL exists to protect a clean domain model from upstream corruption. Reporting has no complex domain logic — it aggregates and displays data. Accepting the upstream model directly does not damage anything because there is no domain model to corrupt. The translation cost of an ACL is not justified when the downstream context is a thin presentation layer. The key test: "Would accepting the upstream model compromise our ability to reason about our domain?" For Reporting, the answer is no. For a Claims processing context with complex adjudication rules, the answer would be yes — and there you need the ACL. The choice should be deliberate and documented on the context map, not accidental.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>You are drawing a context map for your organization. An architect asks: "The mainframe talks to 8 systems. Do we need 8 separate ACLs?" How do you decide?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Not necessarily — depends on whether each downstream system needs different translations</li>
+  <li>If multiple systems need the same translation, a shared ACL (gateway) may work</li>
+  <li>If each system needs different subsets of data with different semantic mappings, separate ACLs</li>
+  <li>Each ACL should be owned by the downstream team (they know what translation they need)</li>
+  <li>Considers a shared "mainframe gateway" as the ACL that presents a clean OHS to all consumers</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Saying you always need one ACL per consumer</li>
+  <li>Building one massive ACL that serves all 8 systems (becomes its own monolith)</li>
+  <li>Having the mainframe team own the ACL (wrong ownership — downstream should own)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>It depends on whether the 8 systems need the same view of mainframe data or different views. Pattern 1: If most systems need similar data with similar translations, build a mainframe gateway that presents a clean Open Host Service — one ACL translating mainframe concepts into a general-purpose API that multiple consumers share. Pattern 2: If each system needs fundamentally different translations (different fields, different semantic interpretations), each builds its own ACL tuned to its needs. In practice, a hybrid often works: a shared gateway handles common translations, and individual teams add their own thin ACL for context-specific semantic mapping. Each ACL should be owned by its downstream consumer — they understand what translation their domain needs.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>Two teams have decided to share a small "Money" value object library rather than each maintaining their own implementation. Under what conditions is this Shared Kernel appropriate, and what warning signs indicate it is becoming dangerous?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Shared Kernel is appropriate when the shared concept is small, stable, and truly identical in both contexts</li>
+  <li>Money (amount + currency + rounding rules) is a good candidate — universally understood, rarely changes</li>
+  <li>Warning signs: the kernel grows beyond a handful of classes, changes require multi-team coordination frequently, teams disagree on behavior</li>
+  <li>Must be versioned with semver and both teams must be in the CI pipeline for the kernel</li>
+  <li>If it grows to 20+ classes or changes monthly, the contexts have diverged and the kernel should be dissolved</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Advocating Shared Kernel for large or frequently-changing models</li>
+  <li>Not setting explicit size and change-frequency limits</li>
+  <li>Not requiring both teams to test and version the kernel</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Shared Kernel is appropriate for Money because it is small (2-3 classes), stable (arithmetic rules do not change), and genuinely identical in both contexts — both teams mean exactly the same thing by "Money." The kernel should be versioned (semver), published as a library, and both teams must run their CI against it. Warning signs it is becoming dangerous: the kernel grows past a handful of classes, changes require scheduling between teams more than quarterly, or the teams start disagreeing about behavior (one wants BigDecimal precision, the other wants floating point). At that point, the kernel is creating coupling rather than eliminating duplication — dissolve it and let each team maintain their own implementation. The whole point of Shared Kernel is small + stable; if either condition fails, separate.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>Your organization is considering a "Separate Ways" relationship between the Billing context and the Inventory context — each will maintain its own product catalog rather than integrating. A business stakeholder is alarmed: "Won't they get out of sync?" How do you justify this decision?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Explains "Separate Ways" means integration cost exceeds duplication cost for this particular case</li>
+  <li>Each context only needs a thin slice of product data relevant to its purpose (Billing: price; Inventory: weight/dimensions)</li>
+  <li>Getting "out of sync" on shared fields (product name) is acceptable if it only matters for display</li>
+  <li>The alternative (integration) means tight coupling, coordination overhead, and potential cascading failures</li>
+  <li>Chosen deliberately based on cost-benefit analysis, documented on the context map</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not addressing the stakeholder's concern about synchronization</li>
+  <li>Choosing Separate Ways for data that must be consistent (like pricing)</li>
+  <li>Not articulating the cost of the integration alternative</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Separate Ways is a deliberate choice when integration cost exceeds duplication cost. Billing needs product prices; Inventory needs product dimensions and weight. These are different views of "product" with different change drivers. Integrating them means: building and maintaining a sync mechanism, handling failures when one system is down, and coupling their release schedules. The duplication cost is low: if product name changes in one and not the other for a few hours, no business harm occurs. However, this would NOT be appropriate if both systems needed guaranteed-consistent pricing — there, a single source of truth is essential. I would document on the context map why Separate Ways was chosen and under what conditions it should be revisited.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>You have drawn a context map showing all integrations. The VP of Engineering looks at it and says: "This is just a system diagram. What is the value beyond what I already see in our architecture diagram?" How do you explain the unique value of a context map?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Context maps show power dynamics and relationship types, not just data flows</li>
+  <li>System diagrams show "A calls B"; context maps show "A conforms to B's model" or "A protects itself from B with an ACL"</li>
+  <li>Context maps reveal where teams have leverage, where they are constrained, and where translation costs exist</li>
+  <li>They inform strategic decisions: where to invest in ACLs, where partnerships are sustainable, where conformity is risky</li>
+  <li>The map is about organizational relationships as much as technical ones</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not distinguishing from a standard architecture diagram</li>
+  <li>Describing it as purely a technical artifact</li>
+  <li>Not connecting to team dynamics and power relationships</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>A system architecture diagram shows boxes and arrows — "Service A calls Service B." A context map adds the critical dimension of power dynamics and relationship semantics. It shows: "Our Claims team CONFORMS to the mainframe's model (no leverage, high pain)" or "Policy Admin provides an Open Host Service to 5 consumers (one-to-many, versioned)" or "We protect ourselves from the legacy CRM with an ACL (translation boundary)." These labels inform strategic decisions: where should we invest in building ACLs? Which partnerships are becoming unsustainable at our scale? Where are teams stuck conforming to a bad upstream model? The context map is as much an organizational power map as a technical diagram — it makes implicit dependencies and constraints explicit and actionable.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>You are modernizing a mainframe that serves as the upstream source of truth for 12 downstream systems. All 12 currently conform to the mainframe's data model. As you plan the migration, what is your context mapping strategy for managing the transition?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>Identifies current state: mainframe is upstream Big Ball of Mud, all 12 are Conformists</li>
+  <li>First move: introduce ACLs between critical downstream systems and the mainframe to protect them</li>
+  <li>As new services are extracted from the mainframe, they become new upstream contexts with OHS</li>
+  <li>Gradually, downstream systems migrate from conforming to the mainframe to consuming new services</li>
+  <li>The mainframe transitions from "upstream source of truth" to "legacy system behind ACL" to "retired"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Trying to add clean interfaces to the mainframe itself (Big Ball of Mud cannot be restructured internally)</li>
+  <li>Not planning the transition of downstream systems from old-upstream to new-upstream</li>
+  <li>Cutting over all 12 systems simultaneously</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Current state: mainframe is upstream Big Ball of Mud, 12 systems conform. Target state: new services are upstream with Open Host Service interfaces, 12 systems consume them cleanly. Transition strategy: Phase 1 — introduce ACLs between the highest-value downstream systems and the mainframe. This immediately protects them from mainframe model corruption. Phase 2 — as bounded contexts are extracted via Strangler Fig, the new services expose OHS interfaces. Phase 3 — migrate downstream consumers one by one from mainframe-conformist to new-service-consumer (through their existing ACL, then removing it once the new upstream is clean). Phase 4 — mainframe traffic drops to zero for each capability; decommission progressively. The context map evolves from one massive upstream to a distributed set of clean OHS providers. Each downstream system transitions independently — no big-bang cutover.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

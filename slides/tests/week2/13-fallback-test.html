@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Avoiding Fallback in Distributed Systems</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Avoiding Fallback in Distributed Systems</h1>
+        <p style="color:#8b949e;">9 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 9</span>
+        <h2>Your team adds a fallback to a popular product recommendation service: "if the personalization engine is down, show the top-20 best sellers." During a personalization outage affecting 1% of traffic, the fallback fires and the "top-20" query overwhelms the catalog database (which was sized for its normal load). The 1% outage becomes a 100% site outage. Explain what happened and what you'd do differently.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>The fallback shifted load characteristics: personalized recommendations were pre-computed (cached), but the fallback queries the catalog DB in real-time</li>
+  <li>The catalog DB was never sized for 100% of recommendation traffic — it was sized for its normal query patterns</li>
+  <li>The fallback turned a contained failure (1% of users see generic content) into a catastrophic failure (entire site down)</li>
+  <li>Better approach: pre-compute the top-20 list and serve from cache/CDN — the fallback must not create new load on a different system</li>
+  <li>Or: just fail clearly — show "recommendations unavailable" instead of triggering an untested fallback that hammers another system</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Not identifying that the fallback shifted load to an undersized system</li>
+  <li>Treating fallbacks as inherently safe without analyzing their capacity impact</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is the textbook "fallback causes the outage" scenario (similar to Amazon 2001). The personalization engine served recommendations from a pre-computed cache — minimal catalog DB load. The fallback bypassed this cache and hit the catalog DB directly with a "top-20 best sellers" query for every request. The catalog DB, sized for its normal read patterns (product pages, search), received 100% of recommendation traffic — a load it was never designed to handle. It collapsed, taking the site down. The fix: (1) Pre-compute the fallback data and store it statically (S3, CDN, local cache). The fallback should never create real-time load on another system. (2) Or: don't fall back at all. Show an empty recommendations section or "temporarily unavailable" — contained failure, zero blast radius. The principle: a fallback that shifts load to an unsized system is worse than no fallback.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 9</span>
+        <h2>During a cloud migration, an architect proposes: "if our new cloud service fails, we'll fall back to the mainframe." This gives stakeholders confidence. Why is this almost certainly a bad idea, and what would you recommend instead?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>The mainframe is not sized for cloud-level traffic spikes — it's sized for its own steady-state workload</li>
+  <li>The fallback path is exercised rarely/never — it will have bugs (expired credentials, changed APIs, stale data)</li>
+  <li>Data divergence: if cloud has been processing writes, falling back to mainframe means serving stale/conflicting data</li>
+  <li>Compounds failure modes: now you're coupling the availability of BOTH systems — either failing affects users</li>
+  <li>Better: make the cloud service reliable on its own (redundancy, multi-AZ, circuit breakers) rather than maintaining a fallback to legacy</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting "fallback to mainframe" without analyzing the capacity, data, and testing implications</li>
+  <li>Not recognizing this as a psychological comfort blanket rather than a real engineering solution</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is one of the most common — and most dangerous — migration anti-patterns. Problems: (1) The mainframe is sized for its own load, not the cloud's traffic. If the cloud normally handles 10,000 RPS and you fall back, the mainframe receives a traffic spike it was never provisioned for — you've now crashed two systems. (2) The fallback path is untested under real conditions. After 6 months of the cloud working fine, the mainframe-fallback path has: expired service accounts, API changes, network route updates, and data format drift. When it fires, it fails. (3) Data divergence: the cloud has been processing writes for months. Falling back to the mainframe means serving stale data — potentially dangerous for financial/regulatory contexts. My recommendation: invest the engineering effort that would go into maintaining a fallback path into making the cloud service resilient (multi-AZ, auto-scaling, chaos testing). The mainframe is a migration source, not a hot standby.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 9</span>
+        <h2>The article claims "the most reliable fallback is no fallback — fast failure with a clear error." A product manager pushes back: "We can't show errors to users! We need SOMETHING." How do you reconcile these positions?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>The article's point: an untested fallback that fires under stress is likely to make things worse</li>
+  <li>The PM's point is valid: users need a usable experience, not HTTP 500 pages</li>
+  <li>Reconciliation: "fast failure" doesn't mean raw error pages — it means graceful degradation designed as part of the normal UX</li>
+  <li>Design degraded modes INTO the primary path (cached data, simplified UI) rather than as emergency fallback code</li>
+  <li>If you must have an alternative path, exercise it continuously in production (10% traffic) so it's always tested</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Taking either extreme: "always show errors" or "always have a fallback"</li>
+  <li>Not distinguishing between "coded fallback to a different system" (dangerous) and "graceful UX degradation" (good)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Both are right — they're just defining "fallback" differently. The article argues against coded fallback to a different system path that only fires during emergencies (untested, likely broken). The PM wants usable degradation — which is achievable without the dangerous kind of fallback. Reconciliation: (1) Design graceful degradation INTO the primary path, not as separate emergency code. Example: the recommendation component shows "Popular items" from a static cache when personalization data isn't available — but this cache is refreshed daily and served continuously (it's always warm, always tested). (2) Client-side graceful failure: the UI renders without the recommendations section entirely — no broken layout, just a simpler page. (3) If you must have an alternative code path, run 10% of traffic through it continuously so it's never "emergency-only untested code." The principle: degraded modes should be always-live variants of the normal path, not dormant emergency code.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 9</span>
+        <h2>Your service has a "retry with fallback" pattern: if the primary call fails after 3 retries, fall back to a secondary service. The retries themselves are effectively hidden fallback behavior. Explain why this is dangerous and how you'd make it visible.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Hidden retries are undocumented fallback — the system silently operates in degraded mode without anyone noticing</li>
+  <li>A spike in retry rate means the primary path is failing, but because retries succeed, no alerts fire — problems go undetected</li>
+  <li>The retry budget masks degradation: the primary could be failing 50% of the time and nobody notices until the retry budget is exhausted</li>
+  <li>Make retries visible: monitor retry rate as a first-class SLI, alert when it exceeds baseline</li>
+  <li>The combination (retries + fallback) compounds: retries add load to a struggling primary, THEN the fallback shifts load to a secondary</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Treating successful retries as "everything is fine" in monitoring</li>
+  <li>Not monitoring retry rate as an independent health signal</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Hidden retries are fallbacks in disguise — they mask degradation until it's catastrophic. If your primary call succeeds 95% of the time but retries handle the other 5%, your dashboards show 100% success rate. Nobody investigates the primary's degradation until the retry budget is exhausted and errors suddenly spike from 0% to 5% (or worse, 50% if the primary deteriorated further while masked). The danger: you don't know your system is operating in "degraded mode" (relying on retries) until the degradation overwhelms the retry mechanism. Fix: (1) Monitor retry rate as a top-level SLI — distinct from success rate. Alert when retry rate exceeds baseline (e.g., >1% triggers investigation). (2) Separate retry-assisted success from first-attempt success in dashboards. (3) If the retry rate creeps up over weeks, investigate the primary — it's degrading. Treat elevated retries as an early warning, not a successful mitigation.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 9</span>
+        <h2>An engineer proposes a fallback strategy where the service maintains two database connections: primary (cloud PostgreSQL) and fallback (local SQLite with recent data). If primary fails, reads serve from SQLite. Evaluate this design.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>This is a local cache masquerading as a fallback — the SQLite copy is stale by definition</li>
+  <li>If positioned as "push data proactively" (pre-populate SQLite from CDC): this is the article's recommended "push-based" alternative — acceptable</li>
+  <li>If the SQLite is populated by opportunistic caching (not systematically): data will be incomplete and unpredictably stale</li>
+  <li>Critical question: what consistency guarantees does the application need? Financial data from stale SQLite is dangerous</li>
+  <li>If the fallback is always-warm and continuously fed: it's not really a "fallback" — it's a local read replica (always-live path)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting stale database fallbacks for use cases requiring strong consistency</li>
+  <li>Not questioning how the SQLite data stays current and what happens when it's stale</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This depends entirely on how the SQLite data is maintained and what consistency the application requires. If it's systematically fed (CDC pipeline pushes every committed change to SQLite within seconds): this is the article's "push data proactively" pattern — one of the recommended alternatives. The SQLite is always warm, always current, and the "fallback" is actually a local read path exercised (or at least validated) continuously. This is acceptable. If it's opportunistically cached (only populated when reads happen to succeed): the data is unpredictably stale and incomplete — you might serve a customer their balance from 3 hours ago during a critical financial operation. Dangerous. Key evaluation: (1) Is the SQLite path tested continuously? (2) How stale can data be before it's harmful? (3) Does the application clearly indicate "serving cached data" to users? For reference data (product catalog, config): fine. For transactional data (balances, orders): risky without clear staleness indication.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 9</span>
+        <h2>Your service has zero fallback — when the downstream is unavailable, it returns a clear 503 with a Retry-After header. A stakeholder argues this is "poor reliability." How do you defend this design choice?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>A clear error is actually MORE reliable than a fallback that might produce wrong data or cascade failures</li>
+  <li>The caller knows exactly what happened and can make an informed decision (retry, queue, show error)</li>
+  <li>Fallbacks that produce wrong results under stress are LESS reliable — they fail silently with data corruption</li>
+  <li>The Retry-After header tells the caller exactly when to try again — cooperative back-pressure</li>
+  <li>"Reliability" should be measured by "correct behavior under all conditions," not "never shows an error"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Equating "never shows errors" with "reliable" (a system can show errors and still be correctly reliable)</li>
+  <li>Not being able to articulate why clear failure is sometimes better than degraded success</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd reframe: reliability isn't "never shows errors" — it's "always behaves correctly." A 503 with Retry-After is correct, predictable behavior that the caller can handle. Compare to a fallback that returns stale data during an outage: the caller THINKS it got a valid response but makes decisions on wrong data — that's a silent correctness failure, which is far worse than an explicit error. My design is reliable in the deepest sense: (1) The service never lies about its state. (2) The caller gets clear signal (retry logic, queue for later, or show "temporarily unavailable"). (3) The failing downstream isn't hammered by fallback logic that shifts load elsewhere. (4) The blast radius is contained to the specific operation that needs the downstream. What the stakeholder likely wants is graceful degradation — which I'd provide through the UI layer (show cached content, hide the affected section) rather than through a backend fallback path that fires under conditions we can't test.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 9</span>
+        <h2>The article recommends "convert fallback to primary — exercise both paths continuously." Design how you'd implement this for a recommendation engine that currently has a "personalized → generic" fallback.</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Run both paths in production continuously: 90% personalized, 10% generic (not just as emergency fallback)</li>
+  <li>Monitor both paths' latency, error rate, and resource usage continuously — both are "known quantities"</li>
+  <li>When the personalized path fails: shift to the generic path which is already warm, tested, and capacity-planned</li>
+  <li>This isn't really "fallback" anymore — it's traffic shifting between two live paths</li>
+  <li>Bonus: A/B testing the 10% generic traffic validates that the generic experience is acceptable before relying on it</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Keeping the generic path as dormant code that only fires during emergencies</li>
+  <li>Not monitoring and capacity-planning the generic path since it's "just a fallback"</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd redesign so both paths run continuously: (1) Route 90% of traffic through the personalized engine and 10% through the generic ("top sellers") path. Both are live, monitored, and capacity-planned. (2) The generic path serves its 10% from pre-computed data in Redis (refreshed hourly) — it's always warm and its capacity characteristics are well-understood. (3) When the personalized engine fails: shift the routing from 90/10 to 0/100 — all traffic goes to the generic path, which is already handling 10% and is known to support at least 10x that capacity (tested via periodic load tests against it). (4) This isn't a "fallback" anymore — it's a traffic shift between two always-live paths. You know it works because you've been running it every day. (5) Monitor both paths independently: if the generic path degrades, you know immediately (not 6 months later when it fires for the first time).</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 9</span>
+        <h2>During an architecture review, you find that a critical payment validation step has a fallback: "if the fraud detection service is down, approve all transactions." The team says this was a business decision to prioritize availability. How do you challenge this?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>This fallback has catastrophic risk: during a fraud service outage, ALL fraudulent transactions are automatically approved</li>
+  <li>The "availability" gained is an open door for attackers — a deliberate fraud service DDoS enables unlimited fraud</li>
+  <li>The fallback has never been tested under real fraud-service-outage conditions — the business may not understand the exposure</li>
+  <li>Better alternatives: queue transactions for later validation, approve only low-risk/low-value transactions, rate-limit approvals during fallback</li>
+  <li>Present the risk quantitatively: "If the fraud service is down for 10 minutes and attack traffic hits, exposure is $X million"</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Accepting "approve all" as a reasonable availability trade-off without quantifying the fraud exposure</li>
+  <li>Not recognizing that this creates a perverse incentive for attackers (DDoS the fraud service to enable fraud)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This fallback creates a perverse incentive: an attacker can DDoS the fraud service specifically to make the system approve all transactions — it's essentially a designed-in bypass. I'd challenge with quantified risk: "During a 10-minute fraud service outage with attack traffic, our exposure is potentially $X million in fraudulent charges." Better alternatives that preserve availability without open-door fraud: (1) Queue-and-hold: accept the transaction but delay settlement pending fraud review when the service recovers (within SLA). (2) Tiered approval: during fallback, automatically approve transactions under $50 (low risk) but hold transactions over $50 for review. (3) Cached model: run a simplified fraud model locally (rules-based, last-updated weights) as the "fallback" — less accurate but not zero protection. (4) Rate limit: during fallback, limit approval volume to baseline (anything above normal volume is likely attack traffic). None of these are perfect, but all are better than "approve everything."</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 9</span>
+        <h2>You're designing a new service and want to follow the "no fallback" philosophy. How do you communicate this to stakeholders who expect "Plan B for everything," and what's your alternative strategy for resilience?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Reframe: "no fallback" doesn't mean "no resilience" — it means investing resilience budget into the primary path instead of building untested emergency code</li>
+  <li>Strategy: redundancy (multi-AZ), circuit breakers (fail fast), graceful degradation (serve what you can), and fast recovery (auto-scaling, auto-healing)</li>
+  <li>The alternative to Plan B is making Plan A so robust it rarely fails, and when it does, it fails clearly and recovers quickly</li>
+  <li>Provide data: most fallback-caused outages happened because the fallback was the LEAST tested code that ran under the WORST conditions</li>
+  <li>Offer compromise: if stakeholders insist on a fallback, it must be exercised in production continuously (not dormant)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Telling stakeholders "we just won't have a Plan B" without explaining the resilience strategy</li>
+  <li>Not acknowledging that stakeholder concern is valid (they want confidence the system handles failures)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I'd frame it positively: "Instead of building a Plan B that we'll never test and that might cause an outage when it fires, we're investing that engineering effort into making Plan A bulletproof and failure-tolerant." Concrete strategy: (1) Redundancy: multi-AZ deployment, auto-scaling, health-check-based failover — the infrastructure handles node failures automatically. (2) Graceful degradation as a DESIGNED mode: if recommendations are unavailable, the UI renders without them (no backend fallback, just a simpler page). (3) Circuit breakers: detect failures fast and shed load rather than cascading. (4) Fast recovery: auto-healing, rolling restarts, and sub-minute incident detection. (5) Chaos engineering: regularly inject failures to validate that the primary path handles them. For stakeholders who insist on fallback: "We can build one, but the requirement is that it runs 10% of production traffic continuously. If it can't handle that, it won't handle an emergency." This usually clarifies whether they truly need it or just want psychological comfort.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>

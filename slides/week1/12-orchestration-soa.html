@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>12 - Orchestration-Driven Service-Oriented Architecture (SOA)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    .reveal { font-size: 28px; }
+    .reveal h1 { font-size: 1.8em; color: #58a6ff; }
+    .reveal h2 { font-size: 1.4em; color: #79c0ff; }
+    .reveal h3 { font-size: 1.2em; color: #a5d6ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.4em 0.8em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal tr:nth-child(even) { background: #161b22; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #58a6ff; padding: 0.5em 1em; background: #0d1117; }
+    .reveal code { font-size: 0.85em; }
+    .reveal pre { font-size: 0.7em; }
+    .reveal .mermaid { background: #0d1117; padding: 1em; border-radius: 8px; }
+    .reveal ul, .reveal ol { text-align: left; font-size: 0.9em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .reveal aside.notes { font-size: 0.8em; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Index</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>12 - Orchestration-Driven Service-Oriented Architecture (SOA)</h1>
+        <p style="font-size:0.7em;color:#8b949e;"><em>Fundamentals of Software Architecture</em>, Ch. 16</p>
+        <aside class="notes">This lesson covers: 12 - Orchestration-Driven Service-Oriented Architecture (SOA). Open the speaker notes panel (press S) to see narration scripts for each slide.</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Source:</strong> <em>Fundamentals of Software Architecture</em>, Ch. 16</blockquote>
+
+        <aside class="notes">Source: Fundamentals of Software Architecture, Ch. 16</aside>
+      </section>
+
+      <section>
+        <h2>Why It's Here</h2>
+        <p>Mostly <strong>cautionary history</strong>. Classic 2000s enterprise SOA — the era of WS-<em> and the all-knowing ESB. Understanding it is critical for legacy modernization: it's </em>exactly* the architecture you'll be ripping out.</p>
+<p>This style dominated enterprise IT from roughly 2000-2015, driven by vendor tooling (IBM WebSphere, Oracle SOA Suite, TIBCO, MuleSoft). The promise was "write once, reuse everywhere" — build a library of enterprise services that all applications compose. In practice, the overhead of governance, service taxonomies, and the ESB itself made systems slow to change and expensive to maintain. You study this not to build it, but to understand what you're migrating away from.</p>
+<div class="mermaid">
+flowchart TD
+    UI[User Interface]
+    BPM[Business Process Mgmt]
+    ESB[Enterprise Service Bus<br/>orchestration + transformation + routing]
+    BS[Business Services]
+    ES[Enterprise Services<br/>shared, reusable]
+    AS[Application Services<br/>specific to one app]
+    IS[Infrastructure Services<br/>auth, logging, etc.]
+
+    UI --> BPM
+    BPM --> ESB
+    ESB --> BS
+    BS --> ES
+    BS --> AS
+    BS --> IS
+</div>
+
+        <aside class="notes">Mostly cautionary history. Classic 2000s enterprise SOA — the era of WS- and the all-knowing ESB. Understanding it is critical for legacy modernization: it's exactly* the architecture you'll be ripping out. This style dominated enterprise IT from roughly 2000-2015, driven by vendor tooling (IBM WebSphere, Oracle SOA Suite, TIBCO, MuleSoft). The promise was &quot;write once, reuse everywhere&quot; — build a library of enterprise services that all applications compose. In practice, the overhead of governance, service taxonomies, and the ESB itself made systems slow to change and expensive to maintain. You study this not to build it, but to understand what you're migrating away from.</aside>
+      </section>
+
+      <section>
+        <h2>Service Taxonomy</h2>
+        <p>This layered classification of services was central to SOA governance. Every service had to be categorized before it could be deployed, which created organizational bottlenecks but also enforced consistency across large enterprises.</p>
+<table>
+<thead><tr><th>Layer</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><strong>Business services</strong></td><td>Top-level abstractions modeling business processes. These are coarse-grained and correspond to real-world activities like "Place Order" or "Onboard Customer". They orchestrate lower-level services.</td></tr>
+<tr><td><strong>Enterprise services</strong></td><td>Granular, shared, reusable across business services. A "CreateCustomer" or "ValidateAddress" that multiple business processes call. The dream of maximum reuse lived here.</td></tr>
+<tr><td><strong>Application services</strong></td><td>One-off, specific to one application. These handle logic that only one business process needs and are not designed for reuse.</td></tr>
+<tr><td><strong>Infrastructure services</strong></td><td>Cross-cutting (auth, logging, audit). Operational capabilities that every service requires but that don't contain business logic.</td></tr>
+</tbody></table>
+
+        <aside class="notes">This layered classification of services was central to SOA governance. Every service had to be categorized before it could be deployed, which created organizational bottlenecks but also enforced consistency across large enterprises.</aside>
+      </section>
+
+      <section>
+        <h2>The ESB</h2>
+        <p>The defining feature — and curse — of orchestration SOA. The ESB was the central nervous system that all communication flowed through. Every message between services passed through this single piece of middleware, which made it all-powerful and all-fragile.</p>
+<p>Responsibilities of an ESB:</p>
+<ul>
+  <li>Message routing — deciding which service handles which request based on content or headers</li>
+  <li>Protocol bridging (SOAP ↔ JMS ↔ MQ ↔ REST) — translating between different communication protocols so legacy and modern systems could talk</li>
+  <li>Message transformation (XSLT) — reshaping message formats so producer and consumer didn't need to agree on structure</li>
+  <li>Choreography & orchestration — defining the order services are called and what to do with their responses</li>
+  <li>Service discovery — maintaining a registry of available services and their endpoints</li>
+  <li>Monitoring, security, error handling — centralized observability and access control</li>
+</ul>
+<div class="mermaid">
+flowchart LR
+    A[Service A<br/>SOAP] --> ESB
+    B[Service B<br/>JMS] --> ESB
+    C[Service C<br/>MQ] --> ESB
+    ESB -- transformed + routed --> D[Service D]
+</div>
+
+        <aside class="notes">The defining feature — and curse — of orchestration SOA. The ESB was the central nervous system that all communication flowed through. Every message between services passed through this single piece of middleware, which made it all-powerful and all-fragile. Responsibilities of an ESB: Message routing — deciding which service handles which request based on content or headers Protocol bridging (SOAP ↔ JMS ↔ MQ ↔ REST) — translating between different communication protocols so legacy and modern systems could talk Message transformation (XSLT) — reshaping message formats so producer and consumer didn't need to agree on structure Choreography &amp; orchestration — defining the order services are called and what to do with their responses Service discovery — maintaining a registry of available servi...</aside>
+      </section>
+
+      <section>
+        <blockquote><strong>Why it failed:</strong> the ESB became a god-component. Every change touched it; every team waited on it; observability was opaque; perf was bad. Because all logic for routing, transformation, and orchestration lived in the ESB, a single team owned the critical path of every project. Releases became coordination nightmares, and the ESB accumulated so much custom logic that it became impossible to upgrade or replace.</blockquote>
+
+        <aside class="notes">Why it failed: the ESB became a god-component. Every change touched it; every team waited on it; observability was opaque; perf was bad. Because all logic for routing, transformation, and orchestration lived in the ESB, a single team owned the critical path of every project. Releases became coordination nightmares, and the ESB accumulated so much custom logic that it became impossible to upgrade or replace.</aside>
+      </section>
+
+      <section>
+        <h2>What's Useful to Carry Forward</h2>
+        <p>Even though SOA-as-a-style is dead, several ideas are alive and well — just relocated. The principles were sound; the mistake was centralizing them into one component rather than distributing them to the services themselves.</p>
+<table>
+<thead><tr><th>SOA idea</th><th>Modern incarnation</th></tr></thead>
+<tbody>
+<tr><td>Service contracts</td><td>OpenAPI / gRPC schemas — services still declare their interface, but using lightweight, code-generated formats instead of WSDL</td></tr>
+<tr><td>Service registry</td><td>Consul / Eureka / K8s service discovery — services register themselves rather than requiring manual governance</td></tr>
+<tr><td>Service composition</td><td>API gateway / orchestrator / saga — composition logic lives in lightweight purpose-built tools, not one mega-bus</td></tr>
+<tr><td>Cross-cutting concerns</td><td>Sidecar / service mesh — each service gets its own proxy for auth, retries, and tracing rather than routing through a central bus</td></tr>
+<tr><td>Business process modeling</td><td>Step Functions, Temporal, Camunda — workflow orchestration in dedicated engines with clear boundaries</td></tr>
+</tbody></table>
+
+        <aside class="notes">Even though SOA-as-a-style is dead, several ideas are alive and well — just relocated. The principles were sound; the mistake was centralizing them into one component rather than distributing them to the services themselves.</aside>
+      </section>
+
+      <section>
+        <h2>When (Not) to Use</h2>
+        <p>❌ Almost never start with this style today. No greenfield project should adopt orchestration SOA — the operational overhead and coupling are too severe. ✅ You may <em>inherit</em> it. Plan migrations to: service-based → microservices, or event-driven where appropriate. If you're working in a large enterprise, there's a good chance some systems still run on an ESB. Your job is to migrate them, not maintain them.</p>
+
+        <aside class="notes">❌ Almost never start with this style today. No greenfield project should adopt orchestration SOA — the operational overhead and coupling are too severe. ✅ You may inherit it. Plan migrations to: service-based → microservices, or event-driven where appropriate. If you're working in a large enterprise, there's a good chance some systems still run on an ESB. Your job is to migrate them, not maintain them.</aside>
+      </section>
+
+      <section>
+        <h2>Migration Strategy from Orchestration SOA</h2>
+        <p>This is a phased approach that can take months or years per system. The key insight is: move intelligence from the bus into the services, one capability at a time, using the Strangler Fig pattern.</p>
+<div class="mermaid">
+flowchart TD
+    SOA[Orchestration SOA<br/>with ESB] --> Step1[1. Move logic out of ESB<br/>into services]
+    Step1 --> Step2[2. Replace ESB routing<br/>with API gateway]
+    Step2 --> Step3[3. Replace orchestration<br/>with sagas / Step Functions]
+    Step3 --> Modern[Service-Based / Microservices]
+</div>
+<p>Step 1 is the hardest because ESB logic is often undocumented and written in proprietary languages (e.g., TIBCO BusinessWorks, Oracle BPEL). You typically need to reverse-engineer the actual business rules buried in transformation maps and routing rules before you can move them into proper service code.</p>
+
+        <aside class="notes">This is a phased approach that can take months or years per system. The key insight is: move intelligence from the bus into the services, one capability at a time, using the Strangler Fig pattern. Step 1 is the hardest because ESB logic is often undocumented and written in proprietary languages (e.g., TIBCO BusinessWorks, Oracle BPEL). You typically need to reverse-engineer the actual business rules buried in transformation maps and routing rules before you can move them into proper service code.</aside>
+      </section>
+
+      <section>
+        <h2>Star Ratings</h2>
+        <p>The lowest scores in the entire book, reflecting an architecture style that history has judged harshly. These scores explain why the industry moved on.</p>
+<table>
+<thead><tr><th>Characteristic</th><th>⭐</th></tr></thead>
+<tbody>
+<tr><td>Cost</td><td>⭐ (very high)</td></tr>
+<tr><td>Simplicity</td><td>⭐</td></tr>
+<tr><td>Deployability</td><td>⭐</td></tr>
+<tr><td>Elasticity</td><td>⭐</td></tr>
+<tr><td>Evolutionary</td><td>⭐</td></tr>
+<tr><td>Fault tolerance</td><td>⭐⭐⭐</td></tr>
+<tr><td>Modularity</td><td>⭐⭐⭐</td></tr>
+<tr><td>Reliability</td><td>⭐⭐⭐</td></tr>
+<tr><td>Performance</td><td>⭐</td></tr>
+<tr><td>Scalability</td><td>⭐⭐⭐</td></tr>
+<tr><td>Testability</td><td>⭐</td></tr>
+</tbody></table>
+
+        <aside class="notes">The lowest scores in the entire book, reflecting an architecture style that history has judged harshly. These scores explain why the industry moved on.</aside>
+      </section>
+
+      <section>
+        <p><strong>Reads as:</strong> worst overall ratings in the book. Useful only as a <em>migration source</em>. The triple-star scores in fault tolerance and reliability come from the fact that the ESB provided centralized error handling and retry logic — those capabilities just came at too high a cost elsewhere.</p>
+
+        <aside class="notes">Reads as: worst overall ratings in the book. Useful only as a migration source. The triple-star scores in fault tolerance and reliability come from the fact that the ESB provided centralized error handling and retry logic — those capabilities just came at too high a cost elsewhere.</aside>
+      </section>
+
+      <section>
+        <h2 style="color:#3fb950;">Ready to test?</h2>
+        <p style="font-size:1.2em; margin-top:1em;"><a href="../tests/week1/12-orchestration-soa-test.html" style="color:#f0883e; text-decoration:none;">Take Test →</a></p>
+        <p style="color:#8b949e; font-size:0.8em; margin-top:1em;">Scenario-based interview questions on this topic</p>
+        <aside class="notes">End of presentation. Click the link to test yourself on this topic.</aside>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      themeVariables: { primaryColor: '#58a6ff', lineColor: '#79c0ff' }
+    });
+
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null,
+      plugins: [RevealMarkdown, RevealHighlight, RevealNotes]
+    }).then(() => {
+      // Render mermaid diagrams
+      document.querySelectorAll('.mermaid').forEach(async (el, i) => {
+        const { svg } = await mermaid.render('mermaid-' + i, el.textContent.trim());
+        el.innerHTML = svg;
+      });
+      // Re-render on slide change for lazy loading
+      Reveal.on('slidechanged', () => {
+        document.querySelectorAll('.mermaid:not([data-processed])').forEach(async (el, i) => {
+          const { svg } = await mermaid.render('mermaid-lazy-' + Date.now() + '-' + i, el.textContent.trim());
+          el.innerHTML = svg;
+          el.setAttribute('data-processed', 'true');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

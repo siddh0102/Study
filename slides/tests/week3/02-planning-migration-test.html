@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — Planning a Migration</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal { font-size: 26px; }
+    .reveal h1 { font-size: 1.6em; color: #f0883e; }
+    .reveal h2 { font-size: 1.3em; color: #f0883e; }
+    .reveal h3 { font-size: 1.1em; color: #ffa657; }
+    .reveal .question-slide h2 { color: #58a6ff; font-size: 1.2em; }
+    .reveal .answer-slide { text-align: left; }
+    .reveal .answer-slide h3 { color: #3fb950; }
+    .reveal .answer-slide .red-flags h3 { color: #f85149; }
+    .reveal .answer-slide .reference h3 { color: #79c0ff; }
+    .reveal table { font-size: 0.75em; margin: 0.5em auto; border-collapse: collapse; }
+    .reveal th, .reveal td { border: 1px solid #444; padding: 0.3em 0.6em; text-align: left; }
+    .reveal th { background: #1f3044; }
+    .reveal ul { text-align: left; font-size: 0.85em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .reveal blockquote { font-size: 0.85em; border-left: 4px solid #ffa657; padding: 0.5em 1em; background: #0d1117; }
+    .reveal .slides section { overflow-y: auto; max-height: 85vh; padding-bottom: 2em !important; }
+    .reveal .slides section::-webkit-scrollbar { width: 6px; }
+    .reveal .slides section::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    .slide-number { font-size: 0.6em !important; }
+    .home-link { position: fixed; top: 12px; left: 16px; z-index: 100; font-size: 1.4em; color: #3fb950; text-decoration: none; opacity: 0.6; transition: opacity 0.2s; }
+    .home-link:hover { opacity: 1; color: #56d364; }
+    .q-number { font-size: 0.7em; color: #8b949e; display: block; margin-bottom: 0.5em; }
+    .hint { color: #8b949e; font-size: 0.8em; margin-top: 1em; }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="../index.html">← Tests</a>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <h1>Planning a Migration</h1>
+        <p style="color:#8b949e;">10 scenario-based questions</p>
+        <p class="hint">→ to start | Press S for speaker notes</p>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 1 of 10</span>
+        <h2>A new CTO arrives and announces: "We are moving to microservices to modernize our platform." As the lead architect, you are asked to draft the migration plan. What is the first thing you do before any technical work?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q1 — Key Points</h3>
+        <ul>
+  <li>Asks the three prerequisite questions: What are you hoping to achieve? Have you considered alternatives? How will you know it's working?</li>
+  <li>Insists on articulating outcomes in business terms, not technology terms</li>
+  <li>Points out that "modernize" is not a measurable goal — needs concrete metrics</li>
+  <li>Mentions the risk of cargo-cult adoption without clear goals</li>
+  <li>Suggests defining quantitative and qualitative success measures upfront</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Jumping straight into domain modeling or technology selection</li>
+  <li>Accepting "modernize" as a sufficient goal</li>
+  <li>Not challenging whether microservices are the right solution</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Before any technical work, I need to answer three questions with the CTO: What specific business outcome are we pursuing? (e.g., reduce time-to-market from 3 months to 2 weeks). Have we considered simpler alternatives (better CI/CD, modular monolith)? And how will we measure success? "Modernize" is not a goal — it is a vague aspiration. Without measurable outcomes, we cannot prioritize which parts to migrate, we cannot tell if the investment is paying off, and we risk cargo-cult adoption that adds complexity without delivering value.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 2 of 10</span>
+        <h2>Your engineering VP says the goal is "improve developer velocity." Leadership wants to start with microservices. You suspect a modular monolith might solve the same problem. How do you frame this conversation without sounding obstructionist?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q2 — Key Points</h3>
+        <ul>
+  <li>Acknowledges the valid goal (developer velocity) and shows you are aligned</li>
+  <li>Presents modular monolith as an alternative that achieves the same outcome with less operational cost</li>
+  <li>References the "have you considered alternatives?" principle</li>
+  <li>Suggests measuring velocity metrics first to establish a baseline (cycle time, deployment frequency)</li>
+  <li>Proposes a lightweight experiment or pilot before committing to full microservices</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Flatly saying "microservices are wrong" without proposing alternatives</li>
+  <li>Capitulating immediately without raising alternatives</li>
+  <li>Not grounding the discussion in measurable outcomes</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I would validate the goal: "Improving velocity is exactly right — let me make sure we pick the approach that gets us there fastest with least disruption." Then I would show that delivery contention (the main velocity killer) can often be solved with team-owned modules in a modular monolith, which gives clear boundaries without distributed-system overhead. I would propose measuring current cycle time and deployment frequency, then running a 6-week pilot: extract one bounded context as a module first. If that solves the velocity problem, we avoid unnecessary complexity. If it does not, we have learned exactly where microservices add value.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 3 of 10</span>
+        <h2>You are prioritizing which bounded contexts to extract first from a 15-year-old monolith. The CEO wants the core pricing engine extracted immediately because "it is our competitive advantage." How do you handle this?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q3 — Key Points</h3>
+        <ul>
+  <li>Uses the prioritization quadrant: benefit vs. ease-of-extraction</li>
+  <li>Explains that starting with the hardest/most critical thing risks public failure that kills organizational momentum</li>
+  <li>Recommends starting with something "easy + high-benefit" to build confidence and team capability</li>
+  <li>Acknowledges the pricing engine is high-value but likely high-difficulty (many inbound dependencies)</li>
+  <li>Proposes a sequence: build capability on simpler extractions, then tackle pricing with confidence</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Blindly agreeing to extract the most critical and complex component first</li>
+  <li>Dismissing the CEO's input about business value</li>
+  <li>Not explaining the risk of starting with the hardest thing</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>The pricing engine is absolutely high-value, but it is likely also high-difficulty — many systems depend on it, making the blast radius large if we get it wrong. Newman recommends plotting candidates on a benefit-vs-ease quadrant and starting in the "easy + high-benefit" area. I would propose extracting a simpler, lower-dependency context first (perhaps notifications or reporting) to build the team's migration muscles and prove the pattern works. Then we tackle pricing with proven tooling, trained teams, and organizational confidence. This is not avoiding the hard work — it is sequencing for success.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 4 of 10</span>
+        <h2>Six months into a microservices migration, a senior engineer says: "We haven't delivered a single new feature to customers since we started this migration." How do you prevent this situation, and how do you address it now?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q4 — Key Points</h3>
+        <ul>
+  <li>Identifies the anti-pattern: separating migration work from feature delivery</li>
+  <li>References Newman's principle: mix migration work with feature delivery, never create isolated "migration backlogs"</li>
+  <li>Explains that incremental migration should deliver value at each step</li>
+  <li>Suggests restructuring work so each extraction enables a specific business capability or feature</li>
+  <li>Proposes regular checkpoints where the team decides whether to continue, pivot, or stop</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Treating this as acceptable because "the migration takes time"</li>
+  <li>Not recognizing that migration without feature delivery signals a process problem</li>
+  <li>Blaming the team rather than the planning approach</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This situation means migration was planned as a separate stream competing with feature work — exactly what Newman warns against. Migration should be mixed with delivery: each extraction should enable or coincide with a business feature. Going forward, I would restructure the backlog so every migration increment delivers visible value (e.g., "extract Notifications service" pairs with "add push notification feature"). I would also institute regular checkpoints: restate the goal, review metrics, gather feedback, and explicitly decide whether to continue. The option to pause is real and healthy.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 5 of 10</span>
+        <h2>Your organization has 5 teams organized by technical layer: frontend, backend, database, infrastructure, and QA. You are transitioning to microservices. What organizational change do you propose and how do you implement it without causing chaos?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q5 — Key Points</h3>
+        <ul>
+  <li>References Conway's Law — architecture mirrors organizational communication structure</li>
+  <li>Proposes cross-functional, product-aligned teams owning vertical slices of business capability</li>
+  <li>Describes incremental realignment (not overnight reorganization): list activities, map current state, define future state, shift gradually</li>
+  <li>Mentions identifying skill gaps via self-assessment rather than mandates</li>
+  <li>References Kotter's change model: urgency, coalition, vision, quick wins</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Proposing an overnight reorg</li>
+  <li>Keeping layer-based teams and hoping microservices will work anyway</li>
+  <li>Not addressing the skill gap problem (e.g., DBAs needing to learn application development)</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Conway's Law tells us the layer-based org will produce layer-based architecture — the opposite of microservices. I would propose transitioning to cross-functional teams aligned to business capabilities: each team owns a service from UI to database. But this must be incremental. Step 1: map all delivery activities to current teams. Step 2: define target state 6-12 months out. Step 3: identify skill gaps through self-assessment. Step 4: shift responsibilities gradually — maybe start by embedding one DBA into a product team. Use Kotter's model: establish urgency (show how layer handoffs slow delivery), get quick wins (one cross-functional team ships faster), then expand.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 6 of 10</span>
+        <h2>An architect on your team insists on a 3-month planning phase with detailed service contracts, technology selections, and capacity planning before extracting the first service. How do you challenge this approach?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q6 — Key Points</h3>
+        <ul>
+  <li>Applies the reversible vs. irreversible (Type 1 / Type 2) decision framework</li>
+  <li>Points out that most migration decisions are Type 2 (reversible) and should be made quickly</li>
+  <li>Notes that extensive planning delays learning from production, which is where most lessons come from</li>
+  <li>Proposes "make mistakes on the whiteboard" for Type 1 decisions, but act fast on Type 2</li>
+  <li>Suggests extracting a small, safe service to learn from within 2-4 weeks rather than 3 months</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Agreeing to a 3-month planning phase without challenging it</li>
+  <li>Going to the opposite extreme and suggesting zero planning</li>
+  <li>Not distinguishing between decisions that deserve deliberation and those that don't</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>Most decisions during migration are reversible (Type 2): proxy selection, internal API shape, deployment tooling — you can change these cheaply if they turn out wrong. Type 1 decisions (primary language, database engine) deserve careful planning, but they are few. I would propose: spend 1-2 weeks identifying bounded contexts and selecting a low-risk first candidate. Make quick decisions on tooling (reversible). Extract one service in 2-4 weeks and learn from production. The 3-month planning phase treats every decision like it's irreversible, which causes analysis paralysis and delays the most valuable learning source — real production experience.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 7 of 10</span>
+        <h2>You are midway through a migration. Your DORA metrics show deployment frequency went from 1/month to 10/month, but your incident count doubled. A skeptical VP asks: "Is this migration making things worse?" How do you respond?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q7 — Key Points</h3>
+        <ul>
+  <li>Acknowledges that metrics without context can mislead</li>
+  <li>Explains that more deployments naturally surface more issues initially (learning curve with distributed systems)</li>
+  <li>Checks whether incidents are in migrated services or elsewhere (correlation vs. causation)</li>
+  <li>Emphasizes measuring MTTR alongside incident count — are you recovering faster?</li>
+  <li>References the importance of both quantitative and qualitative measures, and the regular checkpoint process</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Dismissing the VP's concern</li>
+  <li>Spinning the data without honest analysis</li>
+  <li>Not investigating root cause of increased incidents</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>That is exactly the right question, and I take it seriously. More deployments with more incidents needs investigation. First, are incidents in migrated services (migration problem) or existing systems (coincidental)? If migration-related, I would examine whether we are missing resilience patterns (circuit breakers, timeouts) in new services. I would also look at MTTR — if deployment frequency is 10x higher AND we recover from incidents in minutes instead of hours, the net user impact may actually be better. Numbers without context mislead. I propose a checkpoint: restate our goal, review full metrics including MTTR and user impact, gather team feedback, and decide whether to continue, slow down, or adjust approach.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 8 of 10</span>
+        <h2>A product manager asks you to justify the microservices migration to a CFO who only cares about cost. The migration is being done primarily for developer velocity and time-to-market improvements. How do you frame this?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q8 — Key Points</h3>
+        <ul>
+  <li>Translates velocity gains into financial terms (faster time-to-market = revenue acceleration, reduced opportunity cost)</li>
+  <li>Acknowledges that microservices have upfront cost (infrastructure, operational complexity)</li>
+  <li>Frames it as investment with measurable payoff rather than a cost center</li>
+  <li>Uses concrete numbers: "if we can ship features in 2 weeks instead of 3 months, we capture market opportunities 6x faster"</li>
+  <li>Mentions cost savings from independent scaling (not scaling the whole monolith)</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Using purely technical language with a CFO</li>
+  <li>Promising cost reduction when the primary benefit is velocity (being dishonest about trade-offs)</li>
+  <li>Not quantifying the business impact of faster delivery</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>I would not promise cost savings — microservices often increase infrastructure cost initially. Instead, I would frame it as revenue acceleration: "Our current architecture requires 3 months to deliver pricing changes. Competitors respond to market shifts in 2 weeks. Each month of delay costs us X customers or Y revenue in market opportunities." For the CFO, the equation is: migration investment vs. revenue we are losing to slower competitors. I would also note that independent scaling means we only pay for compute where demand grows, instead of scaling the entire monolith for one hot component — which does reduce cost at scale.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 9 of 10</span>
+        <h2>You are planning a migration for a legacy COBOL mainframe system. Nobody on the team has deep knowledge of what the system does — the original developers retired years ago. What is your first step and why?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q9 — Key Points</h3>
+        <ul>
+  <li>Recommends Event Storming with business stakeholders (not developers) to surface domain knowledge</li>
+  <li>Identifies the mainframe as a "black-box" monolith type that constrains pattern selection</li>
+  <li>Notes that domain knowledge is trapped in "tribal lore" among business users, not in the code</li>
+  <li>Suggests starting with the bounded context that has fewest inbound dependencies (often batch/reporting)</li>
+  <li>References the domain-model-first approach from the three pillars</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Starting by reading the COBOL source code</li>
+  <li>Attempting to reverse-engineer the domain from database schemas alone</li>
+  <li>Proposing a big-bang rewrite</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>My first step is Event Storming with the business people who use the system daily — operations staff, claims processors, underwriters. They understand the domain even if the code is impenetrable. The COBOL system is a black-box monolith, which means we cannot refactor internally — we need to discover the domain model externally. Event Storming surfaces bounded contexts and their relationships in hours. Then I would map the discovered contexts, assess dependencies, and start extraction from the context with fewest inbound consumers (lowest blast radius) — typically batch or reporting subsystems. Pattern selection will be Strangler Fig and CDC since we cannot modify the mainframe code.</p>
+        </div>
+      </section>
+
+      <section class="question-slide">
+        <span class="q-number">Question 10 of 10</span>
+        <h2>At a migration checkpoint (3 months in), your team reports that the first extracted service works well, but they feel overwhelmed by the operational complexity. Deployment, monitoring, and incident response for 3 services feels harder than the monolith. What do you do?</h2>
+        <p class="hint">Think through your answer, then advance →</p>
+      </section>
+
+      <section class="answer-slide">
+        <h3>Q10 — Key Points</h3>
+        <ul>
+  <li>Takes qualitative feedback seriously — "overwhelmed" is a signal that technical enablement is lagging</li>
+  <li>References the three pillars: domain modeling, organizational alignment, AND technical enablement</li>
+  <li>Proposes investing in self-service infrastructure, CI/CD templates, and observability tooling before extracting more</li>
+  <li>Notes that this is a growing pain that surfaces early and is expected</li>
+  <li>Does not dismiss the option to pause extraction until the team is equipped</li>
+        </ul>
+        <div class="red-flags">
+          <h3>Red Flags</h3>
+          <ul>
+  <li>Dismissing feelings as irrelevant since metrics are good</li>
+  <li>Pushing through without addressing operational tooling gaps</li>
+  <li>Treating this as a "just push through" situation</li>
+          </ul>
+        </div>
+        <div class="reference">
+          <h3>Reference Answer</h3>
+          <p>This is a textbook technical enablement gap — one of the three pillars of successful migration. The team is doing domain modeling and alignment well (service works correctly), but operational infrastructure has not kept pace. I would pause further extraction and invest 4-6 weeks in developer experience: CI/CD templates so deploying a service is one command, centralized logging so debugging does not require SSH-ing into containers, and runbook templates for incident response. This is not a delay — it is building the foundation that makes all future extractions sustainable. Both quantitative metrics and qualitative team health matter equally.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Complete!</h2>
+        <p>Review any questions you scored below 4/5 on the key points checklist.</p>
+        <p class="hint"><a href="../index.html" style="color:#3fb950;">← Back to test index</a></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      showNotes: false,
+      height: '100%',
+      scrollActivationWidth: null
+    });
+  </script>
+</body>
+</html>
